@@ -1,17 +1,18 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&display=swap');
 
 :root {
-  /* Brand palette: sky blue + coral */
-  --brand-primary: #4FA8D8;      /* sky blue */
-  --brand-primary-dark: #2E7EB0;
-  --brand-secondary: #FF6B4A;    /* coral */
-  --brand-secondary-dark: #E85336;
-  --brand-ink: #12100D;          /* onyx */
-  --brand-cream: #F7FAFC;        /* soft off-white */
+  /* Brand palette: Clinical Athletic */
+  --brand-primary: #123C46;      /* primary */
+  --brand-primary-dark: #123C46;
+  --brand-secondary: #D9ED92;    /* CTA */
+  --brand-accent: #168C86;
+  --brand-secondary-dark: #126D68;
+  --brand-ink: #182D35;          /* ink */
+  --brand-cream: #F4F8F7;        /* soft off-white */
   --brand-surface: #FFFFFF;
-  --brand-border: #DCE7EE;
-  --brand-muted: #6E8494;
-  --brand-text: #2B3540;
+  --brand-border: #D5E3E0;
+  --brand-muted: #536B70;
+  --brand-text: #182D35;
 
   /* Status colors — solid fills, paired with white text */
   --status-available: #FFFFFF;
