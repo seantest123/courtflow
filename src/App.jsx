@@ -3319,24 +3319,37 @@ function FeedbackInbox() {
     return () => { active = false; };
   }, [refresh]);
   const categories = { problem: { label: "Problem", bg: COLORS.dangerBg, color: COLORS.danger }, suggestion: { label: "Suggestion", bg: COLORS.pineLight, color: COLORS.pine }, general: { label: "General feedback", bg: COLORS.ivory, color: COLORS.muted } };
+  const [opened, setOpened] = useState(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [read, setRead] = useState([]);
+  const selected = rows.find(row => row.id === opened);
+  const visible = rows.filter(row => (filter === "all" || !read.includes(row.id)) && [row.email || "Anonymous", categories[row.category]?.label, row.message].join(" ").toLowerCase().includes(search.toLowerCase()));
+  const buttonStyle = { padding: "8px 12px", border: `1px solid ${COLORS.border}`, borderRadius: 7, background: COLORS.card, color: COLORS.pine, font: "inherit", fontSize: 13, cursor: "pointer" };
+  const formatTime = value => new Date(value).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
   return <section style={{ minWidth: 0, color: COLORS.text }}>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
-      <div><h2 style={{ fontSize: 20, color: COLORS.onyx, margin: "0 0 6px" }}>Feedback inbox</h2><p style={{ fontSize: 13, color: COLORS.muted, margin: 0 }}>Listen to your community and improve their court experience.</p></div>
-      <button type="button" disabled={status === "loading"} onClick={() => setRefresh(v => v + 1)} style={{ padding: "10px 16px", border: `1px solid ${COLORS.border}`, borderRadius: 8, background: COLORS.card, color: COLORS.pine, font: "inherit", fontSize: 13, fontWeight: 600, cursor: status === "loading" ? "wait" : "pointer" }}>{status === "loading" ? "Refreshing..." : "Refresh inbox"}</button>
-    </div>
-    <div style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 18, marginBottom: 18, display: "flex", alignItems: "center", gap: 14 }}>
-      <div style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, background: COLORS.pineLight, color: COLORS.pine, display: "grid", placeItems: "center" }}><MessageSquare size={22}/></div>
-      <div><p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 4px" }}>Recent submissions</p><strong style={{ fontSize: 24, color: COLORS.onyx }}>{status === "ready" ? rows.length : "—"}</strong></div>
-      <p style={{ marginLeft: "auto", fontSize: 12, color: COLORS.muted, maxWidth: 200 }}>Private · Latest 100 submissions</p>
-    </div>
-    {status === "loading" || status === "error" || rows.length === 0 ? <div role={status === "error" ? "alert" : "status"} style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: "40px 20px", textAlign: "center" }}><MessageSquare size={28} color={COLORS.pine}/><h3 style={{ fontSize: 16, color: COLORS.onyx }}>{status === "loading" ? "Loading feedback..." : status === "error" ? "Unable to load feedback" : "No feedback yet"}</h3><p style={{ fontSize: 13, color: COLORS.muted }}>{status === "error" ? "Try refreshing the inbox." : status === "loading" ? "Retrieving recent submissions." : "Customer suggestions and reports will appear here."}</p></div> : rows.map(row => {
-      const category = categories[row.category] || categories.general;
-      return <article key={row.id} style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 18, marginBottom: 12, overflowWrap: "anywhere" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}><span style={{ borderRadius: 20, padding: "5px 10px", background: category.bg, color: category.color, fontSize: 12, fontWeight: 600 }}>{category.label}</span><time dateTime={row.created_at} style={{ fontSize: 12, color: COLORS.muted }}>{new Date(row.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })}</time></div>
-        <p style={{ whiteSpace: "pre-wrap", fontSize: 14, lineHeight: 1.65, margin: "16px 0" }}>{row.message}</p>
-        <div style={{ borderTop: `1px solid ${COLORS.border}`, paddingTop: 12, fontSize: 12, color: COLORS.muted }}><strong>Contact: </strong>{row.email || "Anonymous — no email provided"}</div>
-      </article>;
-    })}
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16 }}><h2 style={{ fontSize: 20, color: COLORS.onyx, margin: 0 }}>Feedback inbox</h2><button type="button" style={buttonStyle} disabled={status === "loading"} onClick={() => setRefresh(v => v + 1)}>Refresh</button></div>
+    {selected ? <article style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 20, overflowWrap: "anywhere" }}>
+      <button type="button" style={buttonStyle} onClick={() => setOpened(null)}>← Back to inbox</button>
+      <h3 style={{ color: COLORS.onyx, margin: "20px 0 8px" }}>{categories[selected.category]?.label || "Feedback"}</h3>
+      <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 13, color: COLORS.muted }}><strong>{selected.email || "Anonymous"}</strong><time dateTime={selected.created_at}>{formatTime(selected.created_at)}</time></div>
+      <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.7, borderTop: `1px solid ${COLORS.border}`, paddingTop: 16 }}>{selected.message}</p>
+    </article> : <>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}><input aria-label="Search feedback" placeholder="Search feedback..." value={search} onChange={e => setSearch(e.target.value)} style={{ flex: "1 1 180px", minWidth: 0, padding: "9px 12px", border: `1px solid ${COLORS.border}`, borderRadius: 7, font: "inherit", fontSize: 13 }}/>{["all","unread"].map(f => <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} style={{ ...buttonStyle, background: filter === f ? COLORS.pineLight : COLORS.card }}>{f === "all" ? `All (${rows.length})` : `Unread (${rows.filter(row => !read.includes(row.id)).length})`}</button>)}</div>
+      <div style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 10, overflow: "hidden" }}>
+        {status !== "ready" || !visible.length ? <p role="status" style={{ padding: 20, color: COLORS.muted, fontSize: 13 }}>{status === "loading" ? "Loading feedback..." : status === "error" ? "Unable to load feedback. Try refreshing." : "No matching feedback."}</p> : visible.map(row => {
+          const unread = !read.includes(row.id);
+          const category = categories[row.category] || categories.general;
+          return <button key={row.id} type="button" onClick={() => { setOpened(row.id); setRead(v => v.includes(row.id) ? v : [...v, row.id]); }} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minWidth: 0, textAlign: "left", border: 0, borderBottom: `1px solid ${COLORS.border}`, padding: "12px", background: unread ? COLORS.pineLight : COLORS.card, color: COLORS.text, font: "inherit", fontSize: 13, cursor: "pointer" }}>
+            <span aria-label={unread ? "Unread" : "Read"} style={{ width: 7, height: 7, flexShrink: 0, borderRadius: "50%", background: unread ? COLORS.pine : "transparent" }}/>
+            <span style={{ flex: "0 1 140px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: unread ? 600 : 400 }}>{row.email || "Anonymous"}</span>
+            <span style={{ flexShrink: 0, fontSize: 11, color: category.color, background: category.bg, borderRadius: 12, padding: "3px 7px" }}>{category.label}</span>
+            <span style={{ flex: "1 1 100px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: unread ? 600 : 400 }}>{row.message}</span>
+            <time dateTime={row.created_at} style={{ fontSize: 11, color: COLORS.muted, flexShrink: 0 }}>{formatTime(row.created_at)}</time>
+          </button>;
+        })}
+      </div><p style={{ fontSize: 11, color: COLORS.muted }}>Private · Latest 100 submissions · Read status for this inbox session</p>
+    </>}
   </section>;
 }
 
