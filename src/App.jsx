@@ -19,7 +19,7 @@ const COLORS = {
   gold: "var(--brand-secondary)",
   goldDark: "var(--brand-secondary-dark)",
   pine: "var(--brand-primary)",
-  pineLight: "#E9F4FB",
+  pineLight: "#E5F3F0",
   success: "#1E7A4F",
   successBg: "#E4F1E8",
   danger: "#A5382E",
@@ -360,7 +360,7 @@ function getInitials(name) {
 }
 
 function avatarColor(seed) {
-  const palette = ["#4FA8D8", "#FF6B4A", "#1C8FB0", "#B8814A", "#3F5643", "#93551C"];
+  const palette = ["#123C46", "#168C86", "#1C8FB0", "#B8814A", "#3F5643", "#93551C"];
   const s = seed || "?";
   let hash = 0;
   for (let i = 0; i < s.length; i++) hash = s.charCodeAt(i) + ((hash << 5) - hash);
@@ -1096,7 +1096,7 @@ function CustomerApp() {
       <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
         <div style={{ maxWidth: 420, textAlign: "center" }}>
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, color: COLORS.onyx, marginBottom: 12 }}>We'll be right back</h1>
-          <p style={{ fontSize: 14, color: COLORS.muted }}>CourtFlow is temporarily down for maintenance. Please check back soon.</p>
+          <p style={{ fontSize: 14, color: COLORS.muted }}>The Berry Smash is temporarily down for maintenance. Please check back soon.</p>
         </div>
       </div>
     );
@@ -1109,7 +1109,7 @@ function CustomerApp() {
         .cf-btn:active:not(:disabled) { transform: scale(0.97); }
         .cf-btn:disabled { cursor: not-allowed; }
         .cf-input { width: 100%; height: 40px; border-radius: var(--radius-sm); border: 1px solid ${COLORS.border}; padding: 0 12px; font-size: 14px; box-sizing: border-box; background: #fff; font-family: inherit; transition: border-color 0.15s, box-shadow 0.15s; }
-        .cf-input:focus { outline: none; border-color: ${COLORS.gold}; box-shadow: 0 0 0 3px rgba(255,107,74,0.18); }
+        .cf-input:focus { outline: none; border-color: ${COLORS.gold}; box-shadow: 0 0 0 3px rgba(22,140,134,0.18); }
         .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
         .cf-tab { padding: 10px 4px; cursor: pointer; border-bottom: 2px solid transparent; font-size: 14px; transition: color 0.15s, border-color 0.15s; }
         .cf-tab.active { border-bottom-color: ${COLORS.onyx}; font-weight: 500; color: ${COLORS.onyx}; }
@@ -1202,7 +1202,7 @@ function CustomerApp() {
           top: 8%; bottom: 8%; left: 50%;
           width: 6px;
           margin-left: -3px;
-          background: var(--brand-secondary);
+          background: var(--brand-accent);
         }
         .cf-hero-inner {
           position: relative;
@@ -1219,7 +1219,7 @@ function CustomerApp() {
           display: inline-flex; align-items: center; gap: 8px;
           height: 46px; padding: 0 24px;
           border-radius: 999px; border: none;
-          background: ${COLORS.gold}; color: #fff; font-size: 14px; font-weight: 600;
+          background: ${COLORS.gold}; color: ${COLORS.text}; font-size: 14px; font-weight: 600;
           --glow-x: 50%; --glow-y: 50%;
           transition: transform 0.35s ease, box-shadow 0.35s ease;
         }
@@ -1233,7 +1233,7 @@ function CustomerApp() {
           transition: opacity 0.35s ease;
           pointer-events: none;
         }
-        .cf-cta-pill:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(255,107,74,0.45); }
+        .cf-cta-pill:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(22,140,134,0.45); }
         .cf-cta-pill:hover::before { opacity: 1; }
 
         /* Hero entrance sequence */
@@ -1461,6 +1461,7 @@ function CustomerApp() {
             <LightningFlash />
 
             <div className="cf-hero-inner">
+              <div className="cf-hero-logo" style={{ marginBottom: 12 }}>The Berry Smash</div>
               <p className="cf-hero-eyebrow" style={{ color: "rgba(255,255,255,0.92)", marginBottom: 10, textShadow: "0 1px 6px rgba(0,0,0,0.35)" }}>
                 Someone's eyeing your favorite time slot right now.
               </p>
@@ -1469,7 +1470,7 @@ function CustomerApp() {
               </h1>
               <div className="cf-hero-cta-group" style={{ marginTop: 20 }}>
                 <button className="cf-btn cf-cta-pill" onMouseMove={handleCtaGlowMove} onClick={() => scrollToSection("membership")}>
-                  Join CourtFlow Community
+                  Join The Berry Smash Community
                 </button>
               </div>
             </div>
@@ -1489,7 +1490,7 @@ function CustomerApp() {
 
               {memberSuccess ? (
                 <div className="cf-card" style={{ background: "#fff", border: `1px solid ${COLORS.border}`, padding: 24, textAlign: "center" }}>
-                  <p style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Welcome to CourtFlow!</p>
+                  <p style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Welcome to The Berry Smash!</p>
                   <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Your account has been created.</p>
                   <button className="cf-btn" onClick={() => scrollToSection("booking")} style={{ height: 40, padding: "0 18px", borderRadius: 999, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, fontWeight: 500 }}>
                     Start booking
@@ -1568,7 +1569,7 @@ function CustomerApp() {
           </section>
 
           <footer style={{ textAlign: "center", padding: "20px 32px", fontSize: 12.5, color: COLORS.muted }}>
-            © 2026 CourtFlow • All rights reserved.
+            © 2026 The Berry Smash • All rights reserved.
           </footer>
         </>
       )}
@@ -1934,7 +1935,7 @@ function CustomerApp() {
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>4. Cancellations</p>
               <p style={{ marginBottom: 12, color: COLORS.muted }}>
-                Bookings are non-refundable. If cancelled at least 12 hours before the scheduled start time, the amount paid is instead credited to your CourtFlow account balance for use on a future booking. Cancellations made less than 12 hours before the start time forfeit the full amount with no credit.
+                Bookings are non-refundable. If cancelled at least 12 hours before the scheduled start time, the amount paid is instead credited to your The Berry Smash account balance for use on a future booking. Cancellations made less than 12 hours before the start time forfeit the full amount with no credit.
               </p>
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>5. Late arrival and no-shows</p>
@@ -1944,17 +1945,17 @@ function CustomerApp() {
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>6. Court usage and conduct</p>
               <p style={{ marginBottom: 12, color: COLORS.muted }}>
-                Customers are expected to use the court and facility responsibly and to vacate on time for the next booking. CourtFlow reserves the right to refuse service or cancel bookings in cases of misconduct, property damage, or safety violations.
+                Customers are expected to use the court and facility responsibly and to vacate on time for the next booking. The Berry Smash reserves the right to refuse service or cancel bookings in cases of misconduct, property damage, or safety violations.
               </p>
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>7. Liability and waiver</p>
               <p style={{ marginBottom: 12, color: COLORS.muted }}>
-                Participation in physical activity carries inherent risk of injury. By booking, you acknowledge this risk and agree that CourtFlow is not liable for any injury, loss, or damage arising from use of the facility, except where caused by our gross negligence.
+                Participation in physical activity carries inherent risk of injury. By booking, you acknowledge this risk and agree that The Berry Smash is not liable for any injury, loss, or damage arising from use of the facility, except where caused by our gross negligence.
               </p>
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>8. Closures and changes</p>
               <p style={{ marginBottom: 0, color: COLORS.muted }}>
-                CourtFlow may occasionally close the court for maintenance or other reasons. Affected bookings will be offered a reschedule to another available time.
+                The Berry Smash may occasionally close the court for maintenance or other reasons. Affected bookings will be offered a reschedule to another available time.
               </p>
             </div>
 
@@ -3095,7 +3096,7 @@ function AdminApp() {
     return (
       <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.onyx, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <div style={{ width: 360, background: COLORS.ivory, borderRadius: 16, padding: 28 }}>
-          <p style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, marginBottom: 4 }}>CourtFlow admin</p>
+          <p style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, marginBottom: 4 }}>The Berry Smash admin</p>
           <p style={{ fontSize: 12, color: COLORS.muted, marginBottom: 20 }}>Staff access only.</p>
           <form onSubmit={handleAdminLogin}>
             {error && (
@@ -3134,7 +3135,7 @@ function AdminApp() {
         .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
       `}</style>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 32px", borderBottom: `1px solid ${COLORS.border}` }}>
-        <div style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, letterSpacing: 0.5 }}>CourtFlow admin</div>
+        <div style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, letterSpacing: 0.5 }}>The Berry Smash admin</div>
         <button className="cf-btn" onClick={handleAdminLogout} style={{ background: "none", fontSize: 13, color: COLORS.muted }}>
           Log out
         </button>
@@ -3265,7 +3266,7 @@ function ResetPassword() {
           <>
             <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Your password has been updated.</p>
             <a href="/" style={{ display: "inline-block", height: 42, lineHeight: "42px", padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, textDecoration: "none" }}>
-              Go to CourtFlow
+              Go to The Berry Smash
             </a>
           </>
         ) : (
