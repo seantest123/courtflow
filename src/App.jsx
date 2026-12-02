@@ -710,11 +710,7 @@ function CustomerApp() {
 
   async function loadAvailability(dateStr) {
     const { data, error } = await supabase
-      .from("booking_slots")
-      .select("start_time, bookings!inner(user_id)")
-      .eq("court_id", courtId)
-      .eq("slot_date", dateStr)
-      .eq("status", "booked");
+      .rpc("berry_calendar_availability", { p_court: courtId, p_date: dateStr });
 
     if (error) {
       console.error("Could not load availability:", error.message);
@@ -725,7 +721,7 @@ function CustomerApp() {
     data.forEach((r) => {
       const hour = parseInt(r.start_time.slice(0, 2), 10);
       all.push(hour);
-      if (currentUserId && r.bookings.user_id === currentUserId) mine.push(hour);
+      if (r.is_mine) mine.push(hour);
     });
     setBookedHours(all);
     setMyHours(mine);
