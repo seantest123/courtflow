@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Clock, Lock, Check, X, ChevronLeft, ChevronRight, ChevronDown, CreditCard, Calendar,
-  LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera,
+  LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare,
 } from "lucide-react";
 import { supabase, supabaseAdmin } from "./supabaseClient";
 
@@ -2683,6 +2683,7 @@ function AdminView({ courtId }) {
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ListChecks },
     { id: "customers", label: "Customers", icon: Users },
+    { id: "feedback", label: "Feedback", icon: MessageSquare },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
@@ -2867,6 +2868,7 @@ function AdminView({ courtId }) {
           </div>
         )}
 
+        {adminTab === "feedback" && <FeedbackInbox />}
         {adminTab === "settings" && (
           <div>
             <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 20 }}>Availability and closures</h2>
@@ -3259,6 +3261,62 @@ function ResetPassword() {
   );
 }
 
+function FeedbackWidget() {
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState("problem");
+  const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState("");
+  const busy = useRef(false);
+  async function submit(e) {
+    e.preventDefault();
+    if (busy.current || !message.trim()) return;
+    busy.current = true;
+    setStatus("sending");
+    try {
+      const { error } = await supabase.from("berry_feedback").insert({ category, message: message.trim(), email: email.trim() || null });
+      if (error) throw error;
+      setMessage(""); setEmail(""); setStatus("sent");
+    } catch { setStatus("error"); }
+    finally { busy.current = false; }
+  }
+  const field = { width: "100%", boxSizing: "border-box", padding: 10, border: `1px solid ${COLORS.border}`, borderRadius: 8, font: "inherit" };
+  return <div style={{ position: "fixed", right: 16, bottom: 16, zIndex: 40, fontFamily: "Inter, system-ui, sans-serif" }}>
+    {open && <section aria-label="Feedback form" style={{ width: "min(340px, calc(100vw - 32px))", maxHeight: "75vh", overflowY: "auto", background: COLORS.card, color: COLORS.text, padding: 18, boxSizing: "border-box", border: `1px solid ${COLORS.border}`, borderRadius: 14, boxShadow: "0 8px 30px #0002", marginBottom: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong>Help us improve</strong><button type="button" aria-label="Close feedback" onClick={() => setOpen(false)} style={{ border: 0, background: "transparent", cursor: "pointer" }}><X size={20}/></button></div>
+      {status === "sent" ? <div role="status"><p>Thank you! Your feedback has been received.</p><button onClick={() => setStatus("")}>Send another</button></div> :
+      <form onSubmit={submit} style={{ display: "grid", gap: 10, marginTop: 12, fontSize: 13 }}>
+        <label>Category<select style={field} value={category} onChange={e => setCategory(e.target.value)}><option value="problem">Report a problem</option><option value="suggestion">Suggestion</option><option value="general">General feedback</option></select></label>
+        <label>Message<textarea style={field} rows={4} required maxLength={2000} value={message} onChange={e => setMessage(e.target.value)} /></label>
+        <label>Email (optional)<input style={field} type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
+        <small>Only authorized staff can review your feedback. Email is optional and used to follow up. Do not include passwords, payment details or sensitive personal information.</small>
+        {status === "error" && <p role="alert">Could not send feedback. Please try again later.</p>}
+        <button disabled={status === "sending" || !message.trim()} style={{ padding: 12, border: 0, borderRadius: 8, background: COLORS.pine, color: "#fff", cursor: "pointer" }}>{status === "sending" ? "Sending..." : "Submit feedback"}</button>
+      </form>}
+    </section>}
+    <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", padding: "10px 15px", borderRadius: 24, border: 0, background: COLORS.pine, color: "#fff", cursor: "pointer", boxShadow: "0 2px 12px #0002" }}><MessageSquare size={17}/> Feedback</button>
+  </div>;
+}
+
+function FeedbackInbox() {
+  const [rows, setRows] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setStatus("loading");
+    supabaseAdmin.from("berry_feedback").select("id,category,message,email,created_at").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(100).then(({ data, error }) => {
+      if (!active) return;
+      setRows(error ? [] : data || []);
+      setStatus(error ? "error" : "ready");
+    }).catch(() => { if (active) setStatus("error"); });
+    return () => { active = false; };
+  }, [refresh]);
+  return <section><h2>Feedback inbox</h2><p style={{ color: COLORS.muted }}>Latest 100 submissions. Keep customer feedback confidential.</p><button onClick={() => setRefresh(v => v + 1)}>Refresh</button>
+    {status === "loading" ? <p>Loading feedback...</p> : status === "error" ? <p role="alert">Unable to load feedback.</p> : rows.length === 0 ? <p>No feedback yet.</p> : rows.map(row => <article key={row.id} style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginTop: 12, overflowWrap: "anywhere" }}><strong>{({problem:"Problem",suggestion:"Suggestion",general:"General feedback"})[row.category]}</strong><p style={{ fontSize: 12, color: COLORS.muted }}>{new Date(row.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila" })} · {row.email || "No email provided"}</p><p style={{ whiteSpace: "pre-wrap" }}>{row.message}</p></article>)}
+  </section>;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -3266,7 +3324,7 @@ export default function App() {
         <Route path="/admin/*" element={<AdminApp />} />
         <Route path="/payment-return" element={<PaymentReturn />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/*" element={<CustomerApp />} />
+        <Route path="/*" element={<><CustomerApp /><FeedbackWidget /></>} />
       </Routes>
     </BrowserRouter>
   );
