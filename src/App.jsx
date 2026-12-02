@@ -2701,6 +2701,7 @@ function AdminView({ courtId }) {
   const tabs = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ListChecks },
+    { id: "requests", label: "Requests", icon: ListChecks },
     { id: "customers", label: "Customers", icon: Users },
     { id: "feedback", label: "Feedback", icon: MessageSquare },
     { id: "settings", label: "Settings", icon: Settings },
@@ -2887,6 +2888,7 @@ function AdminView({ courtId }) {
           </div>
         )}
 
+        {adminTab === "requests" && <ReservationRequests />}
         {adminTab === "feedback" && <FeedbackInbox />}
         {adminTab === "settings" && (
           <div>
@@ -3401,6 +3403,55 @@ function FeedbackWidget() {
     </section>}
     <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", padding: "10px 15px", borderRadius: 24, border: 0, background: COLORS.pine, color: "#fff", cursor: "pointer", boxShadow: "0 2px 12px #0002" }}><MessageSquare size={17}/> Feedback</button>
   </div>;
+}
+
+function ReservationRequests() {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(null);
+  const [filter, setFilter] = useState("pending");
+  async function load() {
+    setLoading(true); setError("");
+    try {
+      const { data, error: err } = await supabaseAdmin.from("berry_reservation_requests").select("id,user_id,slot_date,hours,status,payment_deadline,created_at").order("created_at", { ascending: false }).limit(100);
+      if (err) throw err;
+      setRows(data || []);
+    } catch { setRows([]); setError("Unable to load reservation requests."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+  async function review(id, approve) {
+    if (busy) return;
+    setBusy(id); setError("");
+    try {
+      const { data, error: err } = await supabaseAdmin.functions.invoke("berry-review-reservation-request", { body: { requestId: id, approve } });
+      if (err || data?.success !== true) throw new Error("Review unsuccessful");
+      await load();
+    } catch { setError("Review could not be confirmed. Refresh before retrying."); }
+    finally { setBusy(null); }
+  }
+  return <section>
+    <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 8 }}>Reservation requests</h2>
+    <p style={{ color: COLORS.muted, fontSize: 13 }}>Review requests before customers proceed to payment.</p>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "16px 0" }}>
+      <select className="cf-input" aria-label="Filter requests" value={filter} onChange={e => setFilter(e.target.value)}>
+        {["pending","approved","declined","expired","cancelled","confirmed","all"].map(v => <option key={v} value={v}>{v.charAt(0).toUpperCase()+v.slice(1)}</option>)}
+      </select>
+      <button className="cf-btn" disabled={loading || !!busy} onClick={load}>Refresh</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {loading ? <p>Loading requests...</p> : rows.filter(r => filter === "all" || r.status === filter).length === 0 ? <p>No matching requests.</p> : rows.filter(r => filter === "all" || r.status === filter).map(r => <article key={r.id} style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 12 }}>
+      <strong>{r.slot_date} · {r.status}</strong>
+      <p style={{ fontSize: 13 }}>Customer ID: {r.user_id}</p>
+      <p>{r.hours.map(h => String(h).padStart(2,"0")+":00–"+String(h+1).padStart(2,"0")+":00").join(", ")}</p>
+      {r.payment_deadline && <p>Payment deadline: {new Date(r.payment_deadline).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} (PHT)</p>}
+      {r.status === "pending" && <div style={{ display: "flex", gap: 8 }}>
+        <button className="cf-btn" disabled={!!busy} onClick={() => review(r.id,true)}>Approve</button>
+        <button className="cf-btn" disabled={!!busy} onClick={() => review(r.id,false)}>Decline</button>
+      </div>}
+    </article>)}
+  </section>;
 }
 
 function FeedbackInbox() {
