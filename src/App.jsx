@@ -3113,50 +3113,66 @@ function PaymentReturn() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    let stopped = false;
+    let timer;
+    let attempts = 0;
+    const controller = new AbortController();
+    const intentId = sessionStorage.getItem("cf_pending_intent");
+
     async function run() {
-      const intentId = sessionStorage.getItem("cf_pending_intent");
+      if (stopped) return;
       if (!intentId) {
         setStatus("failed");
         setMessage("No pending payment was found. If you completed a payment, check My bookings before contacting support.");
         return;
       }
-
-      let result;
+      attempts += 1;
       try {
         const { data } = await supabase.auth.getSession();
+        if (stopped) return;
         const token = data.session?.access_token;
-        if (!token) throw new Error("Sign in required");
+        if (!token) {
+          setStatus("failed");
+          setMessage("Sign in to check your booking. Do not pay again until the payment status is resolved.");
+          return;
+        }
         const res = await fetch(
           "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking-v2",
           {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
             body: JSON.stringify({ intentId }),
+            signal: controller.signal,
           }
         );
-        result = await res.json();
-      } catch (err) {
-        setStatus("failed");
-        setMessage("Could not verify payment status. Please contact support.");
-        return;
+        const result = await res.json();
+        if (stopped) return;
+        if (res.ok && result.success === true) {
+          if (sessionStorage.getItem("cf_pending_intent") === intentId) sessionStorage.removeItem("cf_pending_intent");
+          setStatus("success");
+          return;
+        }
+        if (!(res.status === 202 || res.status >= 500 || res.status === 429 || (res.ok && ["pending", "not_paid"].includes(result.status)))) {
+          setStatus("failed");
+          setMessage("Payment status needs review. Check My bookings or contact support before paying again.");
+          return;
+        }
+      } catch {
+        if (stopped) return;
       }
-
-      if (result.success === true) {
-        sessionStorage.removeItem("cf_pending_intent");
-        setStatus("success");
-        return;
+      if (attempts < 8) {
+        timer = setTimeout(run, 4000);
+      } else {
+        setStatus("pending");
+        setMessage("Your payment may still be processing. Check My bookings or check the payment status again. Do not make another payment until this one is resolved.");
       }
-
-      if (result.status === "not_paid") {
-        setStatus("failed");
-        setMessage("Payment is not confirmed yet. Check My bookings before retrying.");
-        return;
-      }
-
-      setStatus("failed");
-      setMessage(result.message || "Something went wrong confirming your payment.");
     }
     run();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, []);
 
   return (
@@ -3177,13 +3193,16 @@ function PaymentReturn() {
             </a>
           </>
         )}
-        {status === "failed" && (
+        {(status === "failed" || status === "pending") && (
           <>
-            <p style={{ fontSize: 16, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Payment status not confirmed</p>
+            <p style={{ fontSize: 16, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>{status === "pending" ? "Payment confirmation pending" : "Payment status not confirmed"}</p>
             <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 24 }}>{message}</p>
-            <a href="/" style={{ display: "inline-block", height: 42, lineHeight: "42px", padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, textDecoration: "none" }}>
-              Back to home
+            <a href="/account" style={{ display: "inline-block", height: 42, lineHeight: "42px", padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, textDecoration: "none" }}>
+              View my bookings
             </a>
+            <button className="cf-btn" onClick={() => window.location.reload()} style={{ display: "block", margin: "12px auto 0", background: "transparent", color: COLORS.onyx, fontSize: 13 }}>
+              Check payment status again
+            </button>
           </>
         )}
       </div>
