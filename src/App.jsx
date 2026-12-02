@@ -2592,9 +2592,10 @@ function AdminView({ courtId }) {
 
   async function saveCustomerNote(id, notes) {
     setSavingNoteId(id);
-    const { error } = await supabaseAdmin.from("users").update({ notes }).eq("id", id);
+    const { data, error } = await supabaseAdmin.from("users").update({ notes }).eq("id", id).select("id, notes").single();
     setSavingNoteId(null);
-    if (error) alert(error.message);
+    if (error) { alert("Note could not be saved: " + error.message); return; }
+    setCustomers((prev) => prev.map((c) => c.id === id ? { ...c, notes: data.notes } : c));
   }
 
   async function adminCancelBooking(booking) {
