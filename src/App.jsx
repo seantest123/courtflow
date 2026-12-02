@@ -2005,8 +2005,10 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
 
   return (
     <div>
-    <div className="cf-section-cream" style={{ padding: "40px 32px 8px" }}>
-    <div style={{ maxWidth: 900, margin: "0 auto" }}>
+    <section className="berry-booking">
+    <header className="berry-booking-heading"><span>THE BERRY SMASH / RESERVATIONS</span><h2>Make time for play.</h2><p>Choose your date and reserve up to three hourly slots.</p></header>
+    <div className="berry-booking-layout"><div className="berry-booking-panel">
+    <h3>Choose your date</h3>
       <div className="cf-card" style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${COLORS.border}`, padding: "10px 14px", marginBottom: 4 }}>
         <button className="cf-btn" disabled={isToday} onClick={() => setSelectedDate(addDays(selectedDate, -1))} style={{ background: "none", padding: 6, opacity: isToday ? 0.3 : 1 }} aria-label="Previous day">
           <ChevronLeft size={18} color={COLORS.onyx} />
@@ -2093,102 +2095,37 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
         </div>
       )}
 
-      <div className="cf-card" style={{ overflowX: "auto", marginTop: 4, marginBottom: 20, background: "#fff", border: `1px solid ${COLORS.border}`, padding: "8px 4px" }}>
-        <table style={{ width: "100%", minWidth: 675, borderCollapse: "collapse", fontSize: 12, tableLayout: "fixed" }}>
-          <colgroup>
-            <col style={{ width: 135 }} />
-            {COURTS.map((c) => <col key={c.id} style={{ width: 90 }} />)}
-          </colgroup>
-          <thead>
-            <tr>
-              <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 10, color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.5 }}>Time</th>
-              {COURTS.map((c) => (
-                <th key={c.id} style={{ padding: "6px 4px", fontSize: 11, color: COLORS.onyx, fontWeight: 500 }}>
-                  {c.name}
-                  <div style={{ fontSize: 9, color: COLORS.muted, fontWeight: 400 }}>{c.tag}</div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Object.entries(bySection).map(([section, slots]) => (
-              <>
-                <tr key={section}>
-                  <td colSpan={COURTS.length + 1} style={{ padding: "8px 8px 3px", fontSize: 10, color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.5 }}>
-                    {section}
-                  </td>
-                </tr>
-                {slots.map((slot) => {
-                  const status = cellStatus(slot);
-                  const s = STATUS[status];
-                  return (
-                    <tr key={slot.id}>
-                      <td style={{ padding: "2px 8px", fontSize: 10, fontWeight: 500, color: COLORS.text, whiteSpace: "nowrap" }}>{slot.label}</td>
-                      <td style={{ padding: "2px 3px" }}>
-                        <button
-                          className="cf-btn cf-cell cf-slot-pill"
-                          disabled={status === "booked" || status === "unavailable" || status === "mine"}
-                          onClick={() => toggleSlot(slot)}
-                          style={{ width: "100%", height: 26, border: status === "available" ? `1px solid ${s.border}` : "none", background: s.bg, color: s.text, fontSize: 10, fontWeight: status === "available" ? 400 : 500, display: "flex", alignItems: "center", justifyContent: "center", gap: 3 }}
-                        >
-                          {status === "available" && <span className="cf-cell-hover">Select</span>}
-                          {status === "selected" && (
-                            <>
-                              <Check size={10} color={s.text} />
-                              <span>Selected</span>
-                            </>
-                          )}
-                          {(status === "booked" || status === "unavailable" || status === "mine") && s.label}
-                        </button>
-                      </td>
-                      {COURTS.slice(1).map((c) => (
-                        <td key={c.id} style={{ padding: "2px 3px" }}>
-                          <div style={{ height: 26, borderRadius: 999, border: `1px dashed ${STATUS.comingSoon.border}`, background: STATUS.comingSoon.bg, color: STATUS.comingSoon.text, fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            Coming soon
-                          </div>
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-    </div>
-    </div>
-
-    <div className="cf-section-tint" style={{ padding: "24px 32px 40px" }}>
-    <div style={{ maxWidth: 900, margin: "0 auto" }}>
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24, fontSize: 12 }}>
-        {["available", "selected", "mine", "booked", "unavailable"].map((key) => (
-          <div key={key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ width: 14, height: 14, borderRadius: 999, background: STATUS[key].bg, border: key === "available" ? `1px solid ${STATUS[key].border}` : "none", display: "inline-block" }} />
-            <span style={{ color: COLORS.muted }}>{STATUS[key].label}</span>
+      <div className="berry-court-heading"><div><h3>Court 01</h3><p>Outdoor pickleball</p></div><strong>₱300 / hour</strong></div>
+      {Object.entries(bySection).map(([section, slots]) => (
+        <section className="berry-slot-section" key={section}>
+          <h4>{section}</h4>
+          <div className="berry-slot-grid">
+            {slots.map(slot => {
+              const status = cellStatus(slot);
+              const disabled = status !== "available" && status !== "selected";
+              return <button type="button" key={slot.id} className="berry-slot" data-status={status} disabled={disabled} aria-pressed={status === "selected"} onClick={() => toggleSlot(slot)}>
+                <strong>{slot.label}</strong><span>{status === "selected" && <Check size={13}/>} {STATUS[status].label}</span>
+              </button>;
+            })}
           </div>
-        ))}
-      </div>
-
-      <div className="cf-card" style={{ position: "sticky", bottom: 16, background: "#fff", border: `1px solid ${COLORS.border}`, padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ fontSize: 12, color: COLORS.muted }}>
-          {selected.length} slot{selected.length !== 1 ? "s" : ""} · {selected.length}/3 hrs · ₱{basePrice}
-        </div>
-        <button
-          className="cf-btn"
-          disabled={selected.length === 0}
-          onClick={handleBookNow}
-          style={{ height: 40, padding: "0 18px", borderRadius: 999, background: selected.length ? COLORS.onyx : COLORS.border, color: selected.length ? COLORS.gold : COLORS.muted, fontSize: 13, fontWeight: 500 }}
-        >
-          Book now
-        </button>
-      </div>
-      <p style={{ fontSize: 11, color: COLORS.muted, fontStyle: "italic", marginTop: 8 }}>
-        Prices may vary — this isn't the final amount, it may change based on your payment method.
-      </p>
+        </section>
+      ))}
+      <div className="berry-future"><Lock size={15}/> Courts 02–05 · Future expansion</div>
     </div>
+    <aside className="berry-summary">
+      <span className="berry-kicker">YOUR RESERVATION</span>
+      <h3>Game on.</h3>
+      <p>Court 01 · {formatDateLabel(selectedDate)}</p>
+      <div className="berry-summary-slots">
+        {selected.length ? [...selected].sort((a,b) => a.hour-b.hour).map(slot => <div key={slot.id}><Clock size={15}/><span>{slot.label}</span></div>) : <p>Choose your preferred time slots to get started.</p>}
+      </div>
+      <p>{selected.length} / 3 hours selected</p>
+      <div className="berry-total"><span>Estimated total</span><strong>₱{basePrice}</strong></div>
+      <button type="button" className="berry-continue" disabled={!selected.length} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
+      <small>Final amount may vary depending on payment method.</small>
+    </aside>
     </div>
+    </section>
     </div>
   );
 }
