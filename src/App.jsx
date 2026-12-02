@@ -2758,7 +2758,8 @@ function AdminView({ courtId }) {
                 <tr style={{ textAlign: "left", color: COLORS.muted, borderBottom: `1px solid ${COLORS.border}` }}>
                   <th style={{ padding: "8px 0" }}>Date / time</th>
                   <th>Customer</th>
-                  <th>Amount</th>
+                  <th>Court amount</th>
+                  <th>Payment method</th>
                   <th>Status</th>
                   <th></th>
                 </tr>
@@ -2767,18 +2768,22 @@ function AdminView({ courtId }) {
                 {filteredBookings.map((b) => {
                   const customerName = b.bookings?.guest_name || b.bookings?.users?.name || "—";
                   const cancelled = b.status === "cancelled";
+                  const booked = b.status === "booked";
+                  const statusLabel = ({booked:"Booked",cancelled:"Cancelled",converted:"Converted to balance"})[b.status] || b.status || "Unknown";
+                  const methodLabel = ({qrph:"QR Ph",gcash:"GCash",balance:"Account balance",cash:"Cash"})[b.bookings?.payment_method] || b.bookings?.payment_method || "—";
                   return (
                     <tr key={b.id} style={{ borderBottom: `1px solid ${COLORS.border}` }}>
-                      <td style={{ padding: "10px 0" }}>{b.slot_date} · {b.start_time.slice(0, 5)}–{b.end_time.slice(0, 5)}</td>
+                      <td style={{ padding: "10px 0" }}>{b.slot_date} · {formatHourLabel(Number(b.start_time.slice(0, 2)))} – {formatHourLabel(Number(b.end_time.slice(0, 2)))}</td>
                       <td>{customerName}</td>
                       <td>₱{b.price}</td>
+                      <td>{methodLabel}</td>
                       <td>
-                        <span style={{ background: cancelled ? COLORS.dangerBg : COLORS.successBg, color: cancelled ? COLORS.danger : COLORS.success, fontSize: 11, padding: "2px 8px", borderRadius: 6 }}>
-                          {cancelled ? "Cancelled" : "Booked"}
+                        <span style={{ background: booked ? COLORS.successBg : cancelled ? COLORS.dangerBg : COLORS.warnBg, color: booked ? COLORS.success : cancelled ? COLORS.danger : COLORS.warn, fontSize: 11, padding: "2px 8px", borderRadius: 6 }}>
+                          {statusLabel}
                         </span>
                       </td>
                       <td>
-                        {!cancelled && (
+                        {booked && (
                           <button
                             className="cf-btn"
                             onClick={() => adminCancelBooking(b)}
