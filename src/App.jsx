@@ -705,8 +705,17 @@ function CustomerApp() {
 
   useEffect(() => {
     if (!courtId) return;
-    loadAvailability(selectedDate);
-  }, [selectedDate, courtId]);
+    const refresh = () => {
+      if (document.visibilityState === "visible") loadAvailability(selectedDate);
+    };
+    refresh();
+    const timer = setInterval(refresh, 10000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [selectedDate, courtId, currentUserId]);
 
   async function loadAvailability(dateStr) {
     const { data, error } = await supabase
