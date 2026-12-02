@@ -2096,21 +2096,21 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
       )}
 
       <div className="berry-court-heading"><div><h3>Court 01</h3><p>Outdoor pickleball</p></div><strong>₱300 / hour</strong></div>
-      {Object.entries(bySection).map(([section, slots]) => (
-        <section className="berry-slot-section" key={section}>
-          <h4>{section}</h4>
-          <div className="berry-slot-grid">
+      <div className="berry-matrix-scroll" tabIndex={0} aria-label="Court availability timetable">
+        <table className="berry-matrix">
+          <thead><tr><th scope="col">Time</th>{COURTS.map(c => <th scope="col" key={c.id}>{c.name}<small>{c.active ? c.tag : "Coming soon"}</small></th>)}</tr></thead>
+          {Object.entries(bySection).map(([section, slots]) => <tbody key={section}>
+            <tr className="berry-matrix-section"><th colSpan={COURTS.length+1}>{section}</th></tr>
             {slots.map(slot => {
               const status = cellStatus(slot);
-              const disabled = status !== "available" && status !== "selected";
-              return <button type="button" key={slot.id} className="berry-slot" data-status={status} disabled={disabled} aria-pressed={status === "selected"} onClick={() => toggleSlot(slot)}>
-                <strong>{slot.label}</strong><span className="berry-slot-state">{status === "selected" ? <Check size={15}/> : status === "available" ? <Plus size={15}/> : status === "unavailable" ? <Lock size={13}/> : null}{STATUS[status].label}</span>
-              </button>;
+              return <tr key={slot.id}><th scope="row">{slot.label}</th>
+                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={status !== "available" && status !== "selected"} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + STATUS[status].label} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
+              </tr>;
             })}
-          </div>
-        </section>
-      ))}
-      <div className="berry-future"><Lock size={15}/> Courts 02–05 · Future expansion</div>
+          </tbody>)}
+        </table>
+      </div>
+      <div className="berry-future"><Lock size={15}/> Courts 2–5 are reserved for future expansion.</div>
     </div>
     <aside className="berry-summary">
       <span className="berry-kicker">YOUR RESERVATION</span>
