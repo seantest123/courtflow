@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Clock, Lock, Check, X, ChevronLeft, ChevronRight, ChevronDown, CreditCard, Calendar,
-  LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare,
+  LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare, Paperclip,
 } from "lucide-react";
 import { supabase, supabaseAdmin } from "./supabaseClient";
 
@@ -3355,7 +3355,7 @@ function FeedbackInbox() {
   useEffect(() => {
     let active = true;
     setStatus("loading");
-    supabaseAdmin.from("berry_feedback").select("id,category,message,email,created_at,read_at").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(100).then(({ data, error }) => {
+    supabaseAdmin.from("berry_feedback").select("id,category,message,email,created_at,read_at,attachment_paths").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(100).then(({ data, error }) => {
       if (!active) return;
       setRows(error ? [] : data || []);
       setStatus(error ? "error" : "ready");
@@ -3379,6 +3379,19 @@ function FeedbackInbox() {
     } catch { setReadError("Unable to save read status. Reopen the message to retry."); }
   }
   const selected = rows.find(row => row.id === opened);
+  const [attachments, setAttachments] = useState({ id: null, urls: [], status: "idle" });
+  useEffect(() => {
+    let active = true;
+    const paths = selected?.attachment_paths || [];
+    if (!paths.length) { setAttachments({ id: opened, urls: [], status: "idle" }); return; }
+    setAttachments({ id: opened, urls: [], status: "loading" });
+    supabaseAdmin.storage.from("berry-feedback-images").createSignedUrls(paths, 300).then(({data,error}) => {
+      if (!active) return;
+      const urls = (data || []).filter(item => item.signedUrl && !item.error).map(item => item.signedUrl);
+      setAttachments({ id: opened, urls, status: error || urls.length !== paths.length ? "error" : "ready" });
+    }).catch(() => { if (active) setAttachments({ id: opened, urls: [], status: "error" }); });
+    return () => { active = false; };
+  }, [opened, selected?.attachment_paths]);
   const visible = rows.filter(row => (filter === "all" || !row.read_at) && [row.email || "Anonymous", categories[row.category]?.label, row.message].join(" ").toLowerCase().includes(search.toLowerCase()));
   const buttonStyle = { padding: "8px 12px", border: `1px solid ${COLORS.border}`, borderRadius: 7, background: COLORS.card, color: COLORS.pine, font: "inherit", fontSize: 13, cursor: "pointer" };
   const formatTime = value => new Date(value).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
@@ -3390,6 +3403,7 @@ function FeedbackInbox() {
       <h3 style={{ color: COLORS.onyx, margin: "20px 0 8px" }}>{categories[selected.category]?.label || "Feedback"}</h3>
       <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 13, color: COLORS.muted }}><strong>{selected.email || "Anonymous"}</strong><time dateTime={selected.created_at}>{formatTime(selected.created_at)}</time></div>
       <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.7, borderTop: `1px solid ${COLORS.border}`, paddingTop: 16 }}>{selected.message}</p>
+      {!!selected.attachment_paths?.length && <section style={{ borderTop: `1px solid ${COLORS.border}`, paddingTop: 12 }}><strong style={{ fontSize: 13 }}>Attachments ({selected.attachment_paths.length})</strong>{attachments.id === opened && <><div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>{attachments.urls.map((url,index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" style={{ color: COLORS.pine, fontSize: 12 }}><img src={url} alt={`Feedback attachment ${index+1}`} style={{ display: "block", width: 120, height: 90, objectFit: "cover", borderRadius: 8, border: `1px solid ${COLORS.border}` }}/><span>View image {index+1}</span></a>)}</div>{attachments.status === "loading" && <p role="status">Loading images...</p>}{attachments.status === "error" && <p role="alert">Some images could not be loaded. Reopen the message to retry.</p>}</>}</section>}
     </article> : <>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}><input aria-label="Search feedback" placeholder="Search feedback..." value={search} onChange={e => setSearch(e.target.value)} style={{ flex: "1 1 180px", minWidth: 0, padding: "9px 12px", border: `1px solid ${COLORS.border}`, borderRadius: 7, font: "inherit", fontSize: 13 }}/>{["all","unread"].map(f => <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} style={{ ...buttonStyle, background: filter === f ? COLORS.pineLight : COLORS.card }}>{f === "all" ? `All (${rows.length})` : `Unread (${rows.filter(row => !row.read_at).length})`}</button>)}</div>
       <div style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 10, overflow: "hidden" }}>
@@ -3401,6 +3415,7 @@ function FeedbackInbox() {
             <span style={{ flex: "0 1 140px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: unread ? 600 : 400 }}>{row.email || "Anonymous"}</span>
             <span style={{ flexShrink: 0, fontSize: 11, color: category.color, background: category.bg, borderRadius: 12, padding: "3px 7px" }}>{category.label}</span>
             <span style={{ flex: "1 1 100px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: unread ? 600 : 400 }}>{row.message}</span>
+            {!!row.attachment_paths?.length && <span title={`${row.attachment_paths.length} attachments`} style={{ display: "inline-flex", alignItems: "center", gap: 3, flexShrink: 0, color: COLORS.muted }}><Paperclip size={13}/>{row.attachment_paths.length}</span>}
             <time dateTime={row.created_at} style={{ fontSize: 11, color: COLORS.muted, flexShrink: 0 }}>{formatTime(row.created_at)}</time>
           </button>;
         })}
