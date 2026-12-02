@@ -3284,7 +3284,13 @@ function FeedbackWidget() {
   return <div style={{ position: "fixed", right: 16, bottom: 16, zIndex: 40, fontFamily: "Inter, system-ui, sans-serif" }}>
     {open && <section aria-label="Feedback form" style={{ width: "min(340px, calc(100vw - 32px))", maxHeight: "75vh", overflowY: "auto", background: COLORS.card, color: COLORS.text, padding: 18, boxSizing: "border-box", border: `1px solid ${COLORS.border}`, borderRadius: 14, boxShadow: "0 8px 30px #0002", marginBottom: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong>Help us improve</strong><button type="button" aria-label="Close feedback" onClick={() => setOpen(false)} style={{ border: 0, background: "transparent", cursor: "pointer" }}><X size={20}/></button></div>
-      {status === "sent" ? <div role="status"><p>Thank you! Your feedback has been received.</p><button onClick={() => setStatus("")}>Send another</button></div> :
+      {status === "sent" ? <div role="status" style={{ textAlign: "center", padding: "20px 4px 4px" }}>
+        <div style={{ width: 52, height: 52, borderRadius: "50%", background: COLORS.pineLight, color: COLORS.pine, display: "grid", placeItems: "center", margin: "0 auto 14px" }}><Check size={27} strokeWidth={2.5} /></div>
+        <h3 style={{ fontSize: 19, color: COLORS.onyx, margin: "0 0 8px" }}>Thank you for your feedback!</h3>
+        <p style={{ fontSize: 13, lineHeight: 1.6, color: COLORS.muted, margin: "0 0 20px" }}>Your feedback helps us improve the experience at The Berry Smash.</p>
+        <button type="button" onClick={() => { setOpen(false); setStatus(""); }} style={{ width: "100%", padding: "12px 16px", border: 0, borderRadius: 8, background: COLORS.pine, color: "#fff", font: "inherit", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Done</button>
+        <button type="button" onClick={() => setStatus("")} style={{ background: "transparent", border: 0, color: COLORS.pine, font: "inherit", fontSize: 12, cursor: "pointer", padding: "12px 8px 2px" }}>Send another response</button>
+      </div> :
       <form onSubmit={submit} style={{ display: "grid", gap: 10, marginTop: 12, fontSize: 13 }}>
         <label>Category<select style={field} value={category} onChange={e => setCategory(e.target.value)}><option value="problem">Report a problem</option><option value="suggestion">Suggestion</option><option value="general">General feedback</option></select></label>
         <label>Message<textarea style={field} rows={4} required maxLength={2000} value={message} onChange={e => setMessage(e.target.value)} /></label>
