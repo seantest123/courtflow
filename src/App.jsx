@@ -947,11 +947,14 @@ function CustomerApp() {
   }
 
   async function callFinalize(intentId) {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Sign in required");
     const res = await fetch(
-      "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking",
+      "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking-v2",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ intentId }),
       }
     );
@@ -966,14 +969,14 @@ function CustomerApp() {
       } catch (err) {
         return;
       }
-      if (result.status === "completed") {
+      if (result.success === true) {
         clearInterval(interval);
         await loadMyBookings();
         await loadAvailability(slotDate);
         setStep("confirm");
       } else if (result.status === "error" || result.status === "not_found") {
         clearInterval(interval);
-        setBookingError(result.message || "Something went wrong confirming your payment.");
+        setBookingError(result.error || result.message || "Payment is not confirmed yet. Check My bookings before retrying.");
         setStep("details");
       }
     }, 4000);
@@ -1027,20 +1030,18 @@ function CustomerApp() {
       return;
     }
 
-    const returnUrl = `${window.location.origin}/payment-return`;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (!token) { setBookingError("Please sign in again."); return; }
 
     let result;
     try {
       const res = await fetch(
-        "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/create-payment",
+        "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/create-payment-v2",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({
-            amount: totalPrice,
-            paymentMethodType: pmType,
-            returnUrl,
-            userId: currentUserId,
             courtId,
             slotDate: selectedDate,
             slots: selected.map((s) => ({ hour: s.hour })),
@@ -1055,6 +1056,9 @@ function CustomerApp() {
       return;
     }
 
+    if (result.error || !result.intentId) { setBookingError(result.error || "Payment could not start."); return; }
+    sessionStorage.setItem("cf_pending_intent", result.intentId);
+    if (result.expiresAt) setHoldSeconds(Math.max(0, Math.ceil((Date.parse(result.expiresAt)-Date.now())/1000)));
     const nextAction = result.nextAction;
 
     if (nextAction?.type === "redirect" && nextAction.redirect?.url) {
@@ -1616,7 +1620,7 @@ function CustomerApp() {
           {holdActive && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, background: COLORS.warnBg, padding: "8px 20px" }}>
               <Clock size={14} color={COLORS.warn} />
-              <span style={{ fontSize: 12, color: COLORS.warn }}>Held for {fmt(holdSeconds)}</span>
+              <span style={{ fontSize: 12, color: COLORS.warn }}>Selection timer: {fmt(holdSeconds)}</span>
             </div>
           )}
 
@@ -1787,7 +1791,7 @@ function CustomerApp() {
             {selected.length > 0 && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, background: COLORS.warnBg, borderRadius: 8, padding: "8px 12px", marginBottom: 20, marginRight: 24 }}>
                 <Clock size={14} color={COLORS.warn} />
-                <span style={{ fontSize: 12, color: COLORS.warn }}>Your slots are held for {fmt(holdSeconds)} while you sign in</span>
+                <span style={{ fontSize: 12, color: COLORS.warn }}>Sign in to secure your selected slots</span>
               </div>
             )}
 
@@ -3098,11 +3102,14 @@ function PaymentReturn() {
 
       let result;
       try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) throw new Error("Sign in required");
         const res = await fetch(
-          "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking",
+          "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking-v2",
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
             body: JSON.stringify({ intentId }),
           }
         );
@@ -3113,7 +3120,7 @@ function PaymentReturn() {
         return;
       }
 
-      if (result.status === "completed") {
+      if (result.success === true) {
         sessionStorage.removeItem("cf_pending_intent");
         setStatus("success");
         return;
@@ -3121,7 +3128,7 @@ function PaymentReturn() {
 
       if (result.status === "not_paid") {
         setStatus("failed");
-        setMessage("Payment was not completed. Your slots were not booked.");
+        setMessage("Payment is not confirmed yet. Check My bookings before retrying.");
         return;
       }
 
@@ -3151,7 +3158,7 @@ function PaymentReturn() {
         )}
         {status === "failed" && (
           <>
-            <p style={{ fontSize: 16, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Payment not completed</p>
+            <p style={{ fontSize: 16, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Payment status not confirmed</p>
             <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 24 }}>{message}</p>
             <a href="/" style={{ display: "inline-block", height: 42, lineHeight: "42px", padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, textDecoration: "none" }}>
               Back to home
