@@ -594,6 +594,7 @@ function CustomerApp() {
   const [myHours, setMyHours] = useState([]);
   const [selected, setSelected] = useState([]);
   const [holdSeconds, setHoldSeconds] = useState(900);
+  const [holdDeadline, setHoldDeadline] = useState(null);
 
   const [payment, setPayment] = useState(null);
   const [agree1, setAgree1] = useState(false);
@@ -694,7 +695,7 @@ function CustomerApp() {
       return {
         id: row.id,
         dateLabel: start.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-        timeLabel: `${row.start_time.slice(0, 5)} - ${row.end_time.slice(0, 5)}`,
+        timeLabel: `${formatHourLabel(Number(row.start_time.slice(0, 2)))} – ${formatHourLabel(Number(row.end_time.slice(0, 2)))}`,
         price: row.price,
         hoursUntil,
       };
@@ -761,16 +762,17 @@ function CustomerApp() {
   useEffect(() => {
     if (!holdActive) return;
     const t = setInterval(() => {
-      setHoldSeconds((s) => (s > 0 ? s - 1 : 0));
+      setHoldSeconds((s) => holdDeadline ? Math.max(0, Math.ceil((holdDeadline - Date.now()) / 1000)) : Math.max(0, s - 1));
     }, 1000);
     return () => clearInterval(t);
-  }, [holdActive]);
+  }, [holdActive, holdDeadline]);
 
   function resetSelection() {
     setPanelOpen(false);
     setStep("details");
     setSelected([]);
     setHoldSeconds(900);
+    setHoldDeadline(null);
     setPayment(null);
     setAgree1(false);
     setAgree2(false);
@@ -1058,7 +1060,7 @@ function CustomerApp() {
 
     if (result.error || !result.intentId) { setBookingError(result.error || "Payment could not start."); return; }
     sessionStorage.setItem("cf_pending_intent", result.intentId);
-    if (result.expiresAt) setHoldSeconds(Math.max(0, Math.ceil((Date.parse(result.expiresAt)-Date.now())/1000)));
+    if (result.expiresAt) { setHoldDeadline(Date.parse(result.expiresAt)); setHoldSeconds(Math.max(0, Math.ceil((Date.parse(result.expiresAt)-Date.now())/1000))); }
     const nextAction = result.nextAction;
 
     if (nextAction?.type === "redirect" && nextAction.redirect?.url) {
@@ -1603,7 +1605,7 @@ function CustomerApp() {
 
       {/* Booking panel overlay: details + confirm only */}
       {panelOpen && (
-        <div style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 420, maxWidth: "100%", background: COLORS.ivory, borderLeft: `1px solid ${COLORS.border}`, boxShadow: "-8px 0 24px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column", zIndex: 49 }}>
+        <div style={{ position: "fixed", top: "var(--nav-h, 76px)", right: 0, bottom: 0, width: 420, maxWidth: "100%", background: COLORS.ivory, borderLeft: `1px solid ${COLORS.border}`, boxShadow: "-8px 0 24px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column", zIndex: 49 }}>
           <div style={{ padding: "16px 20px", borderBottom: `1px solid ${COLORS.border}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx }}>
               {step === "details" && "Details and payment"}
@@ -1620,7 +1622,7 @@ function CustomerApp() {
           {holdActive && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, background: COLORS.warnBg, padding: "12px 20px" }}>
               <Clock size={14} color={COLORS.warn} />
-              <span style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: COLORS.warn }}>Selection timer: {fmt(holdSeconds)}</span>
+              <span style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: COLORS.warn }}>{holdDeadline ? "Payment hold" : "Selection timer"}: {fmt(holdSeconds)}</span>
             </div>
           )}
 
@@ -1746,7 +1748,7 @@ function CustomerApp() {
             {step === "qr" && qrInfo && (
               <div style={{ textAlign: "center", padding: "20px 0" }}>
                 <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>
-                  Scan this QR code with your GCash, Maya, or banking app to pay ₱{totalPrice}.
+                  Test payment: use the simulator below to pay ₱{totalPrice}. Do not scan with a real wallet.
                 </p>
                 <img src={qrInfo.imageUrl} alt="QR Ph payment code" style={{ width: 220, height: 220, margin: "0 auto 16px", border: `1px solid ${COLORS.border}`, borderRadius: 8 }} />
                 <p style={{ fontSize: 12, color: COLORS.muted, marginBottom: 16 }}>
@@ -1771,7 +1773,7 @@ function CustomerApp() {
                   <Check size={26} color={COLORS.success} />
                 </div>
                 <p style={{ fontSize: 16, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Booking confirmed</p>
-                <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 24 }}>A confirmation and receipt have been sent to {email || "your email"}.</p>
+                <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 24 }}>Your reservation is booked. You can review it in My account.</p>
                 <button className="cf-btn" onClick={resetSelection} style={{ height: 42, padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
                   Done
                 </button>
