@@ -3418,7 +3418,7 @@ function PaymentSettings() {
     setLoading(true); setError(""); setReady(false); setNotice("");
     try {
       const [a,b] = await Promise.all([
-        supabaseAdmin.from("berry_payment_channels").select("id,label,kind,enabled,account_name,account_number,instructions").order("label"),
+        supabaseAdmin.from("berry_payment_channels").select("id,label,kind,enabled,account_name,account_number,instructions,qr_path").order("label"),
         supabaseAdmin.from("berry_booking_settings").select("manual_payment_minutes").eq("id",1).single()
       ]);
       if(a.error || b.error || !b.data) throw new Error("Load failed");
@@ -3440,6 +3440,21 @@ function PaymentSettings() {
     } catch { setError("Save could not be confirmed. Check the details and reload before retrying."); }
     finally { setBusy(""); }
   }
+  async function changeQr(id,action,file) {
+    if(busy || !ready) return false;
+    setBusy("qr:"+id); setNotice(""); setError("");
+    try {
+      const body=new FormData();
+      body.append("channelId",id); body.append("action",action);
+      if(file) body.append("file",file);
+      const {data,error:err}=await supabaseAdmin.functions.invoke("berry-manage-payment-qr",{body});
+      if(err || data?.success!==true) throw new Error("QR change failed");
+      setChannels(prev=>prev.map(c=>c.id===id?{...c,qr_path:data.qrPath}:c));
+      setNotice(action==="remove"?"QR code removed.":"QR code saved.");
+      return true;
+    } catch {setError("QR change could not be confirmed. Reload settings before retrying. To remove a QR code, first save an account number or disable the payment method.");return false;}
+    finally {setBusy("");}
+  }
   const panel = {background:"#fff",border:`1px solid ${COLORS.border}`,borderRadius:10,padding:16,marginBottom:16};
   return <details style={{...panel,maxWidth:560}}>
     <summary style={{fontSize:18,fontWeight:700,color:COLORS.onyx,cursor:"pointer"}}>Payment methods</summary>
@@ -3452,8 +3467,8 @@ function PaymentSettings() {
         <label style={{display:"flex",gap:8,alignItems:"center",marginBottom:12}}><input type="checkbox" checked={c.enabled} disabled={!!busy} onChange={e=>edit(c.id,"enabled",e.target.checked)}/> Accept payments through this method</label>
         {[["label","Payment method name",80],["account_name","Account holder name",150],["account_number","Account number",100]].map(([key,label,max])=><label key={key} style={{display:"block",marginBottom:12}}><span className="cf-label">{label}</span><input className="cf-input" style={{width:"100%",boxSizing:"border-box"}} maxLength={max} disabled={!!busy} value={c[key]||""} onChange={e=>edit(c.id,key,e.target.value)}/></label>)}
         <label style={{display:"block",marginBottom:12}}><span className="cf-label">Payment instructions</span><textarea className="cf-input" style={{width:"100%",boxSizing:"border-box",minHeight:80}} maxLength={2000} disabled={!!busy} value={c.instructions||""} onChange={e=>edit(c.id,"instructions",e.target.value)}/></label>
-        <p style={{fontSize:12,color:COLORS.muted}}>QR code uploads will be available after secure storage is configured.</p>
-        <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8}} disabled={!!busy || !c.label.trim() || (c.enabled && (!c.account_name?.trim() || !c.account_number?.trim()))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
+        <PaymentQrControl path={c.qr_path} disabled={!!busy} onChange={(action,file)=>changeQr(c.id,action,file)}/>
+        <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8}} disabled={!!busy || !c.label.trim() || (c.enabled && (!c.account_name?.trim() || (!c.account_number?.trim() && !c.qr_path)))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
       </section>)}
       <section style={panel}>
         <label style={{display:"block"}}><strong>Payment submission time limit</strong><p style={{fontSize:13,color:COLORS.muted}}>How long customers have to send payment and submit proof.</p><input className="cf-input" type="number" min={5} max={60} step={1} value={minutes} disabled={!!busy} onChange={e=>{setMinutes(e.target.value);setNotice("");}}/> minutes</label>
@@ -3461,6 +3476,47 @@ function PaymentSettings() {
       </section>
     </>}
   </details>;
+}
+
+function PaymentQrControl({path,disabled,onChange}) {
+  const [file,setFile]=useState(null);
+  const [preview,setPreview]=useState("");
+  const [savedUrl,setSavedUrl]=useState("");
+  const [error,setError]=useState("");
+  const [confirmRemove,setConfirmRemove]=useState(false);
+  const inputRef=useRef(null);
+  useEffect(()=>{
+    if(!file){setPreview("");return;}
+    const url=URL.createObjectURL(file);setPreview(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[file]);
+  useEffect(()=>{
+    let active=true;setSavedUrl("");setConfirmRemove(false);
+    if(path) supabaseAdmin.storage.from("berry-payment-qr").createSignedUrl(path,300).then(({data,error})=>{
+      if(active){if(error)setError("Unable to display saved QR code. Reopen Settings to retry.");else setSavedUrl(data.signedUrl);}
+    }).catch(()=>{if(active)setError("Unable to display saved QR code.");});
+    return ()=>{active=false;};
+  },[path]);
+  function clear(){setFile(null);if(inputRef.current)inputRef.current.value="";}
+  function choose(e){
+    const f=e.target.files?.[0];setError("");setConfirmRemove(false);
+    if(!f){clear();return;}
+    if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>5242880){clear();setError("Choose a PNG, JPEG or WebP image up to 5 MB.");return;}
+    setFile(f);
+  }
+  return <section style={{borderTop:`1px solid ${COLORS.border}`,paddingTop:12,marginBottom:16}}>
+    <strong>Payment QR code</strong>
+    <p style={{fontSize:12,color:COLORS.muted}}>Use your receiving account QR code. Check the recipient before saving.</p>
+    {(preview||savedUrl)&&<img src={preview||savedUrl} alt={file?"New QR code preview":"Saved payment QR code"} style={{display:"block",maxWidth:"100%",width:200,maxHeight:240,objectFit:"contain",margin:"12px 0"}} onError={()=>setError("Image preview unavailable. Check the file or reopen Settings.")}/>}
+    <p style={{fontSize:12,color:COLORS.muted}}>{file?"New image — not saved":path?"QR code saved":"No QR code configured"}</p>
+    {error&&<p role="alert">{error}</p>}
+    <label style={{display:"block",fontSize:13,marginBottom:8}}>{path?"Choose replacement image":"Choose QR image"}<input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled} onChange={choose} style={{display:"block",maxWidth:"100%",marginTop:8}}/></label>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      {file&&<><button className="cf-btn" disabled={disabled} onClick={async()=>{if(await onChange("upload",file)){clear();setError("");}}}>Save QR code</button><button className="cf-btn" disabled={disabled} onClick={clear}>Cancel image</button></>}
+      {path&&!file&&<button className="cf-btn" disabled={disabled} onClick={()=>setConfirmRemove(true)}>Remove QR code</button>}
+    </div>
+    {confirmRemove&&<div><p>Remove the current payment QR code?</p><button className="cf-btn" disabled={disabled} onClick={async()=>{if(await onChange("remove")){setConfirmRemove(false);setError("");}}}>Confirm removal</button> <button className="cf-btn" disabled={disabled} onClick={()=>setConfirmRemove(false)}>Cancel</button></div>}
+  </section>;
 }
 
 function ReservationRequests() {
