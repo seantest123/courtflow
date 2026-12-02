@@ -680,8 +680,10 @@ function CustomerApp() {
       .from("booking_slots")
       .select("id, slot_date, start_time, end_time, price, status, bookings!inner(user_id)")
       .eq("bookings.user_id", currentUserId)
-      .eq("status", "booked")
-      .order("slot_date", { ascending: true });
+      .in("status", ["booked", "cancelled", "converted"])
+      .order("slot_date", { ascending: true })
+      .order("start_time", { ascending: true })
+      .order("id", { ascending: true });
 
     if (error) {
       console.error("Could not load bookings:", error.message);
@@ -690,11 +692,13 @@ function CustomerApp() {
 
     const now = new Date();
     const mapped = data.map((row) => {
-      const start = new Date(`${row.slot_date}T${row.start_time}`);
+      const start = new Date(`${row.slot_date}T${row.start_time}+08:00`);
       const hoursUntil = (start - now) / (1000 * 60 * 60);
       return {
         id: row.id,
-        dateLabel: start.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        status: row.status,
+        startAt: start.getTime(),
+        dateLabel: start.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" }),
         timeLabel: `${formatHourLabel(Number(row.start_time.slice(0, 2)))} – ${formatHourLabel(Number(row.end_time.slice(0, 2)))}`,
         price: row.price,
         hoursUntil,
@@ -2146,6 +2150,9 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
   const [rescheduleBookedHours, setRescheduleBookedHours] = useState([]);
   const [balanceHistory, setBalanceHistory] = useState([]);
+  const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > Date.now());
+  const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= Date.now()).reverse();
+  const cancelledBookings = bookings.filter((b) => b.status === "cancelled" || b.status === "converted").reverse();
 
   useEffect(() => {
     loadBalanceHistory();
@@ -2273,13 +2280,14 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
       <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${COLORS.border}`, marginBottom: 16 }}>
         <div className={`cf-tab ${myTab === "upcoming" ? "active" : ""}`} onClick={() => setMyTab("upcoming")}>Upcoming</div>
         <div className={`cf-tab ${myTab === "past" ? "active" : ""}`} onClick={() => setMyTab("past")}>Past</div>
+        <div className={`cf-tab ${myTab === "cancelled" ? "active" : ""}`} onClick={() => setMyTab("cancelled")}>Cancelled</div>
       </div>
 
       {myTab === "upcoming" &&
-        (bookings.length === 0 ? (
+        (upcomingBookings.length === 0 ? (
           <p style={{ fontSize: 13, color: COLORS.muted }}>No upcoming bookings.</p>
         ) : (
-          bookings.map((b) => {
+          upcomingBookings.map((b) => {
             const locked = b.hoursUntil < 12;
             return (
               <div key={b.id} style={{ border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff" }}>
@@ -2309,7 +2317,17 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
           })
         ))}
 
-      {myTab === "past" && <p style={{ fontSize: 13, color: COLORS.muted }}>No past bookings yet.</p>}
+      {(myTab === "past" || myTab === "cancelled") && (() => {
+        const history = myTab === "past" ? pastBookings : cancelledBookings;
+        return history.length === 0 ? (
+          <p style={{ fontSize: 13, color: COLORS.muted }}>{myTab === "past" ? "No past bookings yet." : "No cancelled bookings yet."}</p>
+        ) : history.map((b) => (
+          <div key={b.id} style={{ border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10, background: "#fff" }}>
+            <p style={{ fontSize: 14, fontWeight: 500, color: COLORS.onyx, margin: "0 0 4px" }}>{b.dateLabel} · {b.timeLabel}</p>
+            <p style={{ fontSize: 12, color: COLORS.muted, margin: 0 }}>₱{b.price} · {b.status === "converted" ? "Converted to balance" : b.status === "cancelled" ? "Cancelled" : "Past booking"}</p>
+          </div>
+        ));
+      })()}
 
       <p style={{ fontSize: 12, color: COLORS.muted, marginTop: 12 }}>
         Rescheduling or converting to account balance is available up to 12 hours before your booking. After that, bookings are final and non-refundable.
@@ -2505,6 +2523,8 @@ function AdminView({ courtId }) {
       .from("booking_slots")
       .select("id, slot_date, start_time, end_time, price, status, bookings(payment_status, payment_method, guest_name, guest_phone, users(name, email))")
       .order("slot_date", { ascending: false })
+      .order("start_time", { ascending: true })
+      .order("id", { ascending: true })
       .limit(100);
 
     if (error) {
