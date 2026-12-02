@@ -2095,9 +2095,10 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
         </div>
       )}
 
-      <div className="berry-court-heading"><div><h3>Court 01</h3><p>Outdoor pickleball</p></div><strong>₱300 / hour</strong></div>
+      <div className="berry-court-heading"><div><h3>Court availability</h3><p>Select an available hourly slot.</p></div></div>
       <div className="berry-matrix-scroll" tabIndex={0} aria-label="Court availability timetable">
         <table className="berry-matrix">
+          <colgroup><col className="berry-time-col"/>{COURTS.map(c => <col key={c.id} className="berry-court-col"/>)}</colgroup>
           <thead><tr><th scope="col">Time</th>{COURTS.map(c => <th scope="col" key={c.id}>{c.name}<small>{c.active ? c.tag : "Coming soon"}</small></th>)}</tr></thead>
           {Object.entries(bySection).map(([section, slots]) => <tbody key={section}>
             <tr className="berry-matrix-section"><th colSpan={COURTS.length+1}>{section}</th></tr>
