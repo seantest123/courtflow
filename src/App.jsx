@@ -1603,7 +1603,7 @@ function CustomerApp() {
 
       {/* Booking panel overlay: details + confirm only */}
       {panelOpen && (
-        <div style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 420, maxWidth: "100%", background: COLORS.ivory, borderLeft: `1px solid ${COLORS.border}`, boxShadow: "-8px 0 24px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column", zIndex: 40 }}>
+        <div style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 420, maxWidth: "100%", background: COLORS.ivory, borderLeft: `1px solid ${COLORS.border}`, boxShadow: "-8px 0 24px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column", zIndex: 49 }}>
           <div style={{ padding: "16px 20px", borderBottom: `1px solid ${COLORS.border}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx }}>
               {step === "details" && "Details and payment"}
@@ -1618,9 +1618,9 @@ function CustomerApp() {
           </div>
 
           {holdActive && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: COLORS.warnBg, padding: "8px 20px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, background: COLORS.warnBg, padding: "12px 20px" }}>
               <Clock size={14} color={COLORS.warn} />
-              <span style={{ fontSize: 12, color: COLORS.warn }}>Selection timer: {fmt(holdSeconds)}</span>
+              <span style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: COLORS.warn }}>Selection timer: {fmt(holdSeconds)}</span>
             </div>
           )}
 
