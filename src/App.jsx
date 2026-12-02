@@ -2410,6 +2410,7 @@ function AdminView({ courtId }) {
   const [walkInPhone, setWalkInPhone] = useState("");
   const [walkInDate, setWalkInDate] = useState(todayStr());
   const [walkInHour, setWalkInHour] = useState(6);
+  const [walkInDuration, setWalkInDuration] = useState(1);
 
   const [courtHoursStart, setCourtHoursStart] = useState("06:00");
   const [courtHoursEnd, setCourtHoursEnd] = useState("23:00");
@@ -2630,10 +2631,11 @@ function AdminView({ courtId }) {
 
   async function addWalkIn() {
     if (!walkInName || !courtId) return;
-    const { error } = await supabaseAdmin.rpc("berry_admin_walkin", {
+    const { error } = await supabaseAdmin.rpc("berry_admin_walkin_multi", {
       p_court: courtId,
       p_date: walkInDate,
       p_hour: Number(walkInHour),
+      p_duration: Number(walkInDuration),
       p_name: walkInName,
       p_phone: walkInPhone || null,
     });
@@ -2706,11 +2708,16 @@ function AdminView({ courtId }) {
                 <label className="cf-label">Date</label>
                 <input className="cf-input" style={{ marginBottom: 12 }} type="date" value={walkInDate} onChange={(e) => setWalkInDate(e.target.value)} />
                 <label className="cf-label">Start hour</label>
-                <select className="cf-input" style={{ marginBottom: 16 }} value={walkInHour} onChange={(e) => setWalkInHour(Number(e.target.value))}>
+                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInHour} onChange={(e) => { setWalkInHour(Number(e.target.value)); setWalkInDuration(1); }}>
                   {Array.from({ length: 17 }, (_, i) => i + 6).map((h) => (
-                    <option key={h} value={h}>{h % 12 === 0 ? 12 : h % 12}:00 {h < 12 ? "AM" : "PM"}</option>
+                    <option key={h} value={h}>{formatHourLabel(h)}</option>
                   ))}
                 </select>
+                <label className="cf-label">Duration</label>
+                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInDuration} onChange={(e) => setWalkInDuration(Number(e.target.value))}>
+                  {[1, 2, 3].filter(n => walkInHour + n <= 23).map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
+                </select>
+                <p style={{ fontSize: 13, marginBottom: 12 }}>End time: {formatHourLabel(walkInHour + walkInDuration)} · Cash total: ₱{300 * walkInDuration}</p>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="cf-btn" onClick={addWalkIn} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
                     Save booking
