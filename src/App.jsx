@@ -2625,36 +2625,15 @@ function AdminView({ courtId }) {
 
   async function addWalkIn() {
     if (!walkInName || !courtId) return;
-    const { data: bookingRow, error: bookingErr } = await supabaseAdmin
-      .from("bookings")
-      .insert({
-        user_id: null,
-        guest_name: walkInName,
-        guest_phone: walkInPhone,
-        total_amount: 300,
-        payment_method: "cash",
-        payment_status: "paid",
-      })
-      .select()
-      .single();
-
-    if (bookingErr) {
-      alert(bookingErr.message);
-      return;
-    }
-
-    const { error: slotErr } = await supabaseAdmin.from("booking_slots").insert({
-      booking_id: bookingRow.id,
-      court_id: courtId,
-      slot_date: walkInDate,
-      start_time: `${String(walkInHour).padStart(2, "0")}:00:00`,
-      end_time: `${String(walkInHour + 1).padStart(2, "0")}:00:00`,
-      price: 300,
-      status: "booked",
+    const { error } = await supabaseAdmin.rpc("berry_admin_walkin", {
+      p_court: courtId,
+      p_date: walkInDate,
+      p_hour: Number(walkInHour),
+      p_name: walkInName,
+      p_phone: walkInPhone || null,
     });
-
-    if (slotErr) {
-      alert(slotErr.message);
+    if (error) {
+      alert(error.message);
       return;
     }
 
