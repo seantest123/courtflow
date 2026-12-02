@@ -2104,7 +2104,7 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
               const status = cellStatus(slot);
               const disabled = status !== "available" && status !== "selected";
               return <button type="button" key={slot.id} className="berry-slot" data-status={status} disabled={disabled} aria-pressed={status === "selected"} onClick={() => toggleSlot(slot)}>
-                <strong>{slot.label}</strong><span>{status === "selected" && <Check size={13}/>} {STATUS[status].label}</span>
+                <strong>{slot.label}</strong><span className="berry-slot-state">{status === "selected" ? <Check size={15}/> : status === "available" ? <Plus size={15}/> : status === "unavailable" ? <Lock size={13}/> : null}{STATUS[status].label}</span>
               </button>;
             })}
           </div>
