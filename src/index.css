@@ -166,3 +166,18 @@ body {
 .berry-summary small{display:block;color:#536B70;font-size:11px;margin-top:12px;line-height:1.5}
 @media(max-width:800px){.berry-booking-layout{grid-template-columns:1fr}.berry-summary{position:static}.berry-booking{padding-block:40px}}
 @media(max-width:480px){.berry-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.berry-slot strong{font-size:12px}}
+
+
+/* Vertical reservation timetable — scoped to the customer booking panel. */
+.berry-slot-grid{grid-template-columns:1fr;gap:0;border:1px solid #D5E3E0;border-radius:12px;overflow:hidden}
+.berry-slot{min-height:49px;flex-direction:row;justify-content:space-between;text-align:left;padding:8px 14px;gap:10px;border:0;border-bottom:1px solid #E4ECE9;border-radius:0;background:white}
+.berry-slot:last-child{border-bottom:0}
+.berry-slot strong{font-size:13px;font-variant-numeric:tabular-nums}
+.berry-slot .berry-slot-state{min-width:112px;justify-content:center;padding:6px 10px;border-radius:7px;background:#E5F3F0;color:#126D68;font-size:11px;font-weight:600}
+.berry-slot[data-status="selected"] .berry-slot-state{background:#D9ED92;color:#123C46}
+.berry-slot:disabled{background:#F8FAF9;color:#536B70}
+.berry-slot:disabled .berry-slot-state{background:#EDF0EE;color:#536B70}
+.berry-slot[data-status="mine"] .berry-slot-state{background:#D5EAE6;color:#123C46}
+.berry-slot:not(:disabled):not([data-status="selected"]):hover{background:#F4F8F7}
+.berry-slot:focus-visible{outline-offset:-3px}
+@media(max-width:480px){.berry-slot-grid{grid-template-columns:1fr}.berry-slot{padding:8px 10px}.berry-slot strong{font-size:12px}.berry-slot .berry-slot-state{min-width:96px;padding:6px}}
