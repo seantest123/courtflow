@@ -2898,7 +2898,7 @@ function AdminView({ courtId }) {
               {bookingModeError ? <p role="alert">Unable to load booking mode. Reopen Settings to retry.</p> : !bookingMode ? <p>Loading current mode...</p> : null}
               {[
                 ["automatic", "Automatic booking", "Customers select schedules and complete available checkout options."],
-                ["manual_approval", "Manual approval", "Staff review requests before customers can pay."],
+                ["manual_approval", "Manual payment verification", "Customers send payment and staff verify receipt before confirming."],
                 ["admin_only", "Admin-only booking", "Customers view availability; staff create reservations."]
               ].map(([value, label, description]) => (
                 <label key={value} style={{ display: "flex", gap: 12, alignItems: "flex-start", border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 12, marginBottom: 8 }}>
@@ -2909,6 +2909,7 @@ function AdminView({ courtId }) {
               <p style={{ fontSize: 12, color: COLORS.muted, marginTop: 12 }}>Mode switching is locked until reservation and payment safeguards are verified.</p>
               <button className="cf-btn" disabled style={{ opacity: 0.5, padding: "10px 14px", borderRadius: 8 }}>Save booking mode</button>
             </section>
+            <PaymentSettings />
             <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 20 }}>Availability and closures</h2>
 
             <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 360 }}>
@@ -3403,6 +3404,63 @@ function FeedbackWidget() {
     </section>}
     <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", padding: "10px 15px", borderRadius: 24, border: 0, background: COLORS.pine, color: "#fff", cursor: "pointer", boxShadow: "0 2px 12px #0002" }}><MessageSquare size={17}/> Feedback</button>
   </div>;
+}
+
+function PaymentSettings() {
+  const [channels, setChannels] = useState([]);
+  const [minutes, setMinutes] = useState("15");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [ready, setReady] = useState(false);
+  async function load() {
+    setLoading(true); setError(""); setReady(false); setNotice("");
+    try {
+      const [a,b] = await Promise.all([
+        supabaseAdmin.from("berry_payment_channels").select("id,label,kind,enabled,account_name,account_number,instructions").order("label"),
+        supabaseAdmin.from("berry_booking_settings").select("manual_payment_minutes").eq("id",1).single()
+      ]);
+      if(a.error || b.error || !b.data) throw new Error("Load failed");
+      setChannels(a.data || []); setMinutes(String(b.data.manual_payment_minutes)); setReady(true);
+    } catch { setError("Unable to load payment settings. Please retry."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+  function edit(id,key,value) {
+    setNotice(""); setChannels(prev => prev.map(c => c.id === id ? {...c,[key]:value} : c));
+  }
+  async function save(key,body) {
+    if(busy || !ready) return;
+    setBusy(key); setNotice(""); setError("");
+    try {
+      const {data,error:err} = await supabaseAdmin.functions.invoke("berry-save-payment-settings",{body});
+      if(err || data?.success !== true) throw new Error("Save failed");
+      setNotice(key === "deadline" ? "Payment time limit saved." : "Payment method saved.");
+    } catch { setError("Save could not be confirmed. Check the details and reload before retrying."); }
+    finally { setBusy(""); }
+  }
+  const panel = {background:"#fff",border:`1px solid ${COLORS.border}`,borderRadius:10,padding:16,marginBottom:16};
+  return <details style={{...panel,maxWidth:560}}>
+    <summary style={{fontSize:18,fontWeight:700,color:COLORS.onyx,cursor:"pointer"}}>Payment methods</summary>
+    <p style={{fontSize:13,color:COLORS.muted}}>Manage where customers send manual payments. These settings do not activate manual booking.</p>
+    {error && <p role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {loading ? <p>Loading payment settings...</p> : !ready ? <button className="cf-btn" onClick={load}>Retry</button> : <>
+      {channels.map(c => <section key={c.id} style={panel}>
+        <h3 style={{margin:"0 0 12px",color:COLORS.onyx}}>{c.label}</h3>
+        <label style={{display:"flex",gap:8,alignItems:"center",marginBottom:12}}><input type="checkbox" checked={c.enabled} disabled={!!busy} onChange={e=>edit(c.id,"enabled",e.target.checked)}/> Accept payments through this method</label>
+        {[["label","Payment method name",80],["account_name","Account holder name",150],["account_number","Account number",100]].map(([key,label,max])=><label key={key} style={{display:"block",marginBottom:12}}><span className="cf-label">{label}</span><input className="cf-input" style={{width:"100%",boxSizing:"border-box"}} maxLength={max} disabled={!!busy} value={c[key]||""} onChange={e=>edit(c.id,key,e.target.value)}/></label>)}
+        <label style={{display:"block",marginBottom:12}}><span className="cf-label">Payment instructions</span><textarea className="cf-input" style={{width:"100%",boxSizing:"border-box",minHeight:80}} maxLength={2000} disabled={!!busy} value={c.instructions||""} onChange={e=>edit(c.id,"instructions",e.target.value)}/></label>
+        <p style={{fontSize:12,color:COLORS.muted}}>QR code uploads will be available after secure storage is configured.</p>
+        <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8}} disabled={!!busy || !c.label.trim() || (c.enabled && (!c.account_name?.trim() || !c.account_number?.trim()))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
+      </section>)}
+      <section style={panel}>
+        <label style={{display:"block"}}><strong>Payment submission time limit</strong><p style={{fontSize:13,color:COLORS.muted}}>How long customers have to send payment and submit proof.</p><input className="cf-input" type="number" min={5} max={60} step={1} value={minutes} disabled={!!busy} onChange={e=>{setMinutes(e.target.value);setNotice("");}}/> minutes</label>
+        <button className="cf-btn" style={{marginTop:12,padding:"10px 14px",borderRadius:8}} disabled={!!busy || !Number.isInteger(Number(minutes)) || Number(minutes)<5 || Number(minutes)>60} onClick={()=>save("deadline",{action:"deadline",minutes:Number(minutes)})}>{busy==="deadline"?"Saving...":"Save time limit"}</button>
+      </section>
+    </>}
+  </details>;
 }
 
 function ReservationRequests() {
