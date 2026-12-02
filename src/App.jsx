@@ -2412,6 +2412,20 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
 
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
+  const [bookingMode, setBookingMode] = useState(null);
+  const [bookingModeError, setBookingModeError] = useState(false);
+  useEffect(() => {
+    if (adminTab !== "settings") return;
+    let active = true;
+    setBookingMode(null);
+    setBookingModeError(false);
+    supabaseAdmin.from("berry_booking_settings").select("mode").eq("id", 1).single().then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data) setBookingModeError(true);
+      else setBookingMode(data.mode);
+    }, () => { if (active) setBookingModeError(true); });
+    return () => { active = false; };
+  }, [adminTab]);
 
   const [stats, setStats] = useState({ today: 0, week: 0, occupancy: 0, revenue: 0 });
   const [allBookings, setAllBookings] = useState([]);
@@ -2876,6 +2890,23 @@ function AdminView({ courtId }) {
         {adminTab === "feedback" && <FeedbackInbox />}
         {adminTab === "settings" && (
           <div>
+            <section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 560 }}>
+              <h2 style={{ fontSize: 20, color: COLORS.onyx, margin: "0 0 8px" }}>Booking mode</h2>
+              <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Manage how customers reserve your court.</p>
+              {bookingModeError ? <p role="alert">Unable to load booking mode. Reopen Settings to retry.</p> : !bookingMode ? <p>Loading current mode...</p> : null}
+              {[
+                ["automatic", "Automatic booking", "Customers select schedules and complete available checkout options."],
+                ["manual_approval", "Manual approval", "Staff review requests before customers can pay."],
+                ["admin_only", "Admin-only booking", "Customers view availability; staff create reservations."]
+              ].map(([value, label, description]) => (
+                <label key={value} style={{ display: "flex", gap: 12, alignItems: "flex-start", border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 12, marginBottom: 8 }}>
+                  <input type="radio" name="booking-mode-preview" checked={bookingMode === value} disabled readOnly />
+                  <span><strong>{label}{bookingMode === value ? " — Current" : ""}</strong><span style={{ display: "block", fontSize: 13, color: COLORS.muted, marginTop: 4 }}>{description}</span></span>
+                </label>
+              ))}
+              <p style={{ fontSize: 12, color: COLORS.muted, marginTop: 12 }}>Mode switching is locked until reservation and payment safeguards are verified.</p>
+              <button className="cf-btn" disabled style={{ opacity: 0.5, padding: "10px 14px", borderRadius: 8 }}>Save booking mode</button>
+            </section>
             <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 20 }}>Availability and closures</h2>
 
             <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 360 }}>
