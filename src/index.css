@@ -181,3 +181,25 @@ body {
 .berry-slot:not(:disabled):not([data-status="selected"]):hover{background:#F4F8F7}
 .berry-slot:focus-visible{outline-offset:-3px}
 @media(max-width:480px){.berry-slot-grid{grid-template-columns:1fr}.berry-slot{padding:8px 10px}.berry-slot strong{font-size:12px}.berry-slot .berry-slot-state{min-width:96px;padding:6px}}
+
+
+/* Multi-court calendar matrix */
+.berry-booking-layout{grid-template-columns:minmax(0,1fr) minmax(250px,300px);max-width:1320px}
+.berry-booking-heading{max-width:1320px}
+.berry-matrix-scroll{overflow-x:auto;margin-top:20px;border:1px solid #D5E3E0;border-radius:12px}
+.berry-matrix{width:100%;min-width:650px;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12px}
+.berry-matrix th,.berry-matrix td{padding:7px 5px;text-align:center;border-bottom:1px solid #E4ECE9}
+.berry-matrix th:first-child{width:145px;text-align:left;padding-left:12px}
+.berry-matrix thead th{background:#123C46;color:white;padding-block:14px;font-weight:600}
+.berry-matrix thead small{display:block;font-size:10px;color:#D5E3E0;font-weight:400;margin-top:4px}
+.berry-matrix tbody th{font-weight:500;background:white;color:#182D35;white-space:nowrap}
+.berry-matrix .berry-matrix-section th{background:#E5F3F0;color:#126D68;text-transform:uppercase;letter-spacing:1.2px;font-size:10px;padding-block:9px}
+.berry-matrix .berry-inactive{background:#F4F8F7;color:#8B9B98;border-left:1px solid #E4ECE9}
+.berry-matrix-slot{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;min-height:34px;border:1px solid #D5E3E0;border-radius:7px;background:#E5F3F0;color:#126D68;font:inherit;font-size:10px;font-weight:600;cursor:pointer}
+.berry-matrix-slot[data-status="selected"]{background:#123C46;color:#D9ED92;border-color:#123C46}
+.berry-matrix-slot:disabled{background:#EDF0EE;color:#536B70;cursor:not-allowed}
+.berry-matrix-slot[data-status="mine"]{background:#D5EAE6;color:#123C46}
+.berry-matrix-slot:not(:disabled):hover{border-color:#168C86}
+.berry-matrix-slot:focus-visible{outline:2px solid #168C86;outline-offset:1px}
+@media(max-width:1050px){.berry-booking-layout{grid-template-columns:1fr}.berry-summary{position:static}}
+@media(max-width:650px){.berry-matrix th:first-child{position:sticky;left:0;z-index:1}.berry-matrix .berry-matrix-section th{position:static}}
