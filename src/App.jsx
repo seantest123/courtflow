@@ -65,8 +65,8 @@ function formatHourLabel(h) {
 }
 
 const PAYMENT_METHODS = [
-  { id: "qrph", label: "QR Ph (InstaPay)", feePct: 0.02, available: true },
-  { id: "gcash", label: "GCash", feePct: 0.03, available: true },
+  { id: "qrph", label: "QR Ph (InstaPay)", feePct: 0.02, available: false },
+  { id: "gcash", label: "GCash", feePct: 0.03, available: false },
   { id: "maya", label: "Maya", feePct: 0.03, available: false },
   { id: "card", label: "Credit / Debit card", feePct: 0.03125, flatFee: 13.39, available: false },
 ];
@@ -1035,6 +1035,11 @@ function CustomerApp() {
       return;
     }
 
+    if (!PAYMENT_METHODS.some((m) => m.id === payment && m.available)) {
+      setBookingError("Online payments are temporarily unavailable.");
+      return;
+    }
+
     const pmType = PAYMONGO_TYPE[payment];
     if (!pmType) {
       setBookingError("Please select a valid payment method.");
@@ -1672,7 +1677,7 @@ function CustomerApp() {
                 <input className="cf-input" style={{ marginBottom: 16 }} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09XX XXX XXXX" />
 
                 <p className="cf-label">Payment method</p>
-                <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>Total updates with the selected payment method.</p>
+                <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>Online payments are temporarily unavailable. Account balance may still be used.</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
                   {[
                     { id: "balance", label: "Account balance", feePct: 0, available: profile.balance >= basePrice, isBalance: true },
@@ -1709,7 +1714,7 @@ function CustomerApp() {
                         <span style={{ fontSize: 12 }}>
                           {m.isBalance
                             ? m.available ? `₱${methodTotal}` : "Insufficient balance"
-                            : m.available ? `₱${methodTotal}` : "Coming soon"}
+                            : m.available ? `₱${methodTotal}` : ["qrph", "gcash"].includes(m.id) ? "Unavailable" : "Coming soon"}
                         </span>
                       </button>
                     );
