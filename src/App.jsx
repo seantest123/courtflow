@@ -3268,16 +3268,51 @@ function FeedbackWidget() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("");
   const busy = useRef(false);
+  const [images, setImages] = useState([]);
+  const [errorText, setErrorText] = useState("");
+  const [previews, setPreviews] = useState([]);
+  useEffect(() => {
+    const urls = images.map(file => URL.createObjectURL(file));
+    setPreviews(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [images]);
+  async function chooseImages(e) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (busy.current) return;
+    setErrorText("");
+    if (images.length + files.length > 3 || files.some(f => !["image/jpeg","image/png","image/webp"].includes(f.type) || f.size > 5242880 || !f.size)) {
+      setErrorText("Choose up to 3 JPG, PNG or WebP images, each no larger than 5 MB."); return;
+    }
+    const { data } = await supabase.auth.getSession();
+    if (!data?.session) { setErrorText("Please log in to attach images. You can still send text feedback."); return; }
+    setImages(current => current.length + files.length <= 3 ? [...current, ...files] : current);
+  }
   async function submit(e) {
     e.preventDefault();
     if (busy.current || !message.trim()) return;
     busy.current = true;
-    setStatus("sending");
+    setStatus("sending"); setErrorText("");
     try {
-      const { error } = await supabase.from("berry_feedback").insert({ category, message: message.trim(), email: email.trim() || null });
-      if (error) throw error;
+      if (images.length) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData?.session) throw new Error("Please log in again to attach images.");
+        const form = new FormData();
+        form.append("category", category); form.append("message", message.trim()); form.append("email", email.trim());
+        images.forEach(file => form.append("images", file));
+        const { data, error } = await supabase.functions.invoke("berry-submit-feedback-images", { body: form });
+        if (error || !data?.success) {
+          let detail;
+          try { detail = await error?.context?.json(); } catch {}
+          throw new Error(detail?.error || "Could not upload images. Please try again later.");
+        }
+      } else {
+        const { error } = await supabase.from("berry_feedback").insert({ category, message: message.trim(), email: email.trim() || null });
+        if (error) throw error;
+      }
+      setImages([]);
       setMessage(""); setEmail(""); setStatus("sent");
-    } catch { setStatus("error"); }
+    } catch (error) { setErrorText(images.length ? error.message : "Could not send feedback. Please try again later."); setStatus("error"); }
     finally { busy.current = false; }
   }
   const field = { width: "100%", boxSizing: "border-box", padding: 10, border: `1px solid ${COLORS.border}`, borderRadius: 8, font: "inherit" };
@@ -3294,9 +3329,18 @@ function FeedbackWidget() {
       <form onSubmit={submit} style={{ display: "grid", gap: 10, marginTop: 12, fontSize: 13 }}>
         <label>Category<select style={field} value={category} onChange={e => setCategory(e.target.value)}><option value="problem">Report a problem</option><option value="suggestion">Suggestion</option><option value="general">General feedback</option></select></label>
         <label>Message<textarea style={field} rows={4} required maxLength={2000} value={message} onChange={e => setMessage(e.target.value)} /></label>
+        <div>
+          <label style={{ display: "block", marginBottom: 5 }}>Attach screenshots (optional)</label>
+          <label style={{ display: "grid", justifyItems: "center", gap: 5, padding: 14, border: `1px dashed ${COLORS.border}`, borderRadius: 9, color: COLORS.pine, cursor: "pointer", textAlign: "center" }}>
+            <Camera size={22}/><strong>Add photos or screenshots</strong><small style={{ color: COLORS.muted }}>JPG, PNG or WebP · Up to 3 · 5 MB each</small>
+            <input aria-label="Add feedback images" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={status === "sending" || images.length >= 3} onChange={chooseImages} style={{ maxWidth: "100%", fontSize: 11 }}/>
+          </label>
+          <small style={{ color: COLORS.muted }}>Log in to attach images. Text feedback does not require login.</small>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>{images.map((file,index) => <div key={index} style={{ position: "relative" }}><img src={previews[index]} alt={file.name} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 7 }}/><button type="button" disabled={status === "sending"} aria-label={`Remove image ${index+1}`} onClick={() => setImages(v => v.filter((_,i) => i !== index))} style={{ position: "absolute", top: 2, right: 2, background: COLORS.card, border: 0, borderRadius: "50%", cursor: "pointer", padding: 3 }}><X size={14}/></button></div>)}</div>
+        </div>
         <label>Email (optional)<input style={field} type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
         <small>Only authorized staff can review your feedback. Email is optional and used to follow up. Do not include passwords, payment details or sensitive personal information.</small>
-        {status === "error" && <p role="alert">Could not send feedback. Please try again later.</p>}
+        {errorText && <p role="alert" style={{ color: COLORS.danger, margin: 0 }}>{errorText}</p>}
         <button disabled={status === "sending" || !message.trim()} style={{ padding: 12, border: 0, borderRadius: 8, background: COLORS.pine, color: "#fff", cursor: "pointer" }}>{status === "sending" ? "Sending..." : "Submit feedback"}</button>
       </form>}
     </section>}
