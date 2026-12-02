@@ -41,7 +41,7 @@ const STATUS = {
 };
 
 const COURTS = [
-  { id: "court-1", name: "Court 1", tag: "Outdoor", active: true },
+  { id: "court-1", name: "Court 1", tag: "Covered Court", active: true },
   { id: "court-2", name: "Court 2", tag: "Coming soon", active: false },
   { id: "court-3", name: "Court 3", tag: "Coming soon", active: false },
   { id: "court-4", name: "Court 4", tag: "Coming soon", active: false },
