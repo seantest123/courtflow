@@ -3318,8 +3318,25 @@ function FeedbackInbox() {
     }).catch(() => { if (active) setStatus("error"); });
     return () => { active = false; };
   }, [refresh]);
-  return <section><h2>Feedback inbox</h2><p style={{ color: COLORS.muted }}>Latest 100 submissions. Keep customer feedback confidential.</p><button onClick={() => setRefresh(v => v + 1)}>Refresh</button>
-    {status === "loading" ? <p>Loading feedback...</p> : status === "error" ? <p role="alert">Unable to load feedback.</p> : rows.length === 0 ? <p>No feedback yet.</p> : rows.map(row => <article key={row.id} style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginTop: 12, overflowWrap: "anywhere" }}><strong>{({problem:"Problem",suggestion:"Suggestion",general:"General feedback"})[row.category]}</strong><p style={{ fontSize: 12, color: COLORS.muted }}>{new Date(row.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila" })} · {row.email || "No email provided"}</p><p style={{ whiteSpace: "pre-wrap" }}>{row.message}</p></article>)}
+  const categories = { problem: { label: "Problem", bg: COLORS.dangerBg, color: COLORS.danger }, suggestion: { label: "Suggestion", bg: COLORS.pineLight, color: COLORS.pine }, general: { label: "General feedback", bg: COLORS.ivory, color: COLORS.muted } };
+  return <section style={{ minWidth: 0, color: COLORS.text }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
+      <div><h2 style={{ fontSize: 20, color: COLORS.onyx, margin: "0 0 6px" }}>Feedback inbox</h2><p style={{ fontSize: 13, color: COLORS.muted, margin: 0 }}>Listen to your community and improve their court experience.</p></div>
+      <button type="button" disabled={status === "loading"} onClick={() => setRefresh(v => v + 1)} style={{ padding: "10px 16px", border: `1px solid ${COLORS.border}`, borderRadius: 8, background: COLORS.card, color: COLORS.pine, font: "inherit", fontSize: 13, fontWeight: 600, cursor: status === "loading" ? "wait" : "pointer" }}>{status === "loading" ? "Refreshing..." : "Refresh inbox"}</button>
+    </div>
+    <div style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 18, marginBottom: 18, display: "flex", alignItems: "center", gap: 14 }}>
+      <div style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, background: COLORS.pineLight, color: COLORS.pine, display: "grid", placeItems: "center" }}><MessageSquare size={22}/></div>
+      <div><p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 4px" }}>Recent submissions</p><strong style={{ fontSize: 24, color: COLORS.onyx }}>{status === "ready" ? rows.length : "—"}</strong></div>
+      <p style={{ marginLeft: "auto", fontSize: 12, color: COLORS.muted, maxWidth: 200 }}>Private · Latest 100 submissions</p>
+    </div>
+    {status === "loading" || status === "error" || rows.length === 0 ? <div role={status === "error" ? "alert" : "status"} style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: "40px 20px", textAlign: "center" }}><MessageSquare size={28} color={COLORS.pine}/><h3 style={{ fontSize: 16, color: COLORS.onyx }}>{status === "loading" ? "Loading feedback..." : status === "error" ? "Unable to load feedback" : "No feedback yet"}</h3><p style={{ fontSize: 13, color: COLORS.muted }}>{status === "error" ? "Try refreshing the inbox." : status === "loading" ? "Retrieving recent submissions." : "Customer suggestions and reports will appear here."}</p></div> : rows.map(row => {
+      const category = categories[row.category] || categories.general;
+      return <article key={row.id} style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 18, marginBottom: 12, overflowWrap: "anywhere" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}><span style={{ borderRadius: 20, padding: "5px 10px", background: category.bg, color: category.color, fontSize: 12, fontWeight: 600 }}>{category.label}</span><time dateTime={row.created_at} style={{ fontSize: 12, color: COLORS.muted }}>{new Date(row.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })}</time></div>
+        <p style={{ whiteSpace: "pre-wrap", fontSize: 14, lineHeight: 1.65, margin: "16px 0" }}>{row.message}</p>
+        <div style={{ borderTop: `1px solid ${COLORS.border}`, paddingTop: 12, fontSize: 12, color: COLORS.muted }}><strong>Contact: </strong>{row.email || "Anonymous — no email provided"}</div>
+      </article>;
+    })}
   </section>;
 }
 
