@@ -203,3 +203,24 @@ body {
 .berry-matrix-slot:focus-visible{outline:2px solid #168C86;outline-offset:1px}
 @media(max-width:1050px){.berry-booking-layout{grid-template-columns:1fr}.berry-summary{position:static}}
 @media(max-width:650px){.berry-matrix th:first-child{position:sticky;left:0;z-index:1}.berry-matrix .berry-matrix-section th{position:static}}
+
+
+/* Balanced calendar proportions and spacing */
+.berry-booking{padding-inline:clamp(16px,3vw,48px)}
+.berry-booking-heading,.berry-booking-layout{width:100%;max-width:1480px;margin-inline:auto}
+.berry-booking-layout{grid-template-columns:minmax(0,1fr) 300px;gap:28px}
+.berry-booking-panel{min-width:0;padding:24px}
+.berry-summary{padding:24px}
+.berry-matrix{min-width:840px}
+.berry-matrix .berry-time-col{width:190px}
+.berry-matrix .berry-court-col{width:auto}
+.berry-matrix th:first-child{width:auto;padding-left:16px}
+.berry-matrix th,.berry-matrix td{box-sizing:border-box;padding:8px 10px}
+.berry-matrix thead th{padding:16px 10px}
+.berry-matrix tbody th[scope="row"]{padding-right:16px;font-size:12px;font-variant-numeric:tabular-nums;border-right:1px solid #E4ECE9}
+.berry-matrix .berry-matrix-section th{padding:10px 16px}
+.berry-matrix-slot{min-height:36px;padding:5px 4px;font-size:11px;white-space:nowrap}
+.berry-court-heading{margin-top:20px;padding-top:20px}
+.berry-court-heading h3{margin-bottom:5px}
+@media(max-width:1250px){.berry-booking-layout{grid-template-columns:minmax(0,1fr)}.berry-summary{position:static}.berry-booking-panel{padding:20px}}
+@media(max-width:650px){.berry-booking-panel,.berry-summary{padding:14px}.berry-matrix{min-width:780px}.berry-matrix .berry-time-col{width:165px}.berry-matrix th:first-child{padding-left:10px}.berry-matrix th,.berry-matrix td{padding-inline:6px}}
