@@ -552,6 +552,53 @@ function LightningFlash() {
   return <div className="cf-lightning" key={flashSeq} aria-hidden="true" />;
 }
 
+function ActiveReservations() {
+  const [rows,setRows]=useState([]);
+  const [error,setError]=useState(false);
+  const [clock,setClock]=useState(Date.now());
+  const [offset,setOffset]=useState(0);
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    let active=true, pending=false;
+    async function load(){
+      if(pending)return;pending=true;
+      try{
+        const {data,error}=await supabase.functions.invoke("berry-active-reservations",{body:{}});
+        if(error||data?.success!==true||!Array.isArray(data.reservations))throw new Error("Lookup failed");
+        if(active){setRows(data.reservations);setOffset(Date.parse(data.serverTime)-Date.now());setClock(Date.now());setError(false);}
+      }catch{if(active)setError(true);}
+      finally{pending=false;if(active)setLoading(false);}
+    }
+    load();
+    const poll=setInterval(load,15000);
+    const tick=setInterval(()=>setClock(Date.now()),1000);
+    const visible=()=>{if(document.visibilityState==="visible")load();};
+    window.addEventListener("focus",load);
+    document.addEventListener("visibilitychange",visible);
+    return()=>{active=false;clearInterval(poll);clearInterval(tick);window.removeEventListener("focus",load);document.removeEventListener("visibilitychange",visible);};
+  },[]);
+  const hour=t=>{const h=Number(t.split(":")[0]);return (h%12||12)+":00 "+(h<12?"AM":"PM");};
+  if(loading&&!rows.length)return null;
+  if(!rows.length&&!error)return null;
+  return <section aria-label="Active reservations" style={{maxWidth:960,margin:"16px auto",padding:"0 16px"}}>
+    {error&&<p role="alert" style={{color:COLORS.danger}}>Unable to refresh your reservation status. Do not make another payment until your status is confirmed.</p>}
+    {rows.map(row=>{
+      const seconds=Math.max(0,Math.ceil((Date.parse(row.expiresAt)-clock-offset)/1000));
+      const awaiting=row.status==="awaiting_payment";
+      return <article key={row.groupId} style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,marginBottom:12,overflowWrap:"anywhere"}}>
+        <strong style={{color:COLORS.onyx}}>{row.status==="awaiting_verification"?"Awaiting payment verification":row.status==="payment_processing"?"Payment processing":awaiting?(seconds?"Unfinished reservation":"Checking expired reservation"):row.status}</strong>
+        <p style={{fontSize:12,color:COLORS.muted}}>Reservation ID: {row.groupId}</p>
+        <p>{new Date(row.date+"T12:00:00+08:00").toLocaleDateString("en-PH",{dateStyle:"full",timeZone:"Asia/Manila"})}</p>
+        <p>Court 1 · Covered Court</p>
+        <p>{row.slots.map(t=>hour(t)+" – "+hour(String(Number(t.split(":")[0])+1)+":00")).join(", ")}</p>
+        {row.amount!=null&&<p>Amount: ₱{Number(row.amount).toFixed(2)}</p>}
+        {awaiting&&<p>Time remaining: <strong style={{fontVariantNumeric:"tabular-nums"}}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong></p>}
+        <p style={{fontSize:13,color:COLORS.muted}}>{row.status==="awaiting_verification"?"Your slots remain reserved while staff verify your payment.":row.status==="payment_processing"?"Please do not pay again while your payment is being checked.":"Your original reservation deadline is unchanged."}</p>
+      </article>;
+    })}
+  </section>;
+}
+
 function CustomerApp() {
   const [view, setView] = useState("home");
   const [panelOpen, setPanelOpen] = useState(false);
@@ -1458,6 +1505,8 @@ function CustomerApp() {
           )}
         </div>
       </div>
+
+      {loggedIn && currentUserId && <ActiveReservations key={currentUserId} />}
 
       {effectiveView === "home" && (
         <>
