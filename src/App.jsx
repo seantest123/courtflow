@@ -2701,7 +2701,7 @@ function AdminView({ courtId }) {
   const tabs = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ListChecks },
-    { id: "requests", label: "Requests", icon: ListChecks },
+    { id: "requests", label: "Payments", icon: ListChecks },
     { id: "customers", label: "Customers", icon: Users },
     { id: "feedback", label: "Feedback", icon: MessageSquare },
     { id: "settings", label: "Settings", icon: Settings },
@@ -2888,7 +2888,7 @@ function AdminView({ courtId }) {
           </div>
         )}
 
-        {adminTab === "requests" && <ReservationRequests />}
+        {adminTab === "requests" && <PaymentVerification />}
         {adminTab === "feedback" && <FeedbackInbox />}
         {adminTab === "settings" && (
           <div>
@@ -3519,50 +3519,71 @@ function PaymentQrControl({path,disabled,onChange}) {
   </section>;
 }
 
-function ReservationRequests() {
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(null);
-  const [filter, setFilter] = useState("pending");
-  async function load() {
-    setLoading(true); setError("");
-    try {
-      const { data, error: err } = await supabaseAdmin.from("berry_reservation_requests").select("id,user_id,slot_date,hours,status,payment_deadline,created_at").order("created_at", { ascending: false }).limit(100);
-      if (err) throw err;
-      setRows(data || []);
-    } catch { setRows([]); setError("Unable to load reservation requests."); }
-    finally { setLoading(false); }
+function PaymentVerification() {
+  const [rows,setRows]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [selected,setSelected]=useState(null);
+  const [receipt,setReceipt]=useState("");
+  const [amount,setAmount]=useState("");
+  const [verified,setVerified]=useState(false);
+  const [reason,setReason]=useState("");
+  const lock=useRef(false);
+  async function api(body) {
+    const {data,error}=await supabaseAdmin.functions.invoke("berry-review-manual-payment",{body});
+    if(error||data?.success!==true)throw new Error("Request unsuccessful");
+    return data;
   }
-  useEffect(() => { load(); }, []);
-  async function review(id, approve) {
-    if (busy) return;
-    setBusy(id); setError("");
-    try {
-      const { data, error: err } = await supabaseAdmin.functions.invoke("berry-review-reservation-request", { body: { requestId: id, approve } });
-      if (err || data?.success !== true) throw new Error("Review unsuccessful");
-      await load();
-    } catch { setError("Review could not be confirmed. Refresh before retrying."); }
-    finally { setBusy(null); }
+  async function load(){
+    setLoading(true);setError("");setSelected(null);setReceipt("");setVerified(false);setAmount("");setReason("");
+    try{const data=await api({action:"list"});setRows(data.payments||[]);}
+    catch{setRows([]);setError("Unable to load payments. Please refresh.");}
+    finally{setLoading(false);}
   }
-  return <section>
-    <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 8 }}>Reservation requests</h2>
-    <p style={{ color: COLORS.muted, fontSize: 13 }}>Review requests before customers proceed to payment.</p>
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "16px 0" }}>
-      <select className="cf-input" aria-label="Filter requests" value={filter} onChange={e => setFilter(e.target.value)}>
-        {["pending","approved","declined","expired","cancelled","confirmed","all"].map(v => <option key={v} value={v}>{v.charAt(0).toUpperCase()+v.slice(1)}</option>)}
-      </select>
-      <button className="cf-btn" disabled={loading || !!busy} onClick={load}>Refresh</button>
-    </div>
-    {error && <p role="alert">{error}</p>}
-    {loading ? <p>Loading requests...</p> : rows.filter(r => filter === "all" || r.status === filter).length === 0 ? <p>No matching requests.</p> : rows.filter(r => filter === "all" || r.status === filter).map(r => <article key={r.id} style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 12 }}>
-      <strong>{r.slot_date} · {r.status}</strong>
-      <p style={{ fontSize: 13 }}>Customer ID: {r.user_id}</p>
-      <p>{r.hours.map(h => String(h).padStart(2,"0")+":00–"+String(h+1).padStart(2,"0")+":00").join(", ")}</p>
-      {r.payment_deadline && <p>Payment deadline: {new Date(r.payment_deadline).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} (PHT)</p>}
-      {r.status === "pending" && <div style={{ display: "flex", gap: 8 }}>
-        <button className="cf-btn" disabled={!!busy} onClick={() => review(r.id,true)}>Approve</button>
-        <button className="cf-btn" disabled={!!busy} onClick={() => review(r.id,false)}>Decline</button>
+  useEffect(()=>{load();},[]);
+  async function open(row){
+    if(lock.current)return;lock.current=true;setBusy(true);setError("");setNotice("");setSelected(row.id);setReceipt("");setAmount("");setVerified(false);setReason("");
+    try{const data=await api({action:"receipt",paymentId:row.id});setReceipt(data.receiptUrl);}
+    catch{setError("Unable to display receipt. Reopen the payment to retry.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function review(row,confirm){
+    if(lock.current)return;
+    if(confirm&&(!verified||!amount||Number(amount)!==Number(row.amount)||!receipt))return;
+    if(!confirm&&(reason.trim().length<3||!window.confirm("Reject this payment and release the reserved slots? Only proceed if funds were not received.")))return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      await api(confirm?{action:"confirm",paymentId:row.id,receivedAmount:Number(amount),fundsVerified:true}:{action:"reject",paymentId:row.id,reason:reason.trim()});
+      await load();setNotice(confirm?"Payment verified and booking confirmed.":"Payment rejected and reserved slots released.");
+    }catch{setError("Review could not be confirmed. Refresh before retrying.");setVerified(false);}
+    finally{lock.current=false;setBusy(false);}
+  }
+  const money=n=>Number(n).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+  const hour=h=> (h%12||12)+":00 "+(h<12?"AM":"PM");
+  return <section style={{minWidth:0,color:COLORS.text}}>
+    <h2 style={{fontSize:20,color:COLORS.onyx,marginBottom:8}}>Payment verification</h2>
+    <p style={{fontSize:13,color:COLORS.muted}}>Check your receiving account before confirming a reservation. A receipt alone is not proof of received funds.</p>
+    <div style={{display:"flex",alignItems:"center",gap:12,margin:"16px 0"}}><strong>{rows.length} awaiting verification</strong><button className="cf-btn" disabled={busy||loading} onClick={()=>{setNotice("");load();}}>Refresh</button></div>
+    {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
+    {notice&&<p role="status">{notice}</p>}
+    {loading?<p>Loading payments...</p>:rows.length===0&&!error?<p>No payments awaiting verification.</p>:rows.map(row=><article key={row.id} style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,marginBottom:12,overflowWrap:"anywhere"}}>
+      <strong>{money(row.amount)} · {row.payment_details?.label||"Manual payment"}</strong>
+      <p style={{fontSize:13}}>Reservation: {row.id}</p>
+      <p style={{fontSize:13}}>Customer ID: {row.user_id}</p>
+      <p>{row.slot_date} · Court ID: {row.court_id}</p>
+      <p>{(row.hours||[]).map(h=>hour(h)+" – "+hour(h+1)).join(", ")}</p>
+      <p>Reference: {row.transaction_reference}</p>
+      <p style={{fontSize:13}}>Submitted: {new Date(row.submitted_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} (PHT)</p>
+      <button className="cf-btn" disabled={busy} onClick={()=>open(row)}>{selected===row.id?"Reload receipt":"Review payment"}</button>
+      {selected===row.id&&<div style={{display:"grid",gap:12,marginTop:16}}>
+        {receipt&&<a href={receipt} target="_blank" rel="noopener noreferrer"><img src={receipt} alt="Submitted payment receipt" style={{maxWidth:"100%",maxHeight:380,objectFit:"contain"}}/><br/>Open full receipt</a>}
+        <label>Actual amount received (PHP)<input className="cf-input" type="number" min="0" step="0.01" value={amount} disabled={busy} onChange={e=>{setAmount(e.target.value);setVerified(false);}}/></label>
+        <label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={verified} disabled={busy} onChange={e=>setVerified(e.target.checked)}/>I checked the receiving account and verified that the funds were received.</label>
+        <button className="cf-btn" disabled={busy||!receipt||!verified||!amount||Number(amount)!==Number(row.amount)} onClick={()=>review(row,true)}>Confirm payment &amp; booking</button>
+        <label>Rejection reason<textarea className="cf-input" maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
+        <button className="cf-btn" disabled={busy||reason.trim().length<3} onClick={()=>review(row,false)} style={{color:COLORS.danger}}>Reject payment &amp; release slots</button>
       </div>}
     </article>)}
   </section>;
