@@ -704,8 +704,32 @@ function CustomerApp() {
   const [myTab, setMyTab] = useState("upcoming");
   const [rescheduleId, setRescheduleId] = useState(null);
 
+  const [customerMode,setCustomerMode]=useState(null);
+  const [manualMethods,setManualMethods]=useState([]);
+  const [modeError,setModeError]=useState(false);
+  const [manualStarting,setManualStarting]=useState(false);
+  const [recoveryVersion,setRecoveryVersion]=useState(0);
+  const manualLock=useRef(false);
+  useEffect(()=>{
+    let active=true;
+    setCustomerMode(null);setManualMethods([]);setModeError(false);
+    async function load(){
+      try{
+        const {data,error}=await supabase.from("berry_booking_settings").select("mode").eq("id",1).single();
+        if(error||!["automatic","manual_approval","admin_only"].includes(data?.mode))throw new Error("Settings unavailable");
+        let methods=[];
+        if(data.mode==="manual_approval"&&currentUserId){
+          const result=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"methods"}});
+          if(result.error||result.data?.success!==true)throw new Error("Methods unavailable");
+          methods=result.data.methods||[];
+        }
+        if(active){setCustomerMode(data.mode);setManualMethods(methods);setPayment(null);}
+      }catch{if(active)setModeError(true);}
+    }
+    load();return()=>{active=false;};
+  },[currentUserId,panelOpen]);
   const basePrice = selected.length * 300;
-  const selectedMethod = PAYMENT_METHODS.find((m) => m.id === payment) || null;
+  const selectedMethod = (customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
   const holdActive = selected.length > 0 && step !== "confirm";
 
@@ -1098,6 +1122,21 @@ function CustomerApp() {
       return;
     }
 
+    if (!customerMode || customerMode==="admin_only") {setBookingError("Online booking is currently unavailable.");return;}
+    if (customerMode==="manual_approval") {
+      if(manualLock.current)return;
+      if(!manualMethods.some(m=>m.id===payment)){setBookingError("Select a payment method.");return;}
+      manualLock.current=true;setManualStarting(true);
+      try{
+        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment}});
+        if(error||data?.success!==true)throw new Error("Reservation uncertain");
+        setPanelOpen(false);setSelected([]);setHoldDeadline(null);setPayment(null);setRecoveryVersion(v=>v+1);
+        await loadAvailability(selectedDate);
+        window.scrollTo({top:0,behavior:"smooth"});
+      }catch{setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Close this panel and check your active reservations before retrying.");}
+      finally{manualLock.current=false;setManualStarting(false);}
+      return;
+    }
     if (payment === "balance") {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
@@ -1190,7 +1229,7 @@ function CustomerApp() {
     setBookingError("Could not start payment. Please try again.");
   }
 
-  const canSubmitDetails = name && email && phone && payment && agree1 && agree2;
+  const canSubmitDetails = name && email && phone && payment && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
 
   const startHour = parseInt((courtSettings.hours_start || "06:00:00").slice(0, 2), 10);
   const endHour = parseInt((courtSettings.hours_end || "23:00:00").slice(0, 2), 10);
@@ -1556,7 +1595,7 @@ function CustomerApp() {
         </div>
       </div>
 
-      {loggedIn && currentUserId && <ActiveReservations key={currentUserId} />}
+      {loggedIn && currentUserId && <ActiveReservations key={currentUserId+":"+recoveryVersion} />}
 
       {effectiveView === "home" && (
         <>
@@ -1776,12 +1815,12 @@ function CustomerApp() {
                 <input className="cf-input" style={{ marginBottom: 16 }} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09XX XXX XXXX" />
 
                 <p className="cf-label">Payment method</p>
-                <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>Online payments are temporarily unavailable. Account balance may still be used.</p>
+                <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>{modeError?"Unable to load booking settings. Reopen the booking panel.":customerMode==="manual_approval"?"Transfer payment directly and submit your receipt for verification.":customerMode==="admin_only"?"Contact the court to book.":customerMode==="automatic"?"Online payments are temporarily unavailable. Account balance may still be used.":"Loading payment methods..."}</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-                  {[
+                  {(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0,available:true})):customerMode==="automatic"?[
                     { id: "balance", label: "Account balance", feePct: 0, available: profile.balance >= basePrice, isBalance: true },
                     ...PAYMENT_METHODS,
-                  ].map((m) => {
+                  ]:[]).map((m) => {
                     const isSelected = payment === m.id;
                     const methodTotal = m.isBalance ? basePrice : computeTotal(basePrice, m);
                     return (
@@ -1853,7 +1892,7 @@ function CustomerApp() {
                   onClick={handleConfirm}
                   style={{ width: "100%", height: 46, borderRadius: 8, background: canSubmitDetails ? COLORS.onyx : COLORS.border, color: canSubmitDetails ? COLORS.gold : COLORS.muted, fontSize: 14, fontWeight: 500 }}
                 >
-                  Pay ₱{totalPrice}
+                  {manualStarting?"Reserving...":customerMode==="manual_approval"?`Reserve & pay ₱${basePrice}`:`Pay ₱${totalPrice}`}
                 </button>
               </div>
             )}
