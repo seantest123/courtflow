@@ -2552,6 +2552,23 @@ function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [bookingMode, setBookingMode] = useState(null);
   const [bookingModeError, setBookingModeError] = useState(false);
+  const [draftMode,setDraftMode]=useState(null);
+  const [modeSaving,setModeSaving]=useState(false);
+  const [modeMessage,setModeMessage]=useState("");
+  const modeLock=useRef(false);
+  async function saveBookingMode(){
+    if(modeLock.current||!draftMode||draftMode===bookingMode)return;
+    if(!window.confirm("Change booking mode? This affects new reservations. Existing reservations and payments remain unchanged."))return;
+    modeLock.current=true;setModeSaving(true);setModeMessage("");
+    try{
+      const {data,error}=await supabaseAdmin.functions.invoke("berry-set-booking-mode",{body:{mode:draftMode}});
+      if(error||data?.success!==true||data.mode!==draftMode)throw new Error("Save failed");
+      setBookingMode(data.mode);setModeMessage("Booking mode saved.");
+    }catch{
+      setModeMessage("Change could not be confirmed. Ensure a payment method is enabled for manual mode, then reopen Settings to check the current mode.");
+      setBookingModeError(true);
+    }finally{modeLock.current=false;setModeSaving(false);}
+  }
   useEffect(() => {
     if (adminTab !== "settings") return;
     let active = true;
@@ -2560,7 +2577,7 @@ function AdminView({ courtId }) {
     supabaseAdmin.from("berry_booking_settings").select("mode").eq("id", 1).single().then(({ data, error }) => {
       if (!active) return;
       if (error || !data) setBookingModeError(true);
-      else setBookingMode(data.mode);
+      else {setBookingMode(data.mode);setDraftMode(data.mode);setModeMessage("");}
     }, () => { if (active) setBookingModeError(true); });
     return () => { active = false; };
   }, [adminTab]);
@@ -3040,12 +3057,13 @@ function AdminView({ courtId }) {
                 ["admin_only", "Admin-only booking", "Customers view availability; staff create reservations."]
               ].map(([value, label, description]) => (
                 <label key={value} style={{ display: "flex", gap: 12, alignItems: "flex-start", border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 12, marginBottom: 8 }}>
-                  <input type="radio" name="booking-mode-preview" checked={bookingMode === value} disabled readOnly />
+                  <input type="radio" name="booking-mode-preview" checked={draftMode === value} disabled={modeSaving||bookingModeError||!bookingMode} onChange={()=>setDraftMode(value)} />
                   <span><strong>{label}{bookingMode === value ? " — Current" : ""}</strong><span style={{ display: "block", fontSize: 13, color: COLORS.muted, marginTop: 4 }}>{description}</span></span>
                 </label>
               ))}
-              <p style={{ fontSize: 12, color: COLORS.muted, marginTop: 12 }}>Mode switching is locked until reservation and payment safeguards are verified.</p>
-              <button className="cf-btn" disabled style={{ opacity: 0.5, padding: "10px 14px", borderRadius: 8 }}>Save booking mode</button>
+              <p style={{fontSize:12,color:COLORS.muted,marginTop:12}}>Changes apply to new reservations only. Enable a payment method before selecting manual mode. Automatic gateway payments are currently unavailable.</p>
+              {modeMessage&&<p role="status">{modeMessage}</p>}
+              <button className="cf-btn" disabled={modeSaving||bookingModeError||!bookingMode||!draftMode||draftMode===bookingMode} onClick={saveBookingMode} style={{background:COLORS.onyx,color:"#fff",padding:"10px 14px",borderRadius:8,opacity:modeSaving||bookingModeError||draftMode===bookingMode?0.5:1}}>{modeSaving?"Saving...":"Save booking mode"}</button>
             </section>
             <PaymentSettings />
             <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 20 }}>Availability and closures</h2>
