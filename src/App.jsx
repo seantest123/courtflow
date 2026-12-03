@@ -552,6 +552,55 @@ function LightningFlash() {
   return <div className="cf-lightning" key={flashSeq} aria-hidden="true" />;
 }
 
+function ManualPaymentResume({paymentId}) {
+  const [details,setDetails]=useState(null);
+  const [reference,setReference]=useState("");
+  const [file,setFile]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [submitted,setSubmitted]=useState(false);
+  const lock=useRef(false);
+  async function open(){
+    if(lock.current)return;lock.current=true;setBusy(true);setError("");setDetails(null);
+    try{
+      const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"details",paymentId}});
+      if(error||data?.success!==true)throw new Error("Lookup failed");
+      if(data.reservation?.status!=="awaiting_payment"||!data.reservation.paymentDetails)throw new Error("Reservation unavailable");
+      setDetails(data.reservation);
+    }catch{setError("Unable to retrieve current payment instructions. Refresh your reservation before paying.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function submit(){
+    if(lock.current||!file||reference.trim().length<3||!details)return;
+    if(Date.parse(details.payment_deadline)<=Date.now()){setError("Payment deadline passed. If you already transferred funds, contact the court. Do not pay again.");return;}
+    lock.current=true;setBusy(true);setError("");
+    try{
+      const body=new FormData();body.append("paymentId",paymentId);body.append("reference",reference.trim());body.append("file",file);
+      const {data,error}=await supabase.functions.invoke("berry-submit-manual-proof",{body});
+      if(error||data?.success!==true)throw new Error("Submission uncertain");
+      setSubmitted(true);setDetails(null);setFile(null);setReference("");
+    }catch{setError("Submission could not be confirmed. Check your reservation status before retrying. Do not transfer funds again.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  if(submitted)return <p role="status">Receipt submitted. Your reservation status will refresh shortly.</p>;
+  const d=details?.paymentDetails;
+  return <div style={{display:"grid",gap:10,marginTop:12}}>
+    <button className="cf-btn" disabled={busy} onClick={open} style={{background:COLORS.pine,color:"#fff",padding:12,borderRadius:8}}>{d?"Refresh payment instructions":"Resume payment"}</button>
+    {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
+    {d&&<div style={{display:"grid",gap:10,border:"1px solid "+COLORS.border,borderRadius:8,padding:12}}>
+      <strong>{d.label} · ₱{Number(details.amount).toFixed(2)}</strong>
+      {d.accountName&&<p>Account name: {d.accountName}</p>}
+      {d.accountNumber&&<p>Account number: {d.accountNumber}</p>}
+      {d.qrUrl&&<img src={d.qrUrl} alt="Payment account QR code" style={{width:"100%",maxWidth:260,height:"auto"}}/>}
+      {d.instructions&&<p style={{whiteSpace:"pre-wrap"}}>{d.instructions}</p>}
+      <p>Transfer the exact amount once, then upload your receipt before the deadline. Your booking is confirmed only after staff verify the funds.</p>
+      <label>Transaction reference<input className="cf-input" value={reference} maxLength={100} disabled={busy} onChange={e=>setReference(e.target.value)}/></label>
+      <label>Payment receipt (PNG, JPEG or WebP, up to 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f&&(f.size>5242880||!["image/png","image/jpeg","image/webp"].includes(f.type))){setFile(null);e.target.value="";setError("Choose a supported image up to 5 MB.");}else{setFile(f||null);setError("");}}}/></label>
+      <button className="cf-btn" disabled={busy||!file||reference.trim().length<3} onClick={submit} style={{background:COLORS.pine,color:"#fff",padding:12,borderRadius:8}}>Submit receipt for verification</button>
+    </div>}
+  </div>;
+}
+
 function ActiveReservations() {
   const [rows,setRows]=useState([]);
   const [error,setError]=useState(false);
@@ -593,6 +642,7 @@ function ActiveReservations() {
         <p>{row.slots.map(t=>hour(t)+" – "+hour(String(Number(t.split(":")[0])+1)+":00")).join(", ")}</p>
         {row.amount!=null&&<p>Amount: ₱{Number(row.amount).toFixed(2)}</p>}
         {awaiting&&<p>Time remaining: <strong style={{fontVariantNumeric:"tabular-nums"}}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong></p>}
+        {awaiting&&seconds>0&&row.manualPaymentId&&!error&&<ManualPaymentResume key={row.manualPaymentId} paymentId={row.manualPaymentId} />}
         <p style={{fontSize:13,color:COLORS.muted}}>{row.status==="awaiting_verification"?"Your slots remain reserved while staff verify your payment.":row.status==="payment_processing"?"Please do not pay again while your payment is being checked.":"Your original reservation deadline is unchanged."}</p>
       </article>;
     })}
