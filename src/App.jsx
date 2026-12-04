@@ -1342,29 +1342,32 @@ function CustomerApp() {
         .cf-court-boundary {
           position: absolute;
           top: 8%; bottom: 8%; left: 3.75%; right: 3.75%;
-          border: 3px solid #fff;
+          border: 2px solid #fff;
+          z-index: 2;
         }
         .cf-court-kitchen {
           position: absolute;
-          top: 8%; bottom: 8%;
+          top: calc(8% + 2px); bottom: calc(8% + 2px);
           background: rgba(255,255,255,0.12);
         }
-        .cf-court-kitchen-left { left: 35.3125%; right: 50%; border-left: 3px solid #fff; }
-        .cf-court-kitchen-right { left: 50%; right: 35.3125%; border-right: 3px solid #fff; }
+        .cf-court-kitchen-left { left: 35.3125%; right: 50%; border-left: 2px solid #fff; }
+        .cf-court-kitchen-right { left: 50%; right: 35.3125%; border-right: 2px solid #fff; }
         .cf-court-centerline {
           position: absolute;
           top: 50%;
+          transform: translateY(-50%);
           height: 2px;
-          background: rgba(255,255,255,0.7);
+          background: #fff;
         }
-        .cf-court-centerline-left { left: 3.75%; right: 64.6875%; }
-        .cf-court-centerline-right { left: 64.6875%; right: 3.75%; }
+        .cf-court-centerline-left { left: calc(3.75% + 2px); right: 64.6875%; }
+        .cf-court-centerline-right { left: 64.6875%; right: calc(3.75% + 2px); }
         .cf-court-net {
           position: absolute;
-          top: 8%; bottom: 8%; left: 50%;
-          width: 6px;
-          margin-left: -3px;
+          top: calc(8% + 2px); bottom: calc(8% + 2px); left: 50%;
+          width: 3px;
+          transform: translateX(-50%);
           background: var(--brand-accent);
+          z-index: 1;
         }
         .cf-hero-inner {
           position: relative;
