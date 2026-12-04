@@ -586,7 +586,7 @@ function LightningFlash() {
   return <div className="cf-lightning" key={flashSeq} aria-hidden="true" />;
 }
 
-function ManualPaymentResume({paymentId}) {
+function ManualPaymentResume({paymentId,onCancelled}) {
   const [details,setDetails]=useState(null);
   const [reference,setReference]=useState("");
   const [file,setFile]=useState(null);
@@ -616,10 +616,22 @@ function ManualPaymentResume({paymentId}) {
     }catch{setError("Submission could not be confirmed. Check your reservation status before retrying. Do not transfer funds again.");}
     finally{lock.current=false;setBusy(false);}
   }
+  async function cancelUnpaid(){
+    if(lock.current||submitted)return;
+    if(!window.confirm("Cancel this reservation only if you have NOT transferred any funds. Your reserved court times will be released. Confirm that you have not paid?"))return;
+    lock.current=true;setBusy(true);setError("");
+    try{
+      const {data,error}=await supabase.functions.invoke("berry-cancel-unpaid",{body:{paymentId,noFundsTransferred:true}});
+      if(error||data?.success!==true||data.status!=="cancelled")throw new Error("Cancellation uncertain");
+      onCancelled();
+    }catch{setError("Cancellation could not be confirmed. Refresh your reservation status before retrying.");}
+    finally{lock.current=false;setBusy(false);}
+  }
   if(submitted)return <p role="status">Receipt submitted. Your reservation status will refresh shortly.</p>;
   const d=details?.paymentDetails;
   return <div style={{display:"grid",gap:10,marginTop:12}}>
     <button className="cf-btn" disabled={busy} onClick={open} style={{background:COLORS.pine,color:"#fff",padding:12,borderRadius:8}}>{d?"Refresh payment instructions":"Resume payment"}</button>
+    <button className="cf-btn" disabled={busy||!!file||!!reference.trim()} onClick={cancelUnpaid} style={{background:"white",color:COLORS.danger,border:"1px solid "+COLORS.border,padding:12,borderRadius:8}}>Cancel unpaid reservation</button>
     {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
     {d&&<div style={{display:"grid",gap:10,border:"1px solid "+COLORS.border,borderRadius:8,padding:12}}>
       <strong>{d.label} · ₱{Number(details.amount).toFixed(2)}</strong>
@@ -636,7 +648,7 @@ function ManualPaymentResume({paymentId}) {
   </div>;
 }
 
-function ActiveReservations({showEmpty=false} ) {
+function ActiveReservations({showEmpty=false,onAvailabilityChanged} ) {
   const [rows,setRows]=useState([]);
   const [error,setError]=useState(false);
   const [clock,setClock]=useState(Date.now());
@@ -677,7 +689,7 @@ function ActiveReservations({showEmpty=false} ) {
         <p>{row.slots.map(t=>hour(t)+" – "+hour(String(Number(t.split(":")[0])+1)+":00")).join(", ")}</p>
         {row.amount!=null&&<p>Amount: ₱{Number(row.amount).toFixed(2)}</p>}
         {awaiting&&<p>Time remaining: <strong style={{fontVariantNumeric:"tabular-nums"}}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong></p>}
-        {awaiting&&seconds>0&&row.manualPaymentId&&!error&&<ManualPaymentResume key={row.manualPaymentId} paymentId={row.manualPaymentId} />}
+        {awaiting&&seconds>0&&row.manualPaymentId&&!error&&<ManualPaymentResume key={row.manualPaymentId} paymentId={row.manualPaymentId} onCancelled={()=>{setRows(prev=>prev.filter(r=>r.groupId!==row.groupId));onAvailabilityChanged?.();}} />}
         <p style={{fontSize:13,color:COLORS.muted}}>{row.status==="awaiting_verification"?"Your slots remain reserved while staff verify your payment.":row.status==="payment_processing"?"Please do not pay again while your payment is being checked.":"Your original reservation deadline is unchanged."}</p>
       </article>;
     })}
@@ -1723,7 +1735,7 @@ function CustomerApp() {
         </div>
       </div>
 
-      {loggedIn && currentUserId && effectiveView !== "account" && <ActiveReservations key={currentUserId+":"+recoveryVersion} />}
+      {loggedIn && currentUserId && effectiveView !== "account" && <ActiveReservations key={currentUserId+":"+recoveryVersion} onAvailabilityChanged={()=>loadAvailability(selectedDate)} />}
 
       {effectiveView === "home" && (
         <>
@@ -2549,7 +2561,7 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
       </div>
 
       <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>Available for eligible bookings</span></div>
-      <section className="berry-account-section"><h3>Active reservations &amp; payments</h3><ActiveReservations key={userId+":"+recoveryVersion} showEmpty /></section>
+      <section className="berry-account-section"><h3>Active reservations &amp; payments</h3><ActiveReservations key={userId+":"+recoveryVersion} showEmpty onAvailabilityChanged={()=>loadAvailability(selectedDate)} /></section>
       <h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
       <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${COLORS.border}`, marginBottom: 16 }}>
         <button className={`cf-btn cf-tab ${myTab === "upcoming" ? "active" : ""}`} aria-pressed={myTab==="upcoming"} onClick={() => setMyTab("upcoming")}>Upcoming</button>
