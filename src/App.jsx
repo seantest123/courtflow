@@ -1766,9 +1766,9 @@ function CustomerApp() {
                   >
                     Log out
                   </button>
-                  <div style={{ padding: "10px 14px", borderTop: `1px solid ${COLORS.border}`, fontSize: 12, color: COLORS.muted }}>
+                  {restrictionReady&&!restriction.banned&&(<div style={{ padding: "10px 14px", borderTop: `1px solid ${COLORS.border}`, fontSize: 12, color: COLORS.muted }}>
                     Balance: <span style={{ color: COLORS.goldDark, fontWeight: 500 }}>₱{Number(profile.balance).toFixed(2)}</span>
-                  </div>
+                  </div>)}
                 </div>
               )}
             </div>
