@@ -1512,6 +1512,26 @@ function CustomerApp() {
           .cf-nav-link { font-size: 10px !important; }
         }
         .cf-nav-link:hover { color: ${COLORS.onyx} !important; }
+        .berry-booking .berry-date-control { margin-bottom: 12px !important; gap: 6px; }
+        .berry-date-control button { min-width: 36px; min-height: 36px; justify-content: center; align-items: center; }
+        .berry-booking .berry-matrix th,.berry-booking .berry-matrix td { padding-block: 8px; }
+        .berry-booking .berry-matrix-slot { min-height: 40px; font-weight: 500; }
+        .berry-booking .berry-matrix th:first-child { position: sticky; left: 0; z-index: 1; }
+        .berry-booking .berry-matrix thead th:first-child { z-index: 2; }
+        .berry-booking .berry-summary-slots { line-height: 1.5; }
+        .berry-checkout { width: 440px !important; }
+        .berry-checkout-body { padding: 24px !important; overscroll-behavior: contain; }
+        .berry-checkout-body .cf-input { min-height: 44px; width: 100%; }
+        .berry-checkout-body .cf-label { display: block; margin-bottom: 6px; }
+        .berry-checkout-body button:focus-visible,.berry-date-control button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+        @media(max-width:480px) {
+          .berry-booking .berry-booking-panel,.berry-booking .berry-summary { padding: 16px; border-radius: 14px; }
+          .berry-date-control { padding: 6px !important; }
+          .berry-date-control > div { gap: 4px !important; }
+          .berry-date-control > div > span { font-size: 12px !important; }
+          .berry-checkout-body { padding: 16px !important; }
+          .berry-checkout { width: 100% !important; }
+        }
         .cf-hero-inner { padding-inline: clamp(20px, 5vw, 48px); }
         .cf-hero-inner h1 { max-width: 760px; margin-inline: auto; }
         .cf-hero-eyebrow { line-height: 1.6; }
@@ -1781,7 +1801,7 @@ function CustomerApp() {
 
       {/* Booking panel overlay: details + confirm only */}
       {panelOpen && (
-        <div style={{ position: "fixed", top: "var(--nav-h, 76px)", right: 0, bottom: 0, width: 420, maxWidth: "100%", background: COLORS.ivory, borderLeft: `1px solid ${COLORS.border}`, boxShadow: "-8px 0 24px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column", zIndex: 49 }}>
+        <div className="berry-checkout" style={{ position: "fixed", top: "var(--nav-h, 76px)", right: 0, bottom: 0, width: 420, maxWidth: "100%", background: COLORS.ivory, borderLeft: `1px solid ${COLORS.border}`, boxShadow: "-8px 0 24px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column", zIndex: 49 }}>
           <div style={{ padding: "16px 20px", borderBottom: `1px solid ${COLORS.border}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx }}>
               {step === "details" && "Details and payment"}
@@ -1802,7 +1822,7 @@ function CustomerApp() {
             </div>
           )}
 
-          <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
+          <div className="berry-checkout-body" style={{ flex: 1, overflowY: "auto", padding: 20 }}>
             {step === "details" && (
               <div>
                 <div style={{ background: COLORS.warnBg, borderRadius: 8, padding: "10px 14px", fontSize: 12, color: COLORS.warn, marginBottom: 16 }}>
@@ -2191,7 +2211,7 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
     <header className="berry-booking-heading"><span>THE BERRY SMASH / RESERVATIONS</span><h2>Make time for play.</h2><p>Choose your date and reserve up to three hourly slots.</p></header>
     <div className="berry-booking-layout"><div className="berry-booking-panel">
     <h3>Choose your date</h3>
-      <div className="cf-card" style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${COLORS.border}`, padding: "10px 14px", marginBottom: 4 }}>
+      <div className="cf-card berry-date-control" style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${COLORS.border}`, padding: "10px 14px", marginBottom: 4 }}>
         <button className="cf-btn" disabled={isToday} onClick={() => setSelectedDate(addDays(selectedDate, -1))} style={{ background: "none", padding: 6, opacity: isToday ? 0.3 : 1 }} aria-label="Previous day">
           <ChevronLeft size={18} color={COLORS.onyx} />
         </button>
@@ -2203,7 +2223,7 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
               setCalendarViewDate(selectedDate);
             }}
             style={{ background: "none", padding: 4, display: "flex" }}
-            aria-label="Open calendar"
+            aria-label="Open calendar" aria-expanded={showMonth}
           >
             <Calendar size={16} color={COLORS.muted} />
           </button>
@@ -2215,7 +2235,7 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
         </button>
 
         {showMonth && (
-          <div style={{ position: "absolute", top: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.1)", zIndex: 10, width: 280 }}>
+          <div style={{ position: "absolute", top: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.1)", zIndex: 10, width: 280, maxWidth: "100%" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
               <button className="cf-btn" onClick={() => setCalendarViewDate(addMonths(calendarViewDate, -1))} style={{ background: "none", padding: 4 }} aria-label="Previous month">
                 <ChevronLeft size={16} color={COLORS.onyx} />
