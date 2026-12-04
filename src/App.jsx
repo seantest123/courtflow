@@ -206,6 +206,32 @@ function HeroRallyScene() {
       return;
     }
 
+    const portrait = window.matchMedia("(max-width: 767px) and (orientation: portrait)");
+    let mobileFlight = null;
+    let lastPortrait = null;
+    let mobileSize = "";
+    function mobileTick(nowSec, rect) {
+      const w=rect.width,h=rect.height,pw=leftEl.offsetWidth,ph=leftEl.offsetHeight;
+      const size=w+":"+h;
+      if(size!==mobileSize){mobileFlight=null;mobileSize=size;}
+      const topY=h*.08+8+ph*110/340;
+      const bottomY=h*.92-8-ph*230/340;
+      const xAt=(key,t)=>w/2+paddleY(key,t,w,pw);
+      function launch(key,t){
+        const to=key==="left"?"right":"left",dur=.85+Math.random()*.45;
+        mobileFlight={key,to,t,dur,x0:xAt(key,t),x1:xAt(to,t+dur),arc:w*.10*(Math.random()<.5?-1:1)};
+      }
+      if(!mobileFlight)launch("left",nowSec);
+      for(const [key,el] of [["left",leftEl],["right",rightEl]]){
+        el.style.transform="translateX("+ (xAt(key,nowSec)-w/2-pw/2)+"px)";
+      }
+      const f=mobileFlight,t=Math.min(1,(nowSec-f.t)/f.dur);
+      const y0=f.key==="left"?topY:bottomY,y1=f.to==="left"?topY:bottomY;
+      ballEl.style.left=(f.x0+(f.x1-f.x0)*t+4*f.arc*t*(1-t))+"px";
+      ballEl.style.top=(y0+(y1-y0)*t)+"px";
+      ballEl.style.transform="translate(-50%, -50%) rotate("+t*300+"deg)";
+      if(t>=1)launch(f.to,nowSec);
+    }
     let raf;
     let start = null;
     let flight = null; // { fromKey, toKey, fromX, fromY, toX, toY, dur, t0, arc, jitter }
@@ -258,6 +284,8 @@ function HeroRallyScene() {
       if (start === null) start = ts;
       const nowSec = (ts - start) / 1000;
       const rect = scene.getBoundingClientRect();
+      if(lastPortrait!==portrait.matches){flight=null;mobileFlight=null;leftEl.style.transform="";rightEl.style.transform="";lastPortrait=portrait.matches;}
+      if(portrait.matches){mobileTick(nowSec,rect);raf=requestAnimationFrame(tick);return;}
       const heightPx = rect.height;
       const paddleHeightPx = leftEl.offsetHeight || heightPx * 0.25;
       const centerY = heightPx / 2;
@@ -1368,6 +1396,21 @@ function CustomerApp() {
           transform: translateX(-50%);
           background: var(--brand-accent);
           z-index: 1;
+        }
+        @media (max-width: 767px) and (orientation: portrait) {
+          .cf-court-kitchen { left:calc(3.75% + 2px);right:calc(3.75% + 2px);border:0; }
+          .cf-court-kitchen-left { top:36.6364%;bottom:50%;border-top:2px solid white; }
+          .cf-court-kitchen-right { top:50%;bottom:36.6364%;border-bottom:2px solid white; }
+          .cf-court-centerline { left:50%;right:auto;width:2px;height:auto;transform:translateX(-50%); }
+          .cf-court-centerline-left { top:calc(8% + 2px);bottom:63.3636%; }
+          .cf-court-centerline-right { top:63.3636%;bottom:calc(8% + 2px); }
+          .cf-court-net { left:calc(3.75% + 2px);right:calc(3.75% + 2px);top:50%;bottom:auto;width:auto;height:3px;transform:translateY(-50%); }
+          .cf-hero-scene .cf-paddle { left:50%;right:auto;margin-top:0; }
+          .cf-hero-scene .cf-paddle-left { top:calc(8% + 8px);bottom:auto; }
+          .cf-hero-scene .cf-paddle-right { top:auto;bottom:calc(8% + 8px); }
+        }
+        @media (max-width:767px) and (orientation:portrait) and (prefers-reduced-motion:reduce) {
+          .cf-hero-scene .cf-paddle { transform:translateX(-50%) !important; }
         }
         .cf-hero-inner {
           position: relative;
