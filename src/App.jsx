@@ -73,6 +73,11 @@ const PAYMENT_METHODS = [
 
 function computeTotal(basePrice, method) {
   if (!method) return basePrice;
+  if (method.fee_type) {
+    const value=Number(method.fee_value);
+    const fee=method.fee_type==='fixed'?value:method.fee_type==='percentage'?basePrice*value/100:0;
+    return (Math.round(basePrice*100)+Math.round(fee*100))/100;
+  }
   const withPct = basePrice * (1 + method.feePct);
   const withFlat = withPct + (method.flatFee || 0);
   return Math.round(withFlat);
@@ -589,6 +594,7 @@ function ManualPaymentResume({paymentId}) {
     {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
     {d&&<div style={{display:"grid",gap:10,border:"1px solid "+COLORS.border,borderRadius:8,padding:12}}>
       <strong>{d.label} · ₱{Number(details.amount).toFixed(2)}</strong>
+      <p>Court rental: ₱{Number(details.rental_amount ?? details.amount).toFixed(2)}<br/>Processing fee: ₱{Number(details.processing_fee ?? 0).toFixed(2)}</p>
       {d.accountName&&<p>Account name: {d.accountName}</p>}
       {d.accountNumber&&<p>Account number: {d.accountNumber}</p>}
       {d.qrUrl&&<img src={d.qrUrl} alt="Payment account QR code" style={{width:"100%",maxWidth:260,height:"auto"}}/>}
@@ -1128,7 +1134,7 @@ function CustomerApp() {
       if(!manualMethods.some(m=>m.id===payment)){setBookingError("Select a payment method.");return;}
       manualLock.current=true;setManualStarting(true);
       try{
-        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment}});
+        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice}});
         if(error||data?.success!==true)throw new Error("Reservation uncertain");
         setPanelOpen(false);setSelected([]);setHoldDeadline(null);setPayment(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
@@ -1799,11 +1805,11 @@ function CustomerApp() {
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.muted, padding: "4px 0" }}>
                     <span>Processing fee</span>
-                    <span>{selectedMethod ? `₱${totalPrice - basePrice}` : "Select a method"}</span>
+                    <span>{selectedMethod ? `₱${(totalPrice - basePrice).toFixed(2)}` : "Select a method"}</span>
                   </div>
                   <div style={{ borderTop: `1px solid ${COLORS.border}`, marginTop: 8, paddingTop: 8, display: "flex", justifyContent: "space-between", fontWeight: 500, fontSize: 14 }}>
                     <span>Total</span>
-                    <span>₱{totalPrice}</span>
+                    <span>₱{totalPrice.toFixed(2)}</span>
                   </div>
                 </div>
 
@@ -1892,7 +1898,7 @@ function CustomerApp() {
                   onClick={handleConfirm}
                   style={{ width: "100%", height: 46, borderRadius: 8, background: canSubmitDetails ? COLORS.onyx : COLORS.border, color: canSubmitDetails ? COLORS.gold : COLORS.muted, fontSize: 14, fontWeight: 500 }}
                 >
-                  {manualStarting?"Reserving...":customerMode==="manual_approval"?`Reserve & pay ₱${basePrice}`:`Pay ₱${totalPrice}`}
+                  {manualStarting?"Reserving...":customerMode==="manual_approval"?`Reserve & pay ₱${totalPrice.toFixed(2)}`:`Pay ₱${totalPrice}`}
                 </button>
               </div>
             )}
