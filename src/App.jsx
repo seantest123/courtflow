@@ -1874,8 +1874,6 @@ function CustomerApp() {
           </section>
 
           <section id="booking" className="cf-scroll-section">
-            {bookingRestricted&&<div role="status" style={{maxWidth:1200,margin:"20px auto",padding:"16px 20px",border:"1px solid #e5c9b0",borderRadius:12,background:"#fff8ef",color:"#805024"}}><strong>Booking access unavailable</strong><p style={{margin:"6px 0 0",fontSize:14}}>{restrictionMessage} You can still browse availability and view existing reservations.</p></div>}
-            {restrictionReady&&restriction.balance_frozen&&!bookingRestricted&&<div role="status" style={{maxWidth:1200,margin:"20px auto",padding:16,borderRadius:10,background:"#fff8ef",color:"#805024"}}>Your account balance is frozen. Please contact the court for assistance.</div>}
             {bookingLocked ? (
               <div style={{ padding: "100px 32px", maxWidth: 480, margin: "0 auto", textAlign: "center" }}>
                 <Settings size={32} color={COLORS.muted} style={{ marginBottom: 16 }} />
@@ -1884,6 +1882,9 @@ function CustomerApp() {
               </div>
             ) : (
               <HomeView
+                bookingRestricted={bookingRestricted}
+                restrictionMessage={restrictionMessage}
+                balanceFrozen={restrictionReady&&restriction.balance_frozen}
                 selectedDate={selectedDate}
                 setSelectedDate={setSelectedDate}
                 isToday={isToday}
@@ -2315,7 +2316,7 @@ function CustomerApp() {
   );
 }
 
-function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, startHour, endHour }) {
+function HomeView({ bookingRestricted, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, startHour, endHour }) {
   const [showMonth, setShowMonth] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(selectedDate);
   const { weeks, monthLabel } = useMemo(() => getMonthMatrix(calendarViewDate), [calendarViewDate]);
@@ -2349,6 +2350,7 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
     <div>
     <section className="berry-booking">
     <header className="berry-booking-heading"><span>THE BERRY SMASH / RESERVATIONS</span><h2>Make time for play.</h2><p>Choose your date and reserve up to three hourly slots.</p></header>
+    {(bookingRestricted||balanceFrozen)&&<div role="status" style={{display:"flex",alignItems:"flex-start",gap:12,margin:"0 0 20px",padding:"14px 18px",border:"1px solid #e5c9b0",borderRadius:12,background:"#fff8ef",color:"#805024"}}><div style={{flex:1}}><strong style={{fontSize:14}}>{bookingRestricted?"Booking access unavailable":"Account balance frozen"}</strong><p style={{margin:"5px 0 0",fontSize:13,lineHeight:1.5}}>{bookingRestricted?restrictionMessage:"Your account balance cannot be used for payment. Please contact the court for assistance."}</p>{bookingRestricted&&<p style={{margin:"5px 0 0",fontSize:12}}>You can still browse availability and view existing reservations.</p>}</div></div>}
     <div className="berry-booking-layout"><div className="berry-booking-panel">
     <h3>Choose your date</h3>
       <div className="cf-card berry-date-control" style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${COLORS.border}`, padding: "10px 14px", marginBottom: 4 }}>
