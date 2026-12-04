@@ -2860,7 +2860,7 @@ function AdminView({ courtId }) {
   });
 
   const tabs = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard", label: "Overview", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ListChecks },
     { id: "requests", label: "Payments", icon: ListChecks },
     { id: "customers", label: "Customers", icon: Users },
@@ -2869,25 +2869,26 @@ function AdminView({ courtId }) {
   ];
 
   return (
-    <div style={{ display: "flex" }}>
-      <div style={{ width: 200, borderRight: `1px solid ${COLORS.border}`, minHeight: "calc(100vh - 65px)", padding: "24px 12px" }}>
+    <div className="berry-admin-shell">
+      <nav className="berry-admin-nav" aria-label="Administration"><p className="berry-admin-nav-label">WORKSPACE</p>
         {tabs.map((t) => (
-          <div
+          <button type="button"
             key={t.id}
+            aria-current={adminTab===t.id?"page":undefined}
             onClick={() => setAdminTab(t.id)}
             style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? COLORS.pineLight : "transparent", color: adminTab === t.id ? COLORS.pine : COLORS.muted, fontSize: 14 }}
           >
             <t.icon size={16} />
             {t.label}
-          </div>
+          </button>
         ))}
-      </div>
+      </nav>
 
-      <div style={{ flex: 1, padding: "32px 36px" }}>
+      <main className="berry-admin-main">
         {adminTab === "dashboard" && (
           <div>
-            <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 20 }}>Dashboard</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 24 }}>
+            <h2 style={{ fontSize: 26, color: COLORS.onyx, margin: "0 0 6px" }}>Overview</h2><p style={{color:COLORS.muted,fontSize:14,margin:"0 0 24px"}}>Manage your court, reservations and payments.</p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 24 }}>
               {[
                 { label: "Today's bookings", value: stats.today },
                 { label: "Next 7 days", value: stats.week },
@@ -3187,7 +3188,7 @@ function AdminView({ courtId }) {
             )}
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }
@@ -3304,7 +3305,15 @@ function AdminApp() {
           Log out
         </button>
       </div>
-      <AdminView courtId={courtId} />
+      <style>{`
+.berry-admin-shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 65px);width:100%;max-width:none}
+.berry-admin-nav{background:#fff;border-right:1px solid ${COLORS.border};padding:24px 12px;min-width:0}
+.berry-admin-nav-label{font-size:10px;letter-spacing:1.5px;color:${COLORS.muted};margin:0 14px 16px}
+.berry-admin-nav button{width:100%;border:0;text-align:left;font-family:inherit;white-space:nowrap}
+.berry-admin-main{min-width:0;padding:32px;overflow-x:auto}
+.berry-admin-main section,.berry-admin-main details{box-sizing:border-box}
+@media(max-width:760px){.berry-admin-shell{grid-template-columns:minmax(0,1fr)}.berry-admin-nav{display:flex;overflow-x:auto;gap:4px;padding:8px;border-right:0;border-bottom:1px solid ${COLORS.border}}.berry-admin-nav-label{display:none}.berry-admin-nav button{width:auto;flex-shrink:0}.berry-admin-main{padding:16px}.berry-admin-main table{min-width:620px}}
+`}</style><AdminView courtId={courtId} />
     </div>
   );
 }
