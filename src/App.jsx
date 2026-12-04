@@ -3631,15 +3631,15 @@ function PaymentSettings() {
         <label style={{display:"block",marginBottom:12}}><span className="cf-label">Payment instructions</span><textarea className="cf-input" style={{width:"100%",boxSizing:"border-box",minHeight:80}} maxLength={2000} disabled={!!busy} value={c.instructions||""} onChange={e=>edit(c.id,"instructions",e.target.value)}/></label>
         <section style={{borderTop:"1px solid "+COLORS.border,paddingTop:12,marginBottom:16}}>
           <strong>Processing fee</strong>
-          <p style={{fontSize:13,color:COLORS.muted}}>Keep at zero for direct GCash. Nonzero fees must not be enabled until customer pricing is verified.</p>
+          <p style={{fontSize:13,color:COLORS.muted}}>Keep at zero for direct GCash unless the business chooses to charge a processing fee. Save separately from payment method details.</p>
           <label style={{display:"block",marginBottom:8}}>Fee type
             <select className="cf-input" disabled={!!busy} value={c.fee_type} onChange={e=>{const type=e.target.value;setNotice("");setChannels(prev=>prev.map(x=>x.id===c.id?{...x,fee_type:type,fee_value:0}:x));}}>
               <option value="none">No fee</option><option value="fixed">Fixed amount (PHP)</option><option value="percentage">Percentage of rental</option>
             </select>
           </label>
           {c.fee_type!=="none"&&<label style={{display:"block",marginBottom:8}}>Fee value<input className="cf-input" type="number" min="0" max={c.fee_type==="fixed"?900:100} step="0.01" value={c.fee_value} disabled={!!busy} onChange={e=>edit(c.id,"fee_value",e.target.value)}/></label>}
-          <button className="cf-btn" disabled={!!busy || c.fee_type!=="none"} onClick={()=>save("fee:"+c.id,{action:"fee",id:c.id,feeType:"none",feeValue:0})}>{busy==="fee:"+c.id?"Saving...":"Save processing fee"}</button>
-          {c.fee_type!=="none"&&<p style={{fontSize:12,color:COLORS.muted}}>Nonzero fees are temporarily locked until checkout pricing is ready.</p>}
+          <button className="cf-btn" disabled={!!busy || !["none","fixed","percentage"].includes(c.fee_type) || (c.fee_type!=="none" && (String(c.fee_value).trim()==="" || !Number.isFinite(Number(c.fee_value)) || Number(c.fee_value)<0 || Number(c.fee_value)>(c.fee_type==="fixed"?900:100) || Math.abs(Number(c.fee_value)*100-Math.round(Number(c.fee_value)*100))>0.000001))} onClick={()=>{const value=c.fee_type==="none"?0:Number(c.fee_value);if(value>0&&!window.confirm("Save this processing fee for future reservations? Customers will pay this in addition to court rental."))return;save("fee:"+c.id,{action:"fee",id:c.id,feeType:c.fee_type,feeValue:value});}}>{busy==="fee:"+c.id?"Saving...":"Save processing fee"}</button>
+          {c.fee_type!=="none"&&<p style={{fontSize:12,color:COLORS.muted}}>Applies to new reservations only.</p>}
         </section>
         <PaymentQrControl path={c.qr_path} disabled={!!busy} onChange={(action,file)=>changeQr(c.id,action,file)}/>
         <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8}} disabled={!!busy || !c.label.trim() || (c.enabled && (!c.account_name?.trim() || (!c.account_number?.trim() && !c.qr_path)))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
