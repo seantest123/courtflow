@@ -636,7 +636,7 @@ function ManualPaymentResume({paymentId}) {
   </div>;
 }
 
-function ActiveReservations() {
+function ActiveReservations({showEmpty=false} ) {
   const [rows,setRows]=useState([]);
   const [error,setError]=useState(false);
   const [clock,setClock]=useState(Date.now());
@@ -662,9 +662,9 @@ function ActiveReservations() {
     return()=>{active=false;clearInterval(poll);clearInterval(tick);window.removeEventListener("focus",load);document.removeEventListener("visibilitychange",visible);};
   },[]);
   const hour=t=>{const h=Number(t.split(":")[0]);return (h%12||12)+":00 "+(h<12?"AM":"PM");};
-  if(loading&&!rows.length)return null;
-  if(!rows.length&&!error)return null;
-  return <section aria-label="Active reservations" style={{maxWidth:960,margin:"16px auto",padding:"0 16px"}}>
+  if(loading&&!rows.length)return showEmpty?<p role="status">Checking reservations…</p>:null;
+  if(!rows.length&&!error)return showEmpty?<p style={{fontSize:13,color:COLORS.muted}}>No payments awaiting completion or verification.</p>:null;
+  return <section aria-label="Active reservations" style={{maxWidth:960,margin:"16px auto",padding:showEmpty?0:"0 16px"}}>
     {error&&<p role="alert" style={{color:COLORS.danger}}>Unable to refresh your reservation status. Do not make another payment until your status is confirmed.</p>}
     {rows.map(row=>{
       const seconds=Math.max(0,Math.ceil((Date.parse(row.expiresAt)-clock-offset)/1000));
@@ -1619,6 +1619,12 @@ function CustomerApp() {
 
         /* Legacy section bands — kept as no-ops for any other usage */
         .cf-section-cream { background: transparent; }
+        .berry-account-balance{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--brand-primary);color:white;border-radius:12px;padding:20px;margin:20px 0 24px}
+        .berry-account-balance small,.berry-account-balance strong{display:block}.berry-account-balance strong{font-size:26px;margin-top:6px}.berry-account-balance span{font-size:12px;color:#D5E3E0}
+        .berry-account-section{padding:18px;border:1px solid var(--brand-border);border-radius:12px;background:white;margin-bottom:28px}.berry-account-section h3{font-size:18px;margin:0 0 12px}
+        .berry-account-page .cf-tab{background:none;min-height:44px}
+        .berry-account-booking{gap:12px;flex-wrap:wrap}.berry-account-booking>div:last-child{flex-wrap:wrap}
+        @media(max-width:640px){.berry-account-page{padding:24px 16px!important}.berry-account-booking{align-items:flex-start!important;flex-direction:column}.berry-account-booking button{min-height:40px}.berry-account-section{padding:14px}}
         .berry-mobile-nav{display:none}
         @media(max-width:767px){
           .cf-topnav{display:flex!important;padding:10px 14px!important;background:#F4F8F7!important}
@@ -1717,7 +1723,7 @@ function CustomerApp() {
         </div>
       </div>
 
-      {loggedIn && currentUserId && <ActiveReservations key={currentUserId+":"+recoveryVersion} />}
+      {loggedIn && currentUserId && effectiveView !== "account" && <ActiveReservations key={currentUserId+":"+recoveryVersion} />}
 
       {effectiveView === "home" && (
         <>
@@ -1873,6 +1879,7 @@ function CustomerApp() {
           userId={currentUserId}
           onLoginClick={() => setShowLogin(true)}
           bookingActionsDisabled={bookingLocked}
+          recoveryVersion={recoveryVersion}
         />
         </div>
       )}
@@ -2411,7 +2418,7 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
   );
 }
 
-function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled }) {
+function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion }) {
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
   const [rescheduleBookedHours, setRescheduleBookedHours] = useState([]);
   const [balanceHistory, setBalanceHistory] = useState([]);
@@ -2535,17 +2542,19 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
   }
 
   return (
-    <div style={{ padding: "40px 32px", maxWidth: 720, margin: "0 auto" }}>
+    <div className="berry-account-page" style={{ padding: "40px 32px", maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
         <AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} />
-        <h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx }}>My account</h1>
+        <div style={{minWidth:0}}><h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx,margin:0 }}>My account</h1><p style={{fontSize:13,color:COLORS.muted,margin:"4px 0",overflowWrap:"anywhere"}}>{profile.name} · {profile.email}</p></div>
       </div>
 
+      <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>Available for eligible bookings</span></div>
+      <section className="berry-account-section"><h3>Active reservations &amp; payments</h3><ActiveReservations key={userId+":"+recoveryVersion} showEmpty /></section>
       <h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
       <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${COLORS.border}`, marginBottom: 16 }}>
-        <div className={`cf-tab ${myTab === "upcoming" ? "active" : ""}`} onClick={() => setMyTab("upcoming")}>Upcoming</div>
-        <div className={`cf-tab ${myTab === "past" ? "active" : ""}`} onClick={() => setMyTab("past")}>Past</div>
-        <div className={`cf-tab ${myTab === "cancelled" ? "active" : ""}`} onClick={() => setMyTab("cancelled")}>Cancelled</div>
+        <button className={`cf-btn cf-tab ${myTab === "upcoming" ? "active" : ""}`} aria-pressed={myTab==="upcoming"} onClick={() => setMyTab("upcoming")}>Upcoming</button>
+        <button className={`cf-btn cf-tab ${myTab === "past" ? "active" : ""}`} aria-pressed={myTab==="past"} onClick={() => setMyTab("past")}>Past</button>
+        <button className={`cf-btn cf-tab ${myTab === "cancelled" ? "active" : ""}`} aria-pressed={myTab==="cancelled"} onClick={() => setMyTab("cancelled")}>Cancelled</button>
       </div>
 
       {myTab === "upcoming" &&
@@ -2555,7 +2564,7 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
           upcomingBookings.map((b) => {
             const locked = b.hoursUntil < 12;
             return (
-              <div key={b.id} style={{ border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff" }}>
+              <div key={b.id} className="berry-account-booking" style={{ border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff" }}>
                 <div>
                   <p style={{ fontSize: 14, fontWeight: 500, color: COLORS.onyx, margin: "0 0 4px" }}>{b.dateLabel} · {b.timeLabel}</p>
                   <p style={{ fontSize: 12, color: COLORS.muted, margin: 0 }}>₱{b.price} · Paid</p>
