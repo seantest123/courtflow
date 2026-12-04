@@ -777,7 +777,7 @@ function CustomerApp() {
     load();return()=>{active=false;};
   },[currentUserId,panelOpen]);
   const basePrice = selected.length * 300;
-  const selectedMethod = (customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
+  const selectedMethod = payment==="balance"?{id:"balance",feePct:0,isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
   const holdActive = selected.length > 0 && step !== "confirm";
 
@@ -1171,7 +1171,7 @@ function CustomerApp() {
     }
 
     if (!customerMode || customerMode==="admin_only") {setBookingError("Online booking is currently unavailable.");return;}
-    if (customerMode==="manual_approval") {
+    if (customerMode==="manual_approval" && payment!=="balance") {
       if(manualLock.current)return;
       if(!manualMethods.some(m=>m.id===payment)){setBookingError("Select a payment method.");return;}
       manualLock.current=true;setManualStarting(true);
@@ -1186,6 +1186,9 @@ function CustomerApp() {
       return;
     }
     if (payment === "balance") {
+      if(manualLock.current)return;
+      manualLock.current=true;setManualStarting(true);
+      try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       let result;
@@ -1204,8 +1207,9 @@ function CustomerApp() {
           }
         );
         result = await res.json();
+        if(!res.ok||result.success!==true)throw new Error("Balance payment not confirmed");
       } catch (err) {
-        setBookingError("Could not reach the server. Please try again.");
+        setBookingError("Balance payment could not be confirmed. Check your bookings and balance before retrying.");
         return;
       }
       if (result.error) {
@@ -1217,6 +1221,7 @@ function CustomerApp() {
       await reloadProfile();
       setStep("confirm");
       return;
+      } finally {manualLock.current=false;setManualStarting(false);}
     }
 
     if (!PAYMENT_METHODS.some((m) => m.id === payment && m.available)) {
@@ -1958,7 +1963,7 @@ function CustomerApp() {
                 <p className="cf-label">Payment method</p>
                 <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>{modeError?"Unable to load booking settings. Reopen the booking panel.":customerMode==="manual_approval"?"Transfer payment directly and submit your receipt for verification.":customerMode==="admin_only"?"Contact the court to book.":customerMode==="automatic"?"Online payments are temporarily unavailable. Account balance may still be used.":"Loading payment methods..."}</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-                  {(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0,available:true})):customerMode==="automatic"?[
+                  {(customerMode==="manual_approval"?[{id:"balance",label:"Account balance",feePct:0,available:profile.balance>=basePrice,isBalance:true},...manualMethods.map(m=>({...m,feePct:0,available:true}))]:customerMode==="automatic"?[
                     { id: "balance", label: "Account balance", feePct: 0, available: profile.balance >= basePrice, isBalance: true },
                     ...PAYMENT_METHODS,
                   ]:[]).map((m) => {
