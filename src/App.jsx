@@ -1741,7 +1741,7 @@ function CustomerApp() {
                 onClick={() => setAccountMenuOpen((v) => !v)}
                 style={{ background: "none", fontSize: 13, color: COLORS.onyx, display: "flex", alignItems: "center", gap: 4 }}
               >
-                Hello, {(profile.name || "there").split(" ")[0]}
+                Hello, {(profile.name || "there").split(" ")[0]} {restrictionReady&&bookingRestricted&&<span style={{fontSize:10,padding:"3px 7px",borderRadius:20,background:"#fff1db",color:"#805024"}}>{restriction.banned?"Restricted":"Suspended"}</span>}
               </button>
               {accountMenuOpen && (
                 <div className="cf-card" style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, background: "#fff", border: `1px solid ${COLORS.border}`, zIndex: 20, minWidth: 160 }}>
@@ -1918,6 +1918,7 @@ function CustomerApp() {
 
       {effectiveView === "account" && (
         <div className="cf-view-page">
+        {(bookingRestricted||restrictionReady&&restriction.balance_frozen)&&<div role="status" style={{maxWidth:960,margin:"16px auto",padding:"14px 18px",border:"1px solid #e5c9b0",borderRadius:10,background:"#fff8ef",color:"#805024"}}><strong>Account status</strong><p style={{margin:"6px 0",fontSize:13}}>{bookingRestricted?restrictionMessage:"Your account balance is frozen."}</p>{bookingRestricted&&<small>Existing reservations remain accessible.</small>}</div>}
         <AccountView
           loggedIn={loggedIn}
           myTab={myTab}
@@ -1934,7 +1935,7 @@ function CustomerApp() {
           reloadProfile={reloadProfile}
           userId={currentUserId}
           onLoginClick={() => setShowLogin(true)}
-          bookingActionsDisabled={bookingLocked}
+          bookingActionsDisabled={bookingLocked||bookingRestricted}
           recoveryVersion={recoveryVersion}
         />
         </div>
@@ -2350,7 +2351,6 @@ function HomeView({ bookingRestricted, restrictionMessage, balanceFrozen, select
     <div>
     <section className="berry-booking">
     <header className="berry-booking-heading"><span>THE BERRY SMASH / RESERVATIONS</span><h2>Make time for play.</h2><p>Choose your date and reserve up to three hourly slots.</p></header>
-    {(bookingRestricted||balanceFrozen)&&<div role="status" style={{display:"flex",alignItems:"flex-start",gap:12,margin:"0 0 20px",padding:"14px 18px",border:"1px solid #e5c9b0",borderRadius:12,background:"#fff8ef",color:"#805024"}}><div style={{flex:1}}><strong style={{fontSize:14}}>{bookingRestricted?"Booking access unavailable":"Account balance frozen"}</strong><p style={{margin:"5px 0 0",fontSize:13,lineHeight:1.5}}>{bookingRestricted?restrictionMessage:"Your account balance cannot be used for payment. Please contact the court for assistance."}</p>{bookingRestricted&&<p style={{margin:"5px 0 0",fontSize:12}}>You can still browse availability and view existing reservations.</p>}</div></div>}
     <div className="berry-booking-layout"><div className="berry-booking-panel">
     <h3>Choose your date</h3>
       <div className="cf-card berry-date-control" style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${COLORS.border}`, padding: "10px 14px", marginBottom: 4 }}>
@@ -2439,8 +2439,9 @@ function HomeView({ bookingRestricted, restrictionMessage, balanceFrozen, select
         </div>
       )}
 
-      <div className="berry-court-heading"><div><h3>Court availability</h3><p>Select an available hourly slot.</p></div></div>
-      <div className="berry-matrix-scroll" tabIndex={0} aria-label="Court availability timetable">
+      <div className="berry-court-heading"><div><h3>Court availability</h3><p>{bookingRestricted?"Browse available hours. Booking is disabled for your account.":"Select an available hourly slot."}</p></div></div>
+      {bookingRestricted&&<div role="status" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:10,padding:"16px 12px",marginBottom:10,borderRadius:10,background:"#f0f3f2",color:COLORS.onyx,textAlign:"center"}}><Lock size={17}/><div><strong style={{fontSize:14}}>Booking access restricted</strong><div style={{fontSize:12,marginTop:4}}>View your account for details.</div></div></div>}
+      <div className="berry-matrix-scroll" style={bookingRestricted?{filter:"grayscale(1)",opacity:0.55}:undefined} tabIndex={0} aria-label="Court availability timetable">
         <table className="berry-matrix">
           <colgroup><col className="berry-time-col"/>{COURTS.map(c => <col key={c.id} className="berry-court-col"/>)}</colgroup>
           <thead><tr><th scope="col">Time</th>{COURTS.map(c => <th scope="col" key={c.id}>{c.name}<small>{c.active ? c.tag : "Coming soon"}</small></th>)}</tr></thead>
@@ -2449,7 +2450,7 @@ function HomeView({ bookingRestricted, restrictionMessage, balanceFrozen, select
             {slots.map(slot => {
               const status = cellStatus(slot);
               return <tr key={slot.id}><th scope="row">{slot.label}</th>
-                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={status !== "available" && status !== "selected"} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + STATUS[status].label} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
+                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + STATUS[status].label} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
               </tr>;
             })}
           </tbody>)}
@@ -2462,11 +2463,11 @@ function HomeView({ bookingRestricted, restrictionMessage, balanceFrozen, select
       <h3>Game on.</h3>
       <p>Court 01 · {formatDateLabel(selectedDate)}</p>
       <div className="berry-summary-slots">
-        {selected.length ? [...selected].sort((a,b) => a.hour-b.hour).map(slot => <div key={slot.id}><Clock size={15}/><span>{slot.label}</span></div>) : <p>Choose your preferred time slots to get started.</p>}
+        {selected.length ? [...selected].sort((a,b) => a.hour-b.hour).map(slot => <div key={slot.id}><Clock size={15}/><span>{slot.label}</span></div>) : <p>{bookingRestricted?"Booking is currently restricted.":"Choose your preferred time slots to get started."}</p>}
       </div>
       <p>{selected.length} / 3 hours selected</p>
       <div className="berry-total"><span>Estimated total</span><strong>₱{basePrice}</strong></div>
-      <button type="button" className="berry-continue" disabled={!selected.length} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
+      <button type="button" className="berry-continue" disabled={bookingRestricted||!selected.length} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
       <small>Final amount may vary depending on payment method.</small>
     </aside>
     </div>
