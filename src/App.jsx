@@ -2465,6 +2465,8 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
 function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion }) {
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
   const [rescheduleBookedHours, setRescheduleBookedHours] = useState([]);
+  const [rescheduleReady,setRescheduleReady]=useState(false);
+  const actionLock=useRef(false);
   const [balanceHistory, setBalanceHistory] = useState([]);
   const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > Date.now());
   const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= Date.now()).reverse();
@@ -2493,19 +2495,15 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
 
   useEffect(() => {
     if (!rescheduleId || !courtId) return;
-    supabase
-      .from("booking_slots")
-      .select("start_time")
-      .eq("court_id", courtId)
-      .eq("slot_date", rescheduleDate)
-      .eq("status", "booked")
-      .then(({ data, error }) => {
-        if (error) {
-          console.error(error.message);
-          return;
-        }
-        setRescheduleBookedHours(data.map((r) => parseInt(r.start_time.slice(0, 2), 10)));
+    let active=true;
+    setRescheduleReady(false);
+    supabase.rpc("berry_calendar_availability",{p_court:courtId,p_date:rescheduleDate})
+      .then(({data,error})=>{
+        if(!active||error||!Array.isArray(data))return;
+        setRescheduleBookedHours(data.map(r=>parseInt(r.start_time.slice(0,2),10)));
+        setRescheduleReady(true);
       });
+    return()=>{active=false;};
   }, [rescheduleId, rescheduleDate, courtId]);
 
   function notifyStatusEmail(payload) {
@@ -2517,8 +2515,11 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
   }
 
   async function convertToBalance(booking) {
+    if(actionLock.current)return;
     if (!confirm(`Convert your booking on ${booking.dateLabel} · ${booking.timeLabel} to account balance? You'll be credited what you paid, usable on a future booking.`)) return;
 
+    actionLock.current=true;
+    try {
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
 
@@ -2534,8 +2535,8 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
       alert("Could not reach the server. Please try again.");
       return;
     }
-    if (result.error) {
-      alert(result.error);
+    if (result?.success!==true) {
+      alert(result?.error||"Conversion not confirmed. Check your balance and bookings before retrying.");
       return;
     }
     notifyStatusEmail({
@@ -2549,14 +2550,18 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
     await loadAvailability(selectedDate);
     await reloadProfile();
     await loadBalanceHistory();
+    } finally {actionLock.current=false;}
   }
 
   async function rescheduleBooking(id, newStart, newEnd, newLabel) {
+    if(actionLock.current||!rescheduleReady)return;
     if (!confirm(`Move this booking to ${formatDateLabel(rescheduleDate)} · ${newLabel}? Your current slot will be given up.`)) return;
+    actionLock.current=true;
+    try {
     const oldBooking = bookings.find((b) => b.id === id);
-    const { error } = await supabase.from("booking_slots").update({ start_time: newStart, end_time: newEnd, slot_date: rescheduleDate }).eq("id", id);
-    if (error) {
-      alert(error.message);
+    const { data,error } = await supabase.from("booking_slots").update({ start_time: newStart, end_time: newEnd, slot_date: rescheduleDate }).eq("id", id).eq("status","booked").select("id").maybeSingle();
+    if (error||!data) {
+      alert(error?.message||"Reservation could not be moved. Refresh your bookings.");
       return;
     }
     notifyStatusEmail({
@@ -2571,6 +2576,7 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
     await loadMyBookings();
     await loadAvailability(selectedDate);
     setRescheduleId(null);
+    } finally {actionLock.current=false;}
   }
 
   if (!loggedIn) {
