@@ -2630,6 +2630,39 @@ function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId}){
   </div>;
 }
 
+function RevenueReports({courtId}) {
+  const [date,setDate]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
+  const [refresh,setRefresh]=useState(0);
+  const [report,setReport]=useState(null);
+  const [error,setError]=useState(false);
+  useEffect(()=>{
+    let active=true;setReport(null);setError(false);
+    async function load(){
+      try{
+        const [slots,payments]=await Promise.all([
+          supabaseAdmin.from("booking_slots").select("id,price,status,bookings(payment_status,payment_method)").eq("court_id",courtId).eq("slot_date",date).eq("status","booked").limit(1000),
+          supabaseAdmin.from("berry_manual_payments").select("id,amount,rental_amount,processing_fee,status,booking_id,bookings(payment_status)").eq("court_id",courtId).gte("reviewed_at",date+"T00:00:00+08:00").lt("reviewed_at",addDays(date,1)+"T00:00:00+08:00").eq("status","confirmed").limit(1000)
+        ]);
+        if(slots.error||payments.error||slots.data.length>=1000||payments.data.length>=1000||slots.data.some(s=>!s.bookings)||payments.data.some(p=>!p.bookings))throw Error("Incomplete report");
+        if(active)setReport({slots:slots.data.filter(s=>s.bookings.payment_status!=="test_void"),payments:payments.data.filter(p=>p.bookings.payment_status!=="test_void")});
+      }catch{if(active)setError(true);}
+    }
+    if(courtId)load();return()=>{active=false;};
+  },[courtId,date,refresh]);
+  const money=n=>Number(n).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+  const sum=(rows,key)=>rows.reduce((s,r)=>s+Number(r[key]||0),0);
+  const panel={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18};
+  const methods=[["cash","Cash walk-ins"],["manual","Manual payment"],["balance","Account balance"],["gcash","GCash gateway"],["qrph","QR Ph gateway"]];
+  return <div style={{display:"grid",gap:18}}>
+    <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Revenue &amp; reports</h2><p style={{margin:0,color:COLORS.muted}}>Daily operating summary · Philippine time</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input aria-label="Report date" type="date" className="cf-input" style={{width:155}} value={date} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/><button className="cf-btn" onClick={()=>setRefresh(v=>v+1)}>Refresh</button></div></div>
+    {error?<p role="alert" style={panel}>Report could not be verified. Refresh to retry.</p>:!report?<p role="status">Loading report…</p>:<>
+      <section style={panel}><h3 style={{marginTop:0}}>Court usage · {formatDateLabel(date)}</h3><div className="berry-hub-metrics">{[["Booked rental value",money(sum(report.slots,"price"))],["Booked hours",report.slots.length],["Cash walk-in rental value",money(sum(report.slots.filter(s=>s.bookings.payment_method==="cash"),"price"))]].map(([label,value])=><div key={label} style={panel}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div><p style={{fontSize:13,color:COLORS.muted}}>Based on active booked slots for the selected playing date, not the date money was received.</p>
+      <table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}><thead><tr style={{textAlign:"left"}}><th>Payment method</th><th>Hours</th><th style={{textAlign:"right"}}>Rental value</th></tr></thead><tbody>{[...methods,["other","Other"]].map(([key,label])=>{const rows=report.slots.filter(s=>key==="other"?!methods.some(m=>m[0]===s.bookings.payment_method):s.bookings.payment_method===key);return <tr key={key} style={{borderTop:"1px solid "+COLORS.border}}><td style={{padding:"12px 0"}}>{label}</td><td>{rows.length}</td><td style={{textAlign:"right"}}>{money(sum(rows,"price"))}</td></tr>;})}</tbody></table></section>
+      <section style={panel}><h3 style={{marginTop:0}}>Manual payments verified on this date</h3><div className="berry-hub-metrics">{[["Verified payments",report.payments.length],["Rental component",money(sum(report.payments,"rental_amount"))],["Processing fees",money(sum(report.payments,"processing_fee"))],["Verified total",money(sum(report.payments,"amount"))]].map(([label,value])=><div key={label} style={panel}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div><p style={{fontSize:13,color:COLORS.muted}}>Grouped by administrator verification date. Excludes simulated void transactions. Do not add these totals to court usage figures; the same booking may appear in both sections. This is not a bank reconciliation or complete cash ledger.</p></section>
+    </>}
+  </div>;
+}
+
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [bookingMode, setBookingMode] = useState(null);
@@ -2976,6 +3009,7 @@ function AdminView({ courtId }) {
     { id: "dashboard", label: "Overview", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ListChecks },
     { id: "requests", label: "Payments", icon: ListChecks },
+    { id: "reports", label: "Reports", icon: ListChecks },
     { id: "customers", label: "Customers", icon: Users },
     { id: "feedback", label: "Feedback", icon: MessageSquare },
     { id: "settings", label: "Settings", icon: Settings },
@@ -3090,6 +3124,7 @@ function AdminView({ courtId }) {
           </div>
         )}
 
+        {adminTab === "reports" && <RevenueReports courtId={courtId} />}
         {adminTab === "customers" && <CustomerDirectory customers={customers} search={customerSearch} setSearch={setCustomerSearch} saveNote={saveCustomerNote} savingNoteId={savingNoteId} />}
 
         {adminTab === "requests" && <PaymentVerification customers={customers} courtId={courtId} />}
