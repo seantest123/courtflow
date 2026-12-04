@@ -3073,8 +3073,8 @@ function AdminView({ courtId }) {
         {adminTab === "requests" && <PaymentVerification customers={customers} courtId={courtId} />}
         {adminTab === "feedback" && <FeedbackInbox />}
         {adminTab === "settings" && (
-          <div>
-            <section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 560 }}>
+          <div className="berry-settings"><header><h2 style={{fontSize:26,margin:"0 0 6px"}}>Settings</h2><p style={{color:COLORS.muted,margin:"0 0 24px"}}>Manage reservation policies, payment methods and court operations.</p></header><details className="berry-settings-group" open><summary><strong>Booking preferences</strong><span>Reservation workflow and confirmation mode</span></summary><div className="berry-settings-body">
+            <section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 760 }}>
               <h2 style={{ fontSize: 20, color: COLORS.onyx, margin: "0 0 8px" }}>Booking mode</h2>
               <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Manage how customers reserve your court.</p>
               {bookingModeError ? <p role="alert">Unable to load booking mode. Reopen Settings to retry.</p> : !bookingMode ? <p>Loading current mode...</p> : null}
@@ -3092,10 +3092,10 @@ function AdminView({ courtId }) {
               {modeMessage&&<p role="status">{modeMessage}</p>}
               <button className="cf-btn" disabled={modeSaving||bookingModeError||!bookingMode||!draftMode||draftMode===bookingMode} onClick={saveBookingMode} style={{background:COLORS.onyx,color:"#fff",padding:"10px 14px",borderRadius:8,opacity:modeSaving||bookingModeError||draftMode===bookingMode?0.5:1}}>{modeSaving?"Saving...":"Save booking mode"}</button>
             </section>
-            <PaymentSettings />
+            </div></details><details className="berry-settings-group"><summary><strong>Payment methods</strong><span>Receiving accounts, QR codes, processing fees and deadlines</span></summary><div className="berry-settings-body"><PaymentSettings /></div></details><details className="berry-settings-group"><summary><strong>Court management</strong><span>Operating hours, maintenance and scheduled closures</span></summary><div className="berry-settings-body">
             <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 20 }}>Availability and closures</h2>
 
-            <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 360 }}>
+            <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 640 }}>
               <p className="cf-label">Operating hours</p>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
                 <input className="cf-input" type="time" value={courtHoursStart} onChange={(e) => setCourtHoursStart(e.target.value)} />
@@ -3113,7 +3113,7 @@ function AdminView({ courtId }) {
               <p style={{ fontSize: 11, color: COLORS.muted, marginTop: 8 }}>Changes apply immediately to the homepage calendar.</p>
             </div>
 
-            <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 20, maxWidth: 360 }}>
+            <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 20, maxWidth: 640 }}>
               <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, margin: "0 0 12px" }}>Maintenance mode</p>
               {[
                 { value: "active", label: "Off", desc: "Site operates normally." },
@@ -3134,6 +3134,7 @@ function AdminView({ courtId }) {
               ))}
             </div>
 
+            <h3 style={{margin:"24px 0 12px"}}>Scheduled closures</h3>{closures.length===0&&<p style={{color:COLORS.muted}}>No scheduled closures.</p>}
             {closures.map((c) => {
               const label =
                 c.type === "recurring_weekly"
@@ -3155,7 +3156,7 @@ function AdminView({ courtId }) {
             })}
 
             {newClosureOpen ? (
-              <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginTop: 8, maxWidth: 360 }}>
+              <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginTop: 8, maxWidth: 640 }}>
                 <label className="cf-label">Type</label>
                 <select className="cf-input" style={{ marginBottom: 12 }} value={newClosureType} onChange={(e) => setNewClosureType(e.target.value)}>
                   <option value="single_date">Single date (full day)</option>
@@ -3206,6 +3207,7 @@ function AdminView({ courtId }) {
                 <Plus size={14} /> Add closure
               </button>
             )}
+            </div></details>
           </div>
         )}
       </main>
@@ -3332,6 +3334,17 @@ function AdminApp() {
 .berry-admin-nav button{width:100%;border:0;text-align:left;font-family:inherit;white-space:nowrap}
 .berry-admin-main{min-width:0;padding:32px;overflow-x:auto}
 .berry-admin-main section,.berry-admin-main details{box-sizing:border-box}
+.berry-settings{max-width:1100px}
+.berry-settings-group{background:#fff;border:1px solid ${COLORS.border};border-radius:12px;margin-bottom:16px;overflow:hidden}
+.berry-settings-group>summary{cursor:pointer;list-style:none;padding:20px 48px 20px 22px;position:relative}
+.berry-settings-group>summary::-webkit-details-marker{display:none}
+.berry-settings-group>summary:after{content:"+";position:absolute;right:22px;top:24px;font-size:22px;color:${COLORS.pine}}
+.berry-settings-group[open]>summary:after{content:"−"}
+.berry-settings-group>summary strong{display:block;font-size:16px;margin-bottom:5px}
+.berry-settings-group>summary span{font-size:13px;color:${COLORS.muted}}
+.berry-settings-body{padding:22px;border-top:1px solid ${COLORS.border};background:#f8faf9}
+.berry-settings-body .cf-btn:disabled{cursor:not-allowed;opacity:.55}
+@media(max-width:760px){.berry-settings-body{padding:12px}.berry-settings-group>summary{padding:16px 42px 16px 16px}}
 .berry-payment-workspace{display:grid;grid-template-columns:minmax(190px,0.8fr) minmax(0,2.2fr);gap:16px;align-items:start}
 .berry-payment-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
 @media(max-width:1100px){.berry-payment-detail{grid-template-columns:1fr}}
