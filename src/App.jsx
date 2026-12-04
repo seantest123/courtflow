@@ -648,6 +648,33 @@ function ManualPaymentResume({paymentId,onCancelled}) {
   </div>;
 }
 
+function ManualPaymentHistory(){
+  const [rows,setRows]=useState([]);
+  const [state,setState]=useState("loading");
+  const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{
+    let active=true,pending=false;
+    async function load(){
+      if(pending)return;pending=true;
+      try{
+        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"list"}});
+        if(error||data?.success!==true||!Array.isArray(data.reservations))throw Error("History unavailable");
+        if(active){setRows(data.reservations.filter(r=>["expired","rejected","cancelled"].includes(r.status)));setState("ready");}
+      }catch{if(active)setState("error");}finally{pending=false;}
+    }
+    load();const timer=setInterval(load,15000);
+    return()=>{active=false;clearInterval(timer);};
+  },[refresh]);
+  return <details className="berry-account-section"><summary style={{cursor:"pointer",fontWeight:600}}>Uncompleted payment history</summary>
+    {state==="loading"?<p role="status">Loading payment history…</p>:state==="error"?<p role="alert">Payment history unavailable. <button className="cf-btn" onClick={()=>setRefresh(v=>v+1)}>Retry</button></p>:rows.length===0?<p style={{fontSize:13,color:COLORS.muted,marginTop:12}}>No expired, rejected or cancelled payments among your latest 50 reservations.</p>:rows.map(r=><article key={r.id} style={{borderTop:"1px solid "+COLORS.border,padding:"12px 0",marginTop:8,overflowWrap:"anywhere"}}>
+      <strong>{r.status==="expired"?"Payment deadline expired":r.status==="rejected"?"Payment not verified":"Reservation cancelled"}</strong>
+      <p style={{fontSize:13}}>{new Date(r.slot_date+"T12:00:00+08:00").toLocaleDateString("en-PH",{dateStyle:"medium",timeZone:"Asia/Manila"})} · {r.hours.map(h=>(h%12||12)+":00 "+(h<12?"AM":"PM")).join(", ")} · ₱{Number(r.amount).toFixed(2)}</p>
+      <p style={{fontSize:12,color:COLORS.muted}}>Reservation reference: {r.id}</p>
+      <p style={{fontSize:13,color:COLORS.muted}}>This reservation is not confirmed. If you transferred money, contact court staff with your reference before paying again.</p>
+    </article>)}
+  </details>;
+}
+
 function ActiveReservations({showEmpty=false,onAvailabilityChanged} ) {
   const [rows,setRows]=useState([]);
   const [error,setError]=useState(false);
@@ -2567,6 +2594,7 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
 
       <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>Available for eligible bookings</span></div>
       <section className="berry-account-section"><h3>Active reservations &amp; payments</h3><ActiveReservations key={userId+":"+recoveryVersion} showEmpty onAvailabilityChanged={()=>loadAvailability(selectedDate)} /></section>
+      <ManualPaymentHistory key={userId} />
       <h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
       <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${COLORS.border}`, marginBottom: 16 }}>
         <button className={`cf-btn cf-tab ${myTab === "upcoming" ? "active" : ""}`} aria-pressed={myTab==="upcoming"} onClick={() => setMyTab("upcoming")}>Upcoming</button>
