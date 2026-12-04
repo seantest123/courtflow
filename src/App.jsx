@@ -3574,7 +3574,7 @@ function PaymentSettings() {
     setLoading(true); setError(""); setReady(false); setNotice("");
     try {
       const [a,b] = await Promise.all([
-        supabaseAdmin.from("berry_payment_channels").select("id,label,kind,enabled,account_name,account_number,instructions,qr_path").order("label"),
+        supabaseAdmin.from("berry_payment_channels").select("id,label,kind,enabled,account_name,account_number,instructions,qr_path,fee_type,fee_value").order("label"),
         supabaseAdmin.from("berry_booking_settings").select("manual_payment_minutes").eq("id",1).single()
       ]);
       if(a.error || b.error || !b.data) throw new Error("Load failed");
@@ -3592,7 +3592,7 @@ function PaymentSettings() {
     try {
       const {data,error:err} = await supabaseAdmin.functions.invoke("berry-save-payment-settings",{body});
       if(err || data?.success !== true) throw new Error("Save failed");
-      setNotice(key === "deadline" ? "Payment time limit saved." : "Payment method saved.");
+      setNotice(key === "deadline" ? "Payment time limit saved." : key.startsWith("fee:") ? "Processing fee saved." : "Payment method saved.");
     } catch { setError("Save could not be confirmed. Check the details and reload before retrying."); }
     finally { setBusy(""); }
   }
@@ -3623,6 +3623,18 @@ function PaymentSettings() {
         <label style={{display:"flex",gap:8,alignItems:"center",marginBottom:12}}><input type="checkbox" checked={c.enabled} disabled={!!busy} onChange={e=>edit(c.id,"enabled",e.target.checked)}/> Accept payments through this method</label>
         {[["label","Payment method name",80],["account_name","Account holder name",150],["account_number","Account number",100]].map(([key,label,max])=><label key={key} style={{display:"block",marginBottom:12}}><span className="cf-label">{label}</span><input className="cf-input" style={{width:"100%",boxSizing:"border-box"}} maxLength={max} disabled={!!busy} value={c[key]||""} onChange={e=>edit(c.id,key,e.target.value)}/></label>)}
         <label style={{display:"block",marginBottom:12}}><span className="cf-label">Payment instructions</span><textarea className="cf-input" style={{width:"100%",boxSizing:"border-box",minHeight:80}} maxLength={2000} disabled={!!busy} value={c.instructions||""} onChange={e=>edit(c.id,"instructions",e.target.value)}/></label>
+        <section style={{borderTop:"1px solid "+COLORS.border,paddingTop:12,marginBottom:16}}>
+          <strong>Processing fee</strong>
+          <p style={{fontSize:13,color:COLORS.muted}}>Keep at zero for direct GCash. Nonzero fees must not be enabled until customer pricing is verified.</p>
+          <label style={{display:"block",marginBottom:8}}>Fee type
+            <select className="cf-input" disabled={!!busy} value={c.fee_type} onChange={e=>{const type=e.target.value;setNotice("");setChannels(prev=>prev.map(x=>x.id===c.id?{...x,fee_type:type,fee_value:0}:x));}}>
+              <option value="none">No fee</option><option value="fixed">Fixed amount (PHP)</option><option value="percentage">Percentage of rental</option>
+            </select>
+          </label>
+          {c.fee_type!=="none"&&<label style={{display:"block",marginBottom:8}}>Fee value<input className="cf-input" type="number" min="0" max={c.fee_type==="fixed"?900:100} step="0.01" value={c.fee_value} disabled={!!busy} onChange={e=>edit(c.id,"fee_value",e.target.value)}/></label>}
+          <button className="cf-btn" disabled={!!busy || c.fee_type!=="none"} onClick={()=>save("fee:"+c.id,{action:"fee",id:c.id,feeType:"none",feeValue:0})}>{busy==="fee:"+c.id?"Saving...":"Save processing fee"}</button>
+          {c.fee_type!=="none"&&<p style={{fontSize:12,color:COLORS.muted}}>Nonzero fees are temporarily locked until checkout pricing is ready.</p>}
+        </section>
         <PaymentQrControl path={c.qr_path} disabled={!!busy} onChange={(action,file)=>changeQr(c.id,action,file)}/>
         <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8}} disabled={!!busy || !c.label.trim() || (c.enabled && (!c.account_name?.trim() || (!c.account_number?.trim() && !c.qr_path)))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
       </section>)}
