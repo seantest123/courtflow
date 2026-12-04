@@ -201,7 +201,7 @@ function HeroRallyScene() {
       leftEl.style.transform = "translateY(0px)";
       rightEl.style.transform = "scaleX(-1) translateY(0px)";
       ballEl.style.left = "50%";
-      ballEl.style.top = "50%";
+      ballEl.style.top = window.matchMedia("(max-width: 767px) and (orientation: portrait)").matches ? "30%" : "50%";
       ballEl.style.transform = "translate(-50%, -50%)";
       return;
     }
@@ -212,6 +212,7 @@ function HeroRallyScene() {
     let mobileSize = "";
     function mobileTick(nowSec, rect) {
       const w=rect.width,h=rect.height,pw=leftEl.getBoundingClientRect().width,ph=leftEl.getBoundingClientRect().height;
+      if(!w||!h||!pw||!ph)return;
       const size=w+":"+h;
       if(size!==mobileSize){mobileFlight=null;mobileSize=size;}
       const topY=h*.08+8+ph*110/340;
@@ -1406,6 +1407,9 @@ function CustomerApp() {
           .cf-court-centerline-right { top:63.3636%;bottom:calc(8% + 2px); }
           .cf-court-net { left:calc(3.75% + 2px);right:calc(3.75% + 2px);top:50%;bottom:auto;width:auto;height:3px;transform:translateY(-50%); }
           .cf-hero-scene .cf-paddle { left:50%;right:auto;margin-top:0; }
+          .cf-hero-scene { z-index:3; }
+          .cf-hero-fade,.cf-hero-fade-top { height:48px; }
+          .cf-hero-scene .cf-ball { width:22px;height:22px;left:50%;top:30%; }
           .cf-hero-scene .cf-ball { z-index:3; }
           .cf-hero-scene .cf-paddle-left { top:calc(8% + 8px);bottom:auto; }
           .cf-hero-scene .cf-paddle-right { top:auto;bottom:calc(8% + 8px); }
@@ -1588,6 +1592,10 @@ function CustomerApp() {
           .cf-hero-inner h1 { font-size: clamp(30px, 8vw, 42px) !important; }
           .cf-topnav { grid-template-columns: minmax(0,1fr) auto !important; gap: 8px; }
           .cf-topnav > div:first-child { display: none; }
+          .cf-topnav { padding:8px 12px !important; grid-template-columns:minmax(0,1fr) auto !important; align-items:center; }
+          .cf-topnav .cf-nav-links { width:100%; display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 8px !important; }
+          .cf-topnav .cf-nav-link { min-height:28px; padding:2px 0; text-align:center; white-space:nowrap; font-size:11px !important; }
+          .cf-topnav > div:last-child { justify-self:end; }
           .cf-nav-links { justify-self: start !important; gap: 8px !important; }
         }
 
