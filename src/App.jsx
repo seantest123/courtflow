@@ -1918,8 +1918,8 @@ function CustomerApp() {
 
       {effectiveView === "account" && (
         <div className="cf-view-page">
-        {(bookingRestricted||restrictionReady&&restriction.balance_frozen)&&<div role="status" style={{maxWidth:960,margin:"16px auto",padding:"14px 18px",border:"1px solid #e5c9b0",borderRadius:10,background:"#fff8ef",color:"#805024"}}><strong>Account status</strong><p style={{margin:"6px 0",fontSize:13}}>{bookingRestricted?restrictionMessage:"Your account balance is frozen."}</p>{bookingRestricted&&<small>Existing reservations remain accessible.</small>}</div>}
         <AccountView
+          restriction={restrictionReady?restriction:null}
           loggedIn={loggedIn}
           myTab={myTab}
           setMyTab={setMyTab}
@@ -2476,7 +2476,15 @@ function HomeView({ bookingRestricted, restrictionMessage, balanceFrozen, select
   );
 }
 
-function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion }) {
+function ProfileRestrictionStatus({restriction}){
+ const [open,setOpen]=useState(false);
+ const suspended=!!restriction?.suspended_until&&new Date(restriction.suspended_until)>new Date();
+ if(!restriction?.banned&&!suspended&&!restriction?.balance_frozen)return null;
+ const label=restriction.banned?"Restricted":suspended?"Suspended":"Balance frozen";
+ return <div style={{position:"relative",display:"inline-flex",alignItems:"center",gap:6,marginTop:4}} onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)}><span style={{fontSize:12,fontWeight:600,padding:"4px 9px",borderRadius:20,background:"#fff1db",color:"#805024"}}>{label}</span><button type="button" aria-label="Account restriction details" aria-expanded={open} onFocus={()=>setOpen(true)} onBlur={()=>setOpen(false)} onClick={()=>setOpen(true)} onKeyDown={e=>{if(e.key==="Escape")setOpen(false)}} style={{width:19,height:19,borderRadius:"50%",border:"1px solid #a68c67",background:"transparent",color:"#805024",fontSize:12,cursor:"pointer"}}>i</button>{open&&<div role="tooltip" style={{position:"absolute",top:"100%",left:0,zIndex:30,width:"min(280px, 65vw)",padding:14,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:10,boxShadow:"0 8px 24px #0002",fontSize:13,lineHeight:1.5,color:COLORS.onyx}}><strong>{label}</strong><p style={{margin:"6px 0"}}>{restriction.banned?"Your booking access is restricted until reinstated by an administrator.":suspended?"Your booking access resumes on "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila",dateStyle:"long",timeStyle:"short"})+" (Philippine time).":"Your account balance is temporarily unavailable for payment."}</p>{restriction.balance_frozen&&(suspended||restriction.banned)&&<p>Your account balance is also frozen.</p>}<p style={{margin:0}}>If you believe this restriction was applied in error, please contact us using the Feedback button.</p></div>}</div>;
+}
+
+function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion }) {
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
   const [rescheduleBookedHours, setRescheduleBookedHours] = useState([]);
   const [rescheduleReady,setRescheduleReady]=useState(false);
@@ -2609,10 +2617,10 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
     <div className="berry-account-page" style={{ padding: "40px 32px", maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
         <AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} />
-        <div style={{minWidth:0}}><h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx,margin:0 }}>My account</h1><p style={{fontSize:13,color:COLORS.muted,margin:"4px 0",overflowWrap:"anywhere"}}>{profile.name} · {profile.email}</p></div>
+        <div style={{minWidth:0}}><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx,margin:0 }}>{profile.name||"My account"}</h1><ProfileRestrictionStatus restriction={restriction}/></div><p style={{fontSize:13,color:COLORS.muted,margin:"4px 0",overflowWrap:"anywhere"}}>{profile.email}</p></div>
       </div>
 
-      <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>Available for eligible bookings</span></div>
+      <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>{restriction?.balance_frozen?"Balance frozen":restriction?.banned||new Date(restriction?.suspended_until)>new Date()?"Booking access restricted":"Available for eligible bookings"}</span></div>
       <section className="berry-account-section"><h3>Active reservations &amp; payments</h3><ActiveReservations key={userId+":"+recoveryVersion} showEmpty onAvailabilityChanged={()=>loadAvailability(selectedDate)} /></section>
       <ManualPaymentHistory key={userId} />
       <h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
