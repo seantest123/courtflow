@@ -3088,7 +3088,7 @@ function AdminView({ courtId }) {
           </div>
         )}
 
-        {adminTab === "requests" && <PaymentVerification />}
+        {adminTab === "requests" && <PaymentVerification customers={customers} courtId={courtId} />}
         {adminTab === "feedback" && <FeedbackInbox />}
         {adminTab === "settings" && (
           <div>
@@ -3350,6 +3350,10 @@ function AdminApp() {
 .berry-admin-nav button{width:100%;border:0;text-align:left;font-family:inherit;white-space:nowrap}
 .berry-admin-main{min-width:0;padding:32px;overflow-x:auto}
 .berry-admin-main section,.berry-admin-main details{box-sizing:border-box}
+.berry-payment-workspace{display:grid;grid-template-columns:minmax(190px,0.8fr) minmax(0,2.2fr);gap:16px;align-items:start}
+.berry-payment-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:1100px){.berry-payment-detail{grid-template-columns:1fr}}
+@media(max-width:760px){.berry-payment-workspace{grid-template-columns:1fr}}
 .berry-hub-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .berry-hub-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .berry-hub-columns{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
@@ -3750,7 +3754,7 @@ function PaymentQrControl({path,disabled,onChange}) {
   </section>;
 }
 
-function PaymentVerification() {
+function PaymentVerification({customers,courtId}) {
   const [rows,setRows]=useState([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
@@ -3793,30 +3797,34 @@ function PaymentVerification() {
   }
   const money=n=>Number(n).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
   const hour=h=> (h%12||12)+":00 "+(h<12?"AM":"PM");
+  const row=rows.find(p=>p.id===selected);
+  const customer=p=>customers.find(c=>c.id===p.user_id);
+  const dateLabel=d=>new Date(d+"T12:00:00+08:00").toLocaleDateString("en-PH",{timeZone:"Asia/Manila",weekday:"short",month:"short",day:"numeric",year:"numeric"});
+  const panel={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,minWidth:0,overflowWrap:"anywhere"};
+  const primary={background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8,fontWeight:600};
+  const canConfirm=!!row&&!busy&&!!receipt&&verified&&!!amount&&Number(amount)===Number(row.amount);
   return <section style={{minWidth:0,color:COLORS.text}}>
-    <h2 style={{fontSize:20,color:COLORS.onyx,marginBottom:8}}>Payment verification</h2>
-    <p style={{fontSize:13,color:COLORS.muted}}>Check your receiving account before confirming a reservation. A receipt alone is not proof of received funds.</p>
-    <div style={{display:"flex",alignItems:"center",gap:12,margin:"16px 0"}}><strong>{rows.length} awaiting verification</strong><button className="cf-btn" disabled={busy||loading} onClick={()=>{setNotice("");load();}}>Refresh</button></div>
+    <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 8px"}}>Payment verification</h2><p style={{fontSize:13,color:COLORS.muted,margin:0}}>Verify actual funds received before confirming a booking.</p></div><button className="cf-btn" style={primary} disabled={busy||loading} onClick={()=>{setNotice("");load();}}>Refresh queue</button></div>
+    <div style={{...panel,background:"#f5e7ce",margin:"18px 0"}}><strong>{loading?"Loading queue…":error&&!rows.length?"Queue unavailable":rows.length+(rows.length===100?"+":"")+" awaiting verification"}</strong></div>
     {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
     {notice&&<p role="status">{notice}</p>}
-    {loading?<p>Loading payments...</p>:rows.length===0&&!error?<p>No payments awaiting verification.</p>:rows.map(row=><article key={row.id} style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,marginBottom:12,overflowWrap:"anywhere"}}>
-      <strong>{money(row.amount)} · {row.payment_details?.label||"Manual payment"}</strong>
-      <p style={{fontSize:13}}>Reservation: {row.id}</p>
-      <p style={{fontSize:13}}>Customer ID: {row.user_id}</p>
-      <p>{row.slot_date} · Court ID: {row.court_id}</p>
-      <p>{(row.hours||[]).map(h=>hour(h)+" – "+hour(h+1)).join(", ")}</p>
-      <p>Reference: {row.transaction_reference}</p>
-      <p style={{fontSize:13}}>Submitted: {new Date(row.submitted_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} (PHT)</p>
-      <button className="cf-btn" disabled={busy} onClick={()=>open(row)}>{selected===row.id?"Reload receipt":"Review payment"}</button>
-      {selected===row.id&&<div style={{display:"grid",gap:12,marginTop:16}}>
-        {receipt&&<a href={receipt} target="_blank" rel="noopener noreferrer"><img src={receipt} alt="Submitted payment receipt" style={{maxWidth:"100%",maxHeight:380,objectFit:"contain"}}/><br/>Open full receipt</a>}
-        <label>Actual amount received (PHP)<input className="cf-input" type="number" min="0" step="0.01" value={amount} disabled={busy} onChange={e=>{setAmount(e.target.value);setVerified(false);}}/></label>
-        <label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={verified} disabled={busy} onChange={e=>setVerified(e.target.checked)}/>I checked the receiving account and verified that the funds were received.</label>
-        <button className="cf-btn" disabled={busy||!receipt||!verified||!amount||Number(amount)!==Number(row.amount)} onClick={()=>review(row,true)}>Confirm payment &amp; booking</button>
-        <label>Rejection reason<textarea className="cf-input" maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label>
-        <button className="cf-btn" disabled={busy||reason.trim().length<3} onClick={()=>review(row,false)} style={{color:COLORS.danger}}>Reject payment &amp; release slots</button>
-      </div>}
-    </article>)}
+    {!loading&&<div className="berry-payment-workspace">
+      <aside style={panel} aria-label="Pending payments"><h3 style={{marginTop:0}}>Pending review</h3>{!rows.length&&!error&&<p>No payments awaiting verification.</p>}{rows.map(p=><button key={p.id} type="button" className="cf-btn" disabled={busy} aria-pressed={selected===p.id} onClick={()=>open(p)} style={{display:"block",width:"100%",textAlign:"left",padding:12,marginBottom:8,borderRadius:8,background:selected===p.id?COLORS.pineLight:COLORS.ivory,color:COLORS.onyx,border:"1px solid "+COLORS.border}}><strong>{customer(p)?.name||"Customer"}</strong><div style={{marginTop:5}}>{money(p.amount)} · {p.payment_details?.label||"Manual payment"}</div><small>{dateLabel(p.slot_date)}</small></button>)}</aside>
+      <article style={panel}>{!row?<p>Select a payment to review its receipt and reservation details.</p>:<>
+        <div className="berry-hub-heading"><div><h3 style={{margin:"0 0 6px"}}>{customer(row)?.name||"Customer"}</h3><small>{customer(row)?.email||""} {customer(row)?.phone||""}</small></div><strong style={{fontSize:22}}>{money(row.amount)}</strong></div>
+        <div className="berry-payment-detail">
+          <div><h4>Submitted receipt</h4>{receipt?<a href={receipt} target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center"}}><img src={receipt} alt="Submitted payment receipt" style={{width:"100%",maxHeight:420,objectFit:"contain",background:COLORS.ivory,borderRadius:8}}/><span>Open full receipt</span></a>:<p>{busy?"Loading receipt…":"Receipt unavailable"}</p>}<button className="cf-btn" disabled={busy} style={{...primary,marginTop:12}} onClick={()=>open(row)}>Reload receipt</button></div>
+          <div><h4>Reservation details</h4><p>{row.court_id===courtId?"Court 1":"Court reference: "+row.court_id} · {dateLabel(row.slot_date)}</p><p>{(row.hours||[]).map(h=>hour(h)+" – "+hour(h+1)).join(", ")}</p><p>Method: {row.payment_details?.label||"Manual payment"}</p><p>Reference: {row.transaction_reference}</p><p style={{fontSize:12}}>Submitted: {new Date(row.submitted_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} (PHT)</p><details style={{fontSize:12,marginBottom:16}}><summary>Technical references</summary><p>Reservation: {row.id}</p><p>Customer: {row.user_id}</p></details>
+          <div style={{background:COLORS.ivory,padding:12,borderRadius:8,marginBottom:12}}>Expected total <strong style={{float:"right"}}>{money(row.amount)}</strong></div>
+          <label className="cf-label">Actual amount received (PHP)<input className="cf-input" type="number" min="0" step="0.01" value={amount} disabled={busy} onChange={e=>{setAmount(e.target.value);setVerified(false);}}/></label>
+          {amount&&Number(amount)!==Number(row.amount)&&<p role="status" style={{color:COLORS.danger,fontSize:12}}>Amount must match the expected total.</p>}
+          <label style={{display:"flex",gap:8,alignItems:"flex-start",margin:"14px 0",fontSize:13}}><input type="checkbox" checked={verified} disabled={busy} onChange={e=>setVerified(e.target.checked)}/>I checked the receiving account and verified that the funds were received.</label>
+          <button className="cf-btn" disabled={!canConfirm} style={{...primary,width:"100%",opacity:canConfirm?1:0.45}} onClick={()=>review(row,true)}>Confirm payment &amp; booking</button>
+          <details style={{marginTop:20}}><summary style={{color:COLORS.danger,cursor:"pointer"}}>Reject payment</summary><label className="cf-label" style={{marginTop:10}}>Rejection reason<textarea className="cf-input" style={{height:90,padding:10}} maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label><button className="cf-btn" disabled={busy||reason.trim().length<3} onClick={()=>review(row,false)} style={{color:COLORS.danger,padding:10,background:COLORS.dangerBg,borderRadius:8}}>Reject payment &amp; release slots</button></details>
+          </div>
+        </div>
+      </>}</article>
+    </div>}
   </section>;
 }
 
