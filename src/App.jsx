@@ -3873,33 +3873,33 @@ function FeedbackWidget() {
     } catch (error) { setErrorText(images.length ? error.message : "Could not send feedback. Please try again later."); setStatus("error"); }
     finally { busy.current = false; }
   }
-  const field = { width: "100%", boxSizing: "border-box", padding: 10, border: `1px solid ${COLORS.border}`, borderRadius: 8, font: "inherit" };
+  const field = { width: "100%", boxSizing: "border-box", padding: 10, border: `1px solid ${COLORS.border}`, borderRadius: 8, font: "inherit", minWidth:0, maxWidth:"100%", display:"block", marginTop:5 };
   return <div style={{ position: "fixed", right: 16, bottom: 16, zIndex: 40, fontFamily: "Inter, system-ui, sans-serif" }}>
-    {open && <section aria-label="Feedback form" style={{ width: "min(340px, calc(100vw - 32px))", maxHeight: "75vh", overflowY: "auto", background: COLORS.card, color: COLORS.text, padding: 18, boxSizing: "border-box", border: `1px solid ${COLORS.border}`, borderRadius: 14, boxShadow: "0 8px 30px #0002", marginBottom: 10 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong>Help us improve</strong><button type="button" aria-label="Close feedback" onClick={() => setOpen(false)} style={{ border: 0, background: "transparent", cursor: "pointer" }}><X size={20}/></button></div>
+    {open && <section aria-label="Feedback form" style={{ width: "min(380px, calc(100vw - 32px))", maxHeight: "min(75vh, 680px)", overflowY: "auto", overflowX: "hidden", background: COLORS.card, color: COLORS.text, padding: 20, boxSizing: "border-box", border: `1px solid ${COLORS.border}`, borderRadius: 14, boxShadow: "0 8px 30px #0002", marginBottom: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong style={{fontSize:18}}>Contact us</strong><button type="button" aria-label="Close feedback" onClick={() => setOpen(false)} style={{ border: 0, background: "transparent", cursor: "pointer" }}><X size={20}/></button></div>
       {status === "sent" ? <div role="status" style={{ textAlign: "center", padding: "20px 4px 4px" }}>
         <div style={{ width: 52, height: 52, borderRadius: "50%", background: COLORS.pineLight, color: COLORS.pine, display: "grid", placeItems: "center", margin: "0 auto 14px" }}><Check size={27} strokeWidth={2.5} /></div>
-        <h3 style={{ fontSize: 19, color: COLORS.onyx, margin: "0 0 8px" }}>Thank you for your feedback!</h3>
-        <p style={{ fontSize: 13, lineHeight: 1.6, color: COLORS.muted, margin: "0 0 20px" }}>Your feedback helps us improve the experience at The Berry Smash.</p>
+        <h3 style={{ fontSize: 19, color: COLORS.onyx, margin: "0 0 8px" }}>Message sent</h3>
+        <p style={{ fontSize: 13, lineHeight: 1.6, color: COLORS.muted, margin: "0 0 20px" }}>Thank you for reaching out.</p>
         <button type="button" onClick={() => { setOpen(false); setStatus(""); }} style={{ width: "100%", padding: "12px 16px", border: 0, borderRadius: 8, background: COLORS.pine, color: "#fff", font: "inherit", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Done</button>
         <button type="button" onClick={() => setStatus("")} style={{ background: "transparent", border: 0, color: COLORS.pine, font: "inherit", fontSize: 12, cursor: "pointer", padding: "12px 8px 2px" }}>Send another response</button>
       </div> :
-      <form onSubmit={submit} style={{ display: "grid", gap: 10, marginTop: 12, fontSize: 13 }}>
+      <form onSubmit={submit} style={{ display: "grid", gap: 14, marginTop: 16, fontSize: 13, minWidth: 0, gridTemplateColumns:"minmax(0,1fr)" }}>
         <label>Category<select style={field} value={category} onChange={e => setCategory(e.target.value)}><option value="problem">Report a problem</option><option value="suggestion">Suggestion</option><option value="general">General feedback</option></select></label>
-        <label>Message<textarea style={field} rows={4} required maxLength={2000} value={message} onChange={e => setMessage(e.target.value)} /></label>
+        <label>Message<textarea style={field} rows={4} placeholder="How can we help?" required maxLength={2000} value={message} onChange={e => setMessage(e.target.value)} /></label>
         <div>
-          <label style={{ display: "block", marginBottom: 5 }}>Attach screenshots (optional)</label>
-          <label style={{ display: "grid", justifyItems: "center", gap: 5, padding: 14, border: `1px dashed ${COLORS.border}`, borderRadius: 9, color: COLORS.pine, cursor: "pointer", textAlign: "center" }}>
-            <Camera size={22}/><strong>Add photos or screenshots</strong><small style={{ color: COLORS.muted }}>JPG, PNG or WebP · Up to 3 · 5 MB each</small>
-            <input aria-label="Add feedback images" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={status === "sending" || images.length >= 3} onChange={chooseImages} style={{ maxWidth: "100%", fontSize: 11 }}/>
+          <label style={{ display: "block", marginBottom: 5 }}>Attachments (optional)</label>
+          <label style={{ display: "flex", alignItems:"center", justifyContent:"center", gap: 8, padding: 12, position:"relative", border: `1px dashed ${COLORS.border}`, borderRadius: 9, color: COLORS.pine, cursor: "pointer", textAlign: "center" }}>
+            <Camera size={17}/><strong>Add images</strong>
+            <input aria-label="Add feedback images" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={status === "sending" || images.length >= 3} onChange={chooseImages} style={{ position:"absolute", inset:0, width:"100%", height:"100%", opacity:0, cursor:"pointer" }}/>
           </label>
-          <small style={{ color: COLORS.muted }}>Log in to attach images. Text feedback does not require login.</small>
+          <small style={{ color: COLORS.muted }}>Up to 3 images · 5 MB each · Login required</small>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>{images.map((file,index) => <div key={index} style={{ position: "relative" }}><img src={previews[index]} alt={file.name} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 7 }}/><button type="button" disabled={status === "sending"} aria-label={`Remove image ${index+1}`} onClick={() => setImages(v => v.filter((_,i) => i !== index))} style={{ position: "absolute", top: 2, right: 2, background: COLORS.card, border: 0, borderRadius: "50%", cursor: "pointer", padding: 3 }}><X size={14}/></button></div>)}</div>
         </div>
         <label>Email (optional)<input style={field} type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
-        <small>Only authorized staff can review your feedback. Email is optional and used to follow up. Do not include passwords, payment details or sensitive personal information.</small>
+        <small><span style={{color:COLORS.muted,fontSize:11}}>For your privacy, avoid sharing sensitive information.</span></small>
         {errorText && <p role="alert" style={{ color: COLORS.danger, margin: 0 }}>{errorText}</p>}
-        <button disabled={status === "sending" || !message.trim()} style={{ padding: 12, border: 0, borderRadius: 8, background: COLORS.pine, color: "#fff", cursor: "pointer" }}>{status === "sending" ? "Sending..." : "Submit feedback"}</button>
+        <button disabled={status === "sending" || !message.trim()} style={{ padding: 12, border: 0, borderRadius: 8, background: COLORS.pine, color: "#fff", fontWeight:600, opacity:status==="sending"||!message.trim()?0.5:1, cursor: "pointer" }}>{status === "sending" ? "Sending..." : "Send message"}</button>
       </form>}
     </section>}
     <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", padding: "10px 15px", borderRadius: 24, border: 0, background: COLORS.pine, color: "#fff", cursor: "pointer", boxShadow: "0 2px 12px #0002" }}><MessageSquare size={17}/> Feedback</button>
