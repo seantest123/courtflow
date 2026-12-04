@@ -2700,6 +2700,10 @@ function AdminView({ courtId }) {
   const [walkInDate, setWalkInDate] = useState(todayStr());
   const [walkInHour, setWalkInHour] = useState(6);
   const [walkInDuration, setWalkInDuration] = useState(1);
+  const [walkInSaving,setWalkInSaving]=useState(false);
+  const walkInLock=useRef(false);
+  const [courtReady,setCourtReady]=useState(false);
+  const [savedHours,setSavedHours]=useState(null);
 
   const [courtHoursStart, setCourtHoursStart] = useState("06:00");
   const [courtHoursEnd, setCourtHoursEnd] = useState("23:00");
@@ -2718,6 +2722,7 @@ function AdminView({ courtId }) {
   }, [courtId]);
 
   async function loadCourtSettings() {
+    setCourtReady(false);
     if (!courtId) return;
     const { data, error } = await supabaseAdmin
       .from("courts")
@@ -2732,20 +2737,30 @@ function AdminView({ courtId }) {
       setCourtHoursStart(data.hours_start.slice(0, 5));
       setCourtHoursEnd(data.hours_end.slice(0, 5));
       setCourtStatus(data.status);
+      setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);
+      setCourtReady(true);
     }
   }
+  const walkStart=savedHours?Math.ceil(Number(savedHours[0].slice(0,2))+Number(savedHours[0].slice(3))/60):0;
+  const walkEnd=savedHours?Math.min(23,Number(savedHours[1].slice(0,2))):0;
+  const walkHours=Array.from({length:Math.max(0,walkEnd-walkStart)},(_,i)=>i+walkStart);
+  useEffect(()=>{if(walkInOpen&&walkHours.length){setWalkInHour(h=>walkHours.includes(h)?h:walkHours[0]);setWalkInDuration(1);}},[walkInOpen,walkStart,walkEnd]);
 
   async function saveCourtHours() {
+    if(!courtReady||savingCourt)return;
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(courtHoursStart)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(courtHoursEnd)||courtHoursStart>=courtHoursEnd){alert("Closing time must be after opening time.");return;}
     setSavingCourt(true);
-    const { error } = await supabaseAdmin
+    const { data,error } = await supabaseAdmin
       .from("courts")
       .update({ hours_start: courtHoursStart, hours_end: courtHoursEnd })
-      .eq("id", courtId);
+      .eq("id", courtId).select("hours_start,hours_end").single();
     setSavingCourt(false);
     if (error) {
       alert(error.message);
       return;
     }
+    if(data?.hours_start?.slice(0,5)!==courtHoursStart||data?.hours_end?.slice(0,5)!==courtHoursEnd){alert("Saved hours could not be verified.");await loadCourtSettings();return;}
+    setSavedHours([courtHoursStart,courtHoursEnd]);
     setCourtSaved(true);
     setTimeout(() => setCourtSaved(false), 2000);
   }
@@ -2920,7 +2935,9 @@ function AdminView({ courtId }) {
   }
 
   async function addWalkIn() {
-    if (!walkInName || !courtId) return;
+    if(walkInLock.current||!courtReady||courtStatus!=="active"||!walkInName.trim()||!courtId||!walkHours.includes(walkInHour)||walkInHour+walkInDuration>walkEnd)return;
+    walkInLock.current=true;setWalkInSaving(true);
+    try{
     const { error } = await supabaseAdmin.rpc("berry_admin_walkin_multi", {
       p_court: courtId,
       p_date: walkInDate,
@@ -2939,6 +2956,7 @@ function AdminView({ courtId }) {
     setWalkInPhone("");
     loadStats();
     setBookingRefresh(v=>v+1);
+    }catch{alert("Booking result could not be verified. Check the calendar before retrying.");}finally{walkInLock.current=false;setWalkInSaving(false);}
   }
 
   const filteredBookings = allBookings.filter((b) => {
@@ -2989,18 +3007,18 @@ function AdminView({ courtId }) {
                 <input className="cf-input" style={{ marginBottom: 12 }} type="date" value={walkInDate} onChange={(e) => setWalkInDate(e.target.value)} />
                 <label className="cf-label">Start hour</label>
                 <select className="cf-input" style={{ marginBottom: 12 }} value={walkInHour} onChange={(e) => { setWalkInHour(Number(e.target.value)); setWalkInDuration(1); }}>
-                  {Array.from({ length: 17 }, (_, i) => i + 6).map((h) => (
+                  {walkHours.map((h) => (
                     <option key={h} value={h}>{formatHourLabel(h)}</option>
                   ))}
                 </select>
                 <label className="cf-label">Duration</label>
                 <select className="cf-input" style={{ marginBottom: 12 }} value={walkInDuration} onChange={(e) => setWalkInDuration(Number(e.target.value))}>
-                  {[1, 2, 3].filter(n => walkInHour + n <= 23).map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
+                  {[1, 2, 3].filter(n => walkInHour + n <= walkEnd).map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
                 </select>
                 <p style={{ fontSize: 13, marginBottom: 12 }}>End time: {formatHourLabel(walkInHour + walkInDuration)} · Cash total: ₱{300 * walkInDuration}</p>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="cf-btn" onClick={addWalkIn} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
-                    Save booking
+                  <button className="cf-btn" onClick={addWalkIn} disabled={walkInSaving||!courtReady||courtStatus!=="active"||!walkInName.trim()||!walkHours.includes(walkInHour)||walkInHour+walkInDuration>walkEnd} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
+                    {walkInSaving?"Saving…":"Save booking"}
                   </button>
                   <button className="cf-btn" onClick={() => setWalkInOpen(false)} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
                     Cancel
