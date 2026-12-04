@@ -2554,6 +2554,59 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
   );
 }
 
+function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn}) {
+  const [snapshot,setSnapshot]=useState(null);
+  const [failed,setFailed]=useState(false);
+  const [selectedHour,setSelectedHour]=useState(null);
+  useEffect(()=>{
+    if(!courtId)return;
+    let active=true,running=false;
+    async function refresh(){
+      if(running)return;running=true;
+      try{
+        const date=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+        const [court,bookings,availability,payments,closures]=await Promise.all([
+          supabaseAdmin.from("courts").select("hours_start,hours_end,status").eq("id",courtId).single(),
+          supabaseAdmin.from("booking_slots").select("id,start_time,end_time,price,bookings(guest_name,users(name))").eq("court_id",courtId).eq("slot_date",date).eq("status","booked"),
+          supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:date}),
+          supabaseAdmin.functions.invoke("berry-review-manual-payment",{body:{action:"list"}}),
+          supabaseAdmin.from("closures").select("*").eq("court_id",courtId)
+        ]);
+        if([court,bookings,availability,payments,closures].some(r=>r.error)||payments.data?.success!==true)throw Error("Unavailable");
+        if(active){setSnapshot({date,court:court.data,bookings:bookings.data||[],availability:availability.data||[],payments:payments.data.payments||[],closures:closures.data||[]});setFailed(false);}
+      }catch{if(active)setFailed(true);}finally{running=false;}
+    }
+    refresh();const timer=setInterval(refresh,15000);
+    return()=>{active=false;clearInterval(timer);};
+  },[courtId]);
+  const money=n=>Number(n).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+  const card={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,minWidth:0};
+  const action={background:COLORS.pine,color:"#fff",borderRadius:8,padding:"10px 14px",fontWeight:600};
+  if(!snapshot||failed)return <section style={card} role="status">{failed?"Live overview unavailable. Data will be retried automatically. Use Bookings or Payments to check records.":"Loading live operations..."}</section>;
+  const {date,court,bookings,availability,payments,closures}=snapshot;
+  const weekday=new Date(date+"T12:00:00+08:00").toLocaleDateString("en-US",{weekday:"long",timeZone:"Asia/Manila"});
+  const start=Number(court.hours_start.slice(0,2)),end=Number(court.hours_end.slice(0,2));
+  const hours=Array.from({length:Math.max(0,end-start)},(_,i)=>start+i);
+  const slots=hours.map(h=>{
+    const booking=bookings.find(b=>Number(b.start_time.slice(0,2))===h);
+    const pending=payments.find(p=>p.court_id===courtId&&p.slot_date===date&&p.hours?.includes(h));
+    const time=String(h).padStart(2,"0")+":00:00",next=String(h+1).padStart(2,"0")+":00:00";
+    const closed=court.status!=="active"||time<court.hours_start||next>court.hours_end||closures.some(c=>c.type==="recurring_weekly"?c.day_of_week===weekday:c.start_date<=date&&(c.end_date||c.start_date)>=date&&(c.type!=="partial_time"||!c.start_time||!c.end_time||c.start_time<next&&c.end_time>time));
+    const held=availability.some(a=>Number(a.start_time.slice(0,2))===h);
+    return {h,booking,pending,status:booking?"Booked":pending?"Pending review":held?"Reserved":closed?"Closed":new Date(date+"T"+time+"+08:00")<=new Date()?"Elapsed":"Available"};
+  });
+  const colors={"Booked":"#477a63","Pending review":"#e8c68d","Reserved":"#d8b978","Closed":"#a0a8af","Elapsed":"#d9dedb","Available":"#e4ebe5"};
+  const selected=slots.find(s=>s.h===selectedHour);
+  const name=p=>customers.find(c=>c.id===p.user_id)?.name||"Customer";
+  return <div style={{display:"grid",gap:16,marginBottom:24}}>
+    <div className="berry-hub-heading"><div><h2 style={{margin:0,fontSize:26}}>Operations overview</h2><p style={{color:COLORS.muted,margin:"6px 0"}}>{formatDateLabel(date)} · Court 1 · Refreshes every 15 seconds</p></div><button className="cf-btn" style={action} onClick={onWalkIn}>+ Walk-in booking</button></div>
+    <div className="berry-hub-metrics">{[["Court rental value",money(bookings.reduce((s,b)=>s+Number(b.price),0))],["Booked hours",bookings.length],["Booked / operating hours",hours.length?Math.round(bookings.length/hours.length*100)+"%":"—"],["Pending review",payments.length+(payments.length===100?"+":"")]].map(([label,value],i)=><div key={label} style={{...card,background:i===3?"#f5e7ce":"#fff"}}><p style={{margin:0,color:COLORS.muted,fontSize:12}}>{label}</p><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div>
+    {payments.length>0&&<div className="berry-hub-heading" style={{...card,background:"#f5e7ce"}}><div><strong>{payments.length}{payments.length===100?"+":""} payments need verification</strong><p style={{margin:"5px 0",fontSize:13}}>{money(payments.reduce((s,p)=>s+Number(p.amount),0))} in displayed queue</p></div><button className="cf-btn" style={action} onClick={onPayments}>Review payments</button></div>}
+    <section style={card}><div className="berry-hub-heading"><h3 style={{margin:0}}>Live court schedule</h3><button className="cf-btn" style={action} onClick={onBookings}>View bookings</button></div><div className="berry-hub-slots">{slots.map(s=><button key={s.h} type="button" aria-pressed={selectedHour===s.h} className="cf-btn" style={{background:colors[s.status],color:s.status==="Booked"?"#fff":"#243d32",padding:"12px 4px",borderRadius:6,outline:selectedHour===s.h?"2px solid #24483d":"none"}} onClick={()=>setSelectedHour(s.h)}>{formatHourLabel(s.h)}<br/><small>{s.status}</small></button>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:12,fontSize:11}}>{Object.entries(colors).map(([label,color])=><span key={label}><span style={{display:"inline-block",width:10,height:10,background:color,marginRight:4}}/>{label}</span>)}</div>{selected&&<p role="status" style={{marginBottom:0}}>{formatHourLabel(selected.h)} – {formatHourLabel(selected.h+1)} · {selected.status}{selected.booking?" · "+(selected.booking.bookings?.guest_name||selected.booking.bookings?.users?.name||"Customer"):""}{selected.pending?" · "+name(selected.pending):""}</p>}</section>
+    <div className="berry-hub-columns"><section style={card}><h3 style={{marginTop:0}}>Payment verification queue</h3>{payments.length===0?<p>No payments awaiting verification.</p>:payments.slice(0,5).map(p=><div key={p.id} className="berry-hub-heading" style={{padding:"12px 0",borderBottom:"1px solid "+COLORS.border}}><div><strong>{name(p)}</strong><div style={{fontSize:12,color:COLORS.muted}}>{p.payment_details?.label||"Manual payment"} · {p.slot_date}</div></div><strong>{money(p.amount)}</strong></div>)}<button className="cf-btn" style={{...action,marginTop:12}} onClick={onPayments}>Open payment queue</button></section><section style={card}><h3 style={{marginTop:0}}>Upcoming today</h3>{bookings.filter(b=>new Date(date+"T"+b.start_time+"+08:00")>new Date()).sort((a,b)=>a.start_time.localeCompare(b.start_time)).slice(0,5).map(b=><p key={b.id}>{formatHourLabel(Number(b.start_time.slice(0,2)))} · {b.bookings?.guest_name||b.bookings?.users?.name||"Customer"}</p>)}{!bookings.some(b=>new Date(date+"T"+b.start_time+"+08:00")>new Date())&&<p>No upcoming bookings today.</p>}</section></div>
+  </div>;
+}
+
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [bookingMode, setBookingMode] = useState(null);
@@ -2776,7 +2829,7 @@ function AdminView({ courtId }) {
 
     const { data: bookingsData, error: bookingsErr } = await supabaseAdmin
       .from("bookings")
-      .select("user_id, total_amount")
+      .select("user_id, total_amount").neq("payment_status","test_void")
       .not("user_id", "is", null);
 
     if (bookingsErr) {
@@ -2887,22 +2940,7 @@ function AdminView({ courtId }) {
       <main className="berry-admin-main">
         {adminTab === "dashboard" && (
           <div>
-            <h2 style={{ fontSize: 26, color: COLORS.onyx, margin: "0 0 6px" }}>Overview</h2><p style={{color:COLORS.muted,fontSize:14,margin:"0 0 24px"}}>Manage your court, reservations and payments.</p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 24 }}>
-              {[
-                { label: "Today's bookings", value: stats.today },
-                { label: "Next 7 days", value: stats.week },
-                { label: "Today's occupancy", value: `${stats.occupancy}%` },
-                { label: "Today's revenue", value: `₱${stats.revenue}`, gold: true },
-              ].map((m) => (
-                <div key={m.label} style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16 }}>
-                  <p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 6px" }}>{m.label}</p>
-                  <p style={{ fontSize: 22, fontWeight: 500, margin: 0, color: m.gold ? COLORS.goldDark : COLORS.onyx }}>{m.value}</p>
-                </div>
-              ))}
-            </div>
-
-            {walkInOpen ? (
+            <OperationsHub courtId={courtId} customers={customers} onPayments={()=>setAdminTab("requests")} onBookings={()=>setAdminTab("bookings")} onWalkIn={()=>setWalkInOpen(true)} />\n            {walkInOpen ? (
               <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, maxWidth: 360 }}>
                 <label className="cf-label">Customer name</label>
                 <input className="cf-input" style={{ marginBottom: 12 }} value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Juan Dela Cruz" />
@@ -3312,6 +3350,11 @@ function AdminApp() {
 .berry-admin-nav button{width:100%;border:0;text-align:left;font-family:inherit;white-space:nowrap}
 .berry-admin-main{min-width:0;padding:32px;overflow-x:auto}
 .berry-admin-main section,.berry-admin-main details{box-sizing:border-box}
+.berry-hub-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.berry-hub-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.berry-hub-columns{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.berry-hub-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:5px;margin:16px 0}
+@media(max-width:760px){.berry-hub-columns{grid-template-columns:1fr}}
 @media(max-width:760px){.berry-admin-shell{grid-template-columns:minmax(0,1fr)}.berry-admin-nav{display:flex;overflow-x:auto;gap:4px;padding:8px;border-right:0;border-bottom:1px solid ${COLORS.border}}.berry-admin-nav-label{display:none}.berry-admin-nav button{width:auto;flex-shrink:0}.berry-admin-main{padding:16px}.berry-admin-main table{min-width:620px}}
 `}</style><AdminView courtId={courtId} />
     </div>
