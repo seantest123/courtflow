@@ -1509,6 +1509,24 @@ function CustomerApp() {
           .cf-nav-link { font-size: 10px !important; }
         }
         .cf-nav-link:hover { color: ${COLORS.onyx} !important; }
+        .berry-public-brand{justify-self:start;background:none;color:var(--brand-primary);font-family:var(--font-display);font-size:19px;text-align:left;line-height:1.1}
+        .berry-public-hero{background:var(--brand-primary);color:white;display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(24px,5vw,80px);align-items:center;padding:clamp(110px,13vw,170px) clamp(20px,7vw,110px) 64px;min-height:560px}
+        .berry-public-copy{max-width:650px}.berry-public-kicker{font-size:11px;letter-spacing:2px;color:var(--brand-secondary);font-weight:600}
+        .berry-public-copy h1{font-family:var(--font-display);font-weight:500;font-size:clamp(42px,6vw,84px);line-height:1.04;margin:20px 0}
+        .berry-public-copy p{font-size:16px;line-height:1.7;color:#D5E3E0;max-width:480px}
+        .berry-public-actions{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}
+        .berry-public-primary,.berry-public-secondary{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:14px 20px;border-radius:9px;font-weight:600;font-size:14px}
+        .berry-public-primary{background:var(--brand-secondary);color:var(--brand-primary)}.berry-public-secondary{background:transparent;color:white;border:1px solid #729095}
+        .berry-public-facts{display:flex;flex-wrap:wrap;gap:12px 22px;font-size:12px;color:#D5E3E0}
+        .berry-public-art{position:relative;aspect-ratio:1.15;background:#168C86;border-radius:20px;display:grid;place-items:center;overflow:hidden}
+        .berry-public-court{width:78%;height:62%;border:2px solid #D5E3E0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;transform:rotate(-12deg);background:var(--brand-primary)}
+        .berry-public-court>div{border:1px solid #D5E3E0}.berry-public-court:after{content:"";position:absolute;left:50%;top:-5%;height:110%;border-left:3px solid var(--brand-secondary)}
+        .berry-public-art>span{position:absolute;bottom:18px;left:20px;color:white;font-size:10px;letter-spacing:2px}
+        #membership.cf-scroll-section{min-height:0;background:var(--brand-cream)}
+        .berry-public-reservations{background:var(--brand-cream)}
+        @media(max-width:760px){.berry-public-hero{grid-template-columns:1fr;min-height:0;padding-top:110px;padding-bottom:36px}.berry-public-art{aspect-ratio:2.1}.berry-public-brand{font-size:14px}.cf-topnav{grid-template-columns:minmax(65px,1fr) auto auto!important;gap:8px}.cf-nav-links{gap:8px!important}.cf-nav-link{font-size:11px!important}}
+        @media(max-width:400px){.berry-public-brand{font-size:12px}.cf-topnav .cf-nav-links .cf-nav-link:first-child{display:none}.berry-public-actions>*{flex:1}.berry-public-copy h1{font-size:42px}}
+
 
         .cf-topnav {
           position: fixed;
@@ -1533,7 +1551,7 @@ function CustomerApp() {
 
       {/* Top nav */}
       <div className="cf-topnav" style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: "18px 32px" }}>
-        <div style={{ justifySelf: "start" }} />
+        <button className="cf-btn berry-public-brand" onClick={()=>scrollToSection("home-top")}>The Berry Smash</button>
         <div className="cf-nav-links" style={{ display: "flex", gap: 28, alignItems: "center", justifySelf: "center" }}>
           {!(bookingLocked && loggedIn) && (
             <>
@@ -1545,11 +1563,8 @@ function CustomerApp() {
                   Court booking
                 </button>
               )}
-              <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("blog")} style={{ color: COLORS.muted }}>
-                Blog
-              </button>
               <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("membership")} style={{ color: COLORS.muted }}>
-                Membership
+                {loggedIn?"Community":"Join"}
               </button>
             </>
           )}
@@ -1601,46 +1616,49 @@ function CustomerApp() {
         </div>
       </div>
 
-      {loggedIn && currentUserId && <ActiveReservations key={currentUserId+":"+recoveryVersion} />}
+      {loggedIn && currentUserId && <div className="berry-public-reservations"><ActiveReservations key={currentUserId+":"+recoveryVersion} /></div>}
 
       {effectiveView === "home" && (
         <>
-          <section id="home-top" className="cf-hero">
-            <div className="cf-hero-court" aria-hidden="true">
-              <div className="cf-court-boundary" />
-              <div className="cf-court-kitchen cf-court-kitchen-left" />
-              <div className="cf-court-kitchen cf-court-kitchen-right" />
-              <div className="cf-court-centerline cf-court-centerline-left" />
-              <div className="cf-court-centerline cf-court-centerline-right" />
-              <div className="cf-court-net" />
-            </div>
-
-            <HeroRallyScene />
-
-            <RainDrops count={80} />
-
-            <div className="cf-hero-fade-top" aria-hidden="true" />
-            <div className="cf-hero-fade" aria-hidden="true" />
-
-            <LightningFlash />
-
-            <div className="cf-hero-inner">
-              <div className="cf-hero-logo" style={{ marginBottom: 12 }}>The Berry Smash</div>
-              <p className="cf-hero-eyebrow" style={{ color: "rgba(255,255,255,0.92)", marginBottom: 10, textShadow: "0 1px 6px rgba(0,0,0,0.35)" }}>
-                Someone's eyeing your favorite time slot right now.
-              </p>
-              <h1 className="cf-heading" style={{ fontSize: "clamp(32px, 5vw, 52px)", color: "#fff", textShadow: "0 2px 10px rgba(0,0,0,0.35)", lineHeight: 1.1, marginBottom: 4 }}>
-                <AnimatedHeadline text="Book Your Court in Seconds" startDelay={0.5} />
-              </h1>
-              <div className="cf-hero-cta-group" style={{ marginTop: 20 }}>
-                <button className="cf-btn cf-cta-pill" onMouseMove={handleCtaGlowMove} onClick={() => scrollToSection("membership")}>
-                  Join The Berry Smash Community
-                </button>
+          <section id="home-top" className="berry-public-hero">
+            <div className="berry-public-copy">
+              <span className="berry-public-kicker">PICKLEBALL · DAVAO CITY</span>
+              <h1>Good games.<br/>Great company.</h1>
+              <p>Make time for pickleball at The Berry Smash. Find an available hour, reserve your covered court and get ready to play.</p>
+              <div className="berry-public-actions">
+                {!bookingLocked&&<button className="cf-btn berry-public-primary" onClick={()=>scrollToSection("booking")}>Find a court time <ChevronRight size={18}/></button>}
+                <button className="cf-btn berry-public-secondary" onClick={()=>loggedIn?goToView("account"):scrollToSection("membership")}>{loggedIn?"My account":"Create an account"}</button>
               </div>
+              <div className="berry-public-facts"><span>Covered court</span><span>₱300 / hour</span><span>Online reservations</span></div>
             </div>
-            <div className="cf-hero-scroll-indicator" style={{ position: "absolute", left: "50%", bottom: 28, transform: "translateX(-50%)", zIndex: 4, color: "rgba(255,255,255,0.85)" }} aria-hidden="true">
-              <ChevronDown size={22} />
-            </div>
+            <div className="berry-public-art" aria-hidden="true"><div className="berry-public-court"><div/><div/><div/><div/></div><span>THE BERRY SMASH</span></div>
+          </section>
+
+          <section id="booking" className="cf-scroll-section">
+            {bookingLocked ? (
+              <div style={{ padding: "100px 32px", maxWidth: 480, margin: "0 auto", textAlign: "center" }}>
+                <Settings size={32} color={COLORS.muted} style={{ marginBottom: 16 }} />
+                <h1 style={{ fontFamily: "var(--font-display)", fontSize: 24, color: COLORS.onyx, marginBottom: 8 }}>Bookings temporarily unavailable</h1>
+                <p style={{ fontSize: 14, color: COLORS.muted }}>We're not accepting new bookings right now. You can still log in to manage your account.</p>
+              </div>
+            ) : (
+              <HomeView
+                selectedDate={selectedDate}
+                setSelectedDate={setSelectedDate}
+                isToday={isToday}
+                bySection={bySection}
+                bookedHours={bookedHours}
+                myHours={myHours}
+                selected={selected}
+                toggleSlot={toggleSlot}
+                basePrice={basePrice}
+                handleBookNow={handleBookNow}
+                dayClosure={dayClosure}
+                courtSettings={courtSettings}
+                startHour={startHour}
+                endHour={endHour}
+              />
+            )}
           </section>
 
           <section id="membership" className="cf-scroll-section" style={{ paddingLeft: 32, paddingRight: 32, paddingTop: 56, paddingBottom: 56 }}>
@@ -1652,7 +1670,7 @@ function CustomerApp() {
                 Create your account to book faster, track your bookings, and manage your balance.
               </p>
 
-              {memberSuccess ? (
+              {loggedIn ? (<div className="cf-card" style={{background:"#fff",padding:24,textAlign:"center"}}><p style={{marginBottom:16}}>You are already part of The Berry Smash community.</p><button className="cf-btn berry-public-primary" onClick={()=>goToView("account")}>Manage my account</button></div>) : memberSuccess ? (
                 <div className="cf-card" style={{ background: "#fff", border: `1px solid ${COLORS.border}`, padding: 24, textAlign: "center" }}>
                   <p style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Welcome to The Berry Smash!</p>
                   <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Your account has been created.</p>
@@ -1695,40 +1713,6 @@ function CustomerApp() {
                   </button>
                 </form>
               )}
-            </div>
-          </section>
-
-          <section id="booking" className="cf-scroll-section">
-            {bookingLocked ? (
-              <div style={{ padding: "100px 32px", maxWidth: 480, margin: "0 auto", textAlign: "center" }}>
-                <Settings size={32} color={COLORS.muted} style={{ marginBottom: 16 }} />
-                <h1 style={{ fontFamily: "var(--font-display)", fontSize: 24, color: COLORS.onyx, marginBottom: 8 }}>Bookings temporarily unavailable</h1>
-                <p style={{ fontSize: 14, color: COLORS.muted }}>We're not accepting new bookings right now. You can still log in to manage your account.</p>
-              </div>
-            ) : (
-              <HomeView
-                selectedDate={selectedDate}
-                setSelectedDate={setSelectedDate}
-                isToday={isToday}
-                bySection={bySection}
-                bookedHours={bookedHours}
-                myHours={myHours}
-                selected={selected}
-                toggleSlot={toggleSlot}
-                basePrice={basePrice}
-                handleBookNow={handleBookNow}
-                dayClosure={dayClosure}
-                courtSettings={courtSettings}
-                startHour={startHour}
-                endHour={endHour}
-              />
-            )}
-          </section>
-
-          <section id="blog" className="cf-scroll-section" style={{ paddingLeft: 32, paddingRight: 32, paddingTop: 56, paddingBottom: 56 }}>
-            <div style={{ maxWidth: 560, margin: "0 auto", textAlign: "center" }}>
-              <h2 className="cf-heading" style={{ fontSize: 26, color: COLORS.onyx, marginBottom: 8 }}>Blog</h2>
-              <p style={{ fontSize: 13, color: COLORS.muted }}>Court tips, community stories, and updates — coming soon.</p>
             </div>
           </section>
 
