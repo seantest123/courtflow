@@ -2614,6 +2614,20 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
     );
   }
 
+  if (restriction?.banned) return <div className="berry-account-page" style={{padding:"40px 32px",maxWidth:820,margin:"0 auto"}}>
+    <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:24}}>
+      <Avatar name={profile.name} avatarUrl={profile.avatar_url} size={84}/>
+      <div style={{minWidth:0}}><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><h1 style={{fontFamily:"var(--font-display)",fontSize:28,color:COLORS.onyx,margin:0}}>{profile.name||"My account"}</h1><span style={{background:"#fbe5e3",color:"#983b35",borderRadius:20,padding:"4px 10px",fontSize:12,fontWeight:600}}>Banned</span></div><p style={{fontSize:13,color:COLORS.muted,margin:"4px 0",overflowWrap:"anywhere"}}>{profile.email}</p></div>
+    </div>
+    <div style={{minHeight:420,position:"relative",overflow:"hidden",border:"1px solid "+COLORS.border,borderRadius:14,background:"#f0f2f2",display:"grid",placeItems:"center",padding:24}}>
+      <div aria-hidden="true" style={{position:"absolute",inset:24,display:"grid",alignContent:"start",gap:16,opacity:0.45,pointerEvents:"none"}}>{[84,64,48,100,64].map((h,i)=><div key={i} style={{height:h,background:"#dce1e1",borderRadius:10}}/>)}</div>
+      <div role="status" style={{position:"relative",textAlign:"center",background:"#f0f2f2",padding:"28px 24px",borderRadius:12}}>
+        <div style={{display:"inline-block",border:"3px solid #983b35",borderRadius:5,padding:"10px 18px",color:"#983b35",fontSize:"clamp(19px,4vw,28px)",fontWeight:800,letterSpacing:"0.09em",transform:"rotate(-6deg)"}}>ACCOUNT BANNED</div>
+        <p style={{margin:"22px 0 0",fontSize:13,color:COLORS.muted}}> <a href="#restriction-dispute-form" style={{color:"#983b35",fontWeight:600,textDecoration:"underline"}} onClick={e=>{e.preventDefault();window.dispatchEvent(new Event("berry:open-dispute-form"));}}>Submit a dispute</a></p>
+      </div>
+    </div>
+  </div>;
+
   return (
     <div className="berry-account-page" style={{ padding: "40px 32px", maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
@@ -2621,7 +2635,6 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
         <div style={{minWidth:0}}><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx,margin:0 }}>{profile.name||"My account"}</h1><ProfileRestrictionStatus restriction={restriction}/></div><p style={{fontSize:13,color:COLORS.muted,margin:"4px 0",overflowWrap:"anywhere"}}>{profile.email}</p></div>
       </div>
 
-      {restriction?.banned&&<div role="status" style={{border:"1px solid #e7c7c5",background:"#fff6f5",borderRadius:12,padding:"16px 18px",margin:"0 0 16px",color:"#983b35"}}><strong>Account banned</strong><p style={{fontSize:13,margin:"6px 0 0"}}>Your account is read-only. Booking privileges can only be restored by an administrator. <a href="#restriction-dispute-form" style={{color:"inherit",textDecoration:"underline",fontWeight:600}} onClick={e=>{e.preventDefault();window.dispatchEvent(new Event("berry:open-dispute-form"));}}>Submit a dispute</a>.</p></div>}
       <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>{restriction?.balance_frozen?"Balance frozen":restriction?.banned||new Date(restriction?.suspended_until)>new Date()?"Booking access restricted":"Available for eligible bookings"}</span></div>
       <section className="berry-account-section"><h3>Active reservations &amp; payments</h3><ActiveReservations key={userId+":"+recoveryVersion} showEmpty onAvailabilityChanged={()=>loadAvailability(selectedDate)} /></section>
       <ManualPaymentHistory key={userId} />
