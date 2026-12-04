@@ -2608,6 +2608,28 @@ function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSetti
   </div>;
 }
 
+function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId}){
+  const [selected,setSelected]=useState(null);
+  const [note,setNote]=useState("");
+  const [sort,setSort]=useState("recent");
+  const [page,setPage]=useState(0);
+  const money=n=>Number(n||0).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+  const customer=customers.find(c=>c.id===selected);
+  const filtered=customers.filter(c=>[c.name,c.email,c.phone].some(v=>String(v||"").toLowerCase().includes(search.trim().toLowerCase()))).sort((a,b)=>sort==="name"?String(a.name||"").localeCompare(String(b.name||"")):sort==="bookings"?b.orderCount-a.orderCount:String(b.created_at).localeCompare(String(a.created_at)));
+  const currentPage=Math.min(page,Math.max(0,Math.ceil(filtered.length/15)-1));
+  const panel={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:20,minWidth:0};
+  const primary={background:COLORS.pine,color:"#fff",padding:"10px 16px",borderRadius:8,fontWeight:600};
+  function choose(c){if(customer&&note!==(customer.notes||"")&&!confirm("Discard unsaved note changes?"))return;setSelected(c.id);setNote(c.notes||"");}
+  return <div style={{display:"grid",gap:20}}>
+    <div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Customer management</h2><p style={{margin:0,color:COLORS.muted}}>Customer directory, account balances and internal notes.</p></div>
+    <div className="berry-hub-metrics">{[["Customer records",customers.length],["Customers with bookings",customers.filter(c=>c.orderCount>0).length],["Recorded account balances",money(customers.reduce((s,c)=>s+Number(c.balance||0),0))]].map(([label,value])=><div key={label} style={panel}><div style={{fontSize:12,color:COLORS.muted}}>{label}</div><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div>
+    <section style={panel}><div className="berry-hub-heading" style={{marginBottom:18}}><div><h3 style={{margin:"0 0 4px"}}>Customer directory</h3><small style={{color:COLORS.muted}}>{filtered.length} matching records</small></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input aria-label="Search customers" className="cf-input" placeholder="Search name, email or phone" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/><select aria-label="Sort customers" className="cf-input" value={sort} onChange={e=>{setSort(e.target.value);setPage(0);}}><option value="recent">Newest first</option><option value="name">Name A–Z</option><option value="bookings">Most bookings</option></select></div></div>
+    {filtered.length===0?<div style={{padding:"40px 12px",textAlign:"center",color:COLORS.muted}}>No matching customer records.</div>:<div style={{overflowX:"auto"}}><table className="berry-directory-table"><thead><tr>{["Customer","Phone","Joined","Booking records","Account balance",""].map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{filtered.slice(currentPage*15,currentPage*15+15).map(c=><tr key={c.id}><td><div style={{display:"flex",alignItems:"center",gap:12}}><Avatar name={c.name} avatarUrl={c.avatar_url} size={36}/><div><strong>{c.name||"Unnamed customer"}</strong><div style={{fontSize:12,color:COLORS.muted}}>{c.email||"—"}</div></div></div></td><td>{c.phone||"—"}</td><td>{formatJoinDate(c.created_at)}</td><td>{c.orderCount}</td><td style={{fontVariantNumeric:"tabular-nums"}}>{money(c.balance)}</td><td><button className="cf-btn" style={{...primary,background:COLORS.pineLight,color:COLORS.pine}} onClick={()=>choose(c)}>View profile</button></td></tr>)}</tbody></table></div>}
+    <div className="berry-hub-heading" style={{marginTop:16,fontSize:12,color:COLORS.muted}}><span>{filtered.length?currentPage*15+1:0}–{Math.min((currentPage+1)*15,filtered.length)} of {filtered.length}</span><div style={{display:"flex",gap:12}}><button className="cf-btn" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Previous</button><button className="cf-btn" disabled={(currentPage+1)*15>=filtered.length} onClick={()=>setPage(currentPage+1)}>Next</button></div></div></section>
+    {customer&&<section style={panel}><div className="berry-hub-heading"><div style={{display:"flex",alignItems:"center",gap:12}}><Avatar name={customer.name} avatarUrl={customer.avatar_url} size={48}/><div><h3 style={{margin:0}}>{customer.name||"Customer profile"}</h3><small>{customer.email}</small></div></div><button className="cf-btn" disabled={!!savingNoteId} onClick={()=>{if(note===(customer.notes||"")||confirm("Discard unsaved note changes?"))setSelected(null);}}>Close profile</button></div><div style={{margin:"20px 0",display:"flex",gap:24,flexWrap:"wrap"}}><span>Phone: {customer.phone||"—"}</span><span>Account balance: <strong>{money(customer.balance)}</strong></span><span>Booking records: {customer.orderCount}</span></div><label className="cf-label">Internal customer notes<textarea className="cf-input" style={{display:"block",width:"100%",minHeight:100,padding:12,marginTop:8}} value={note} disabled={!!savingNoteId} onChange={e=>setNote(e.target.value)}/></label><button className="cf-btn" style={primary} disabled={!!savingNoteId||note===(customer.notes||"")} onClick={()=>saveNote(customer.id,note)}>{savingNoteId?"Saving…":"Save note"}</button></section>}
+  </div>;
+}
+
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [bookingMode, setBookingMode] = useState(null);
@@ -3046,59 +3068,7 @@ function AdminView({ courtId }) {
           </div>
         )}
 
-        {adminTab === "customers" && (
-          <div>
-            <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 16 }}>Customers</h2>
-            <input
-              className="cf-input"
-              style={{ maxWidth: 280, marginBottom: 16 }}
-              placeholder="Search by name or email"
-              value={customerSearch}
-              onChange={(e) => setCustomerSearch(e.target.value)}
-            />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
-              {customers
-                .filter((c) => {
-                  if (!customerSearch) return true;
-                  const q = customerSearch.toLowerCase();
-                  return (c.name || "").toLowerCase().includes(q) || (c.email || "").toLowerCase().includes(q);
-                })
-                .map((c) => (
-                  <div key={c.id} className="cf-card" style={{ border: `1px solid ${COLORS.border}`, padding: 16, background: "#fff", display: "flex", flexDirection: "column" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-                      <Avatar name={c.name} avatarUrl={c.avatar_url} size={48} />
-                      <div style={{ minWidth: 0 }}>
-                        <p style={{ fontSize: 14, fontWeight: 500, color: COLORS.onyx, margin: "0 0 2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name || "—"}</p>
-                        <p style={{ fontSize: 12, color: COLORS.muted, margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.email}</p>
-                      </div>
-                    </div>
-
-                    <p style={{ fontSize: 11, color: COLORS.muted, margin: "0 0 10px" }}>Joined {formatJoinDate(c.created_at)}</p>
-
-                    <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-                      <div style={{ flex: 1, background: COLORS.ivory, borderRadius: 8, padding: "8px 10px" }}>
-                        <p style={{ fontSize: 10, color: COLORS.muted, margin: "0 0 2px" }}>Bookings</p>
-                        <p style={{ fontSize: 15, fontWeight: 600, color: COLORS.onyx, margin: 0 }}>{c.orderCount}</p>
-                      </div>
-                      <div style={{ flex: 1, background: COLORS.ivory, borderRadius: 8, padding: "8px 10px" }}>
-                        <p style={{ fontSize: 10, color: COLORS.muted, margin: "0 0 2px" }}>Balance</p>
-                        <p style={{ fontSize: 15, fontWeight: 600, color: COLORS.goldDark, margin: 0 }}>₱{Number(c.balance || 0).toFixed(2)}</p>
-                      </div>
-                    </div>
-
-                    <textarea
-                      defaultValue={c.notes || ""}
-                      placeholder="Add a note about this customer..."
-                      onBlur={(e) => saveCustomerNote(c.id, e.target.value)}
-                      style={{ width: "100%", minHeight: 60, borderRadius: 8, border: `1px solid ${COLORS.border}`, padding: 8, fontSize: 12, fontFamily: "inherit", boxSizing: "border-box", resize: "vertical", marginTop: "auto" }}
-                    />
-                    {savingNoteId === c.id && <p style={{ fontSize: 11, color: COLORS.muted, marginTop: 4 }}>Saving...</p>}
-                  </div>
-                ))}
-            </div>
-            {customers.length === 0 && <p style={{ fontSize: 13, color: COLORS.muted }}>No customers yet.</p>}
-          </div>
-        )}
+        {adminTab === "customers" && <CustomerDirectory customers={customers} search={customerSearch} setSearch={setCustomerSearch} saveNote={saveCustomerNote} savingNoteId={savingNoteId} />}
 
         {adminTab === "requests" && <PaymentVerification customers={customers} courtId={courtId} />}
         {adminTab === "feedback" && <FeedbackInbox />}
@@ -3366,6 +3336,10 @@ function AdminApp() {
 .berry-payment-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
 @media(max-width:1100px){.berry-payment-detail{grid-template-columns:1fr}}
 @media(max-width:760px){.berry-payment-workspace{grid-template-columns:1fr}}
+.berry-directory-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;min-width:760px}
+.berry-directory-table th{font-size:11px;font-weight:600;color:${COLORS.muted};background:${COLORS.ivory};padding:12px}
+.berry-directory-table td{padding:16px 12px;border-bottom:1px solid ${COLORS.border};vertical-align:middle}
+.berry-directory-table tbody tr:hover{background:#f6f9f7}
 .berry-hub-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .berry-hub-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .berry-hub-columns{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
