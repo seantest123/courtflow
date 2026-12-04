@@ -3598,7 +3598,11 @@ function PaymentSettings() {
     try {
       const {data,error:err} = await supabaseAdmin.functions.invoke("berry-save-payment-settings",{body});
       if(err || data?.success !== true) throw new Error("Save failed");
-      setNotice(key === "deadline" ? "Payment time limit saved." : key.startsWith("fee:") ? "Processing fee saved." : "Payment method saved.");
+      if(body.action==="fee"){
+        if(data.fee?.id!==body.id||data.fee?.fee_type!==body.feeType||Number(data.fee?.fee_value)!==body.feeValue)throw new Error("Fee verification failed");
+        setChannels(prev=>prev.map(c=>c.id===body.id?{...c,fee_type:data.fee.fee_type,fee_value:data.fee.fee_value}:c));
+        setNotice("Processing fee saved and verified: "+(body.feeType==="none"?"No fee":body.feeType==="fixed"?"₱"+body.feeValue.toFixed(2):body.feeValue+"%"));
+      }else setNotice(key === "deadline" ? "Payment time limit saved." : "Payment method saved.");
     } catch { setError("Save could not be confirmed. Check the details and reload before retrying."); }
     finally { setBusy(""); }
   }
@@ -3638,7 +3642,8 @@ function PaymentSettings() {
             </select>
           </label>
           {c.fee_type!=="none"&&<label style={{display:"block",marginBottom:8}}>Fee value<input className="cf-input" type="number" min="0" max={c.fee_type==="fixed"?900:100} step="0.01" value={c.fee_value} disabled={!!busy} onChange={e=>edit(c.id,"fee_value",e.target.value)}/></label>}
-          <button className="cf-btn" disabled={!!busy || !["none","fixed","percentage"].includes(c.fee_type) || (c.fee_type!=="none" && (String(c.fee_value).trim()==="" || !Number.isFinite(Number(c.fee_value)) || Number(c.fee_value)<0 || Number(c.fee_value)>(c.fee_type==="fixed"?900:100) || Math.abs(Number(c.fee_value)*100-Math.round(Number(c.fee_value)*100))>0.000001))} onClick={()=>{const value=c.fee_type==="none"?0:Number(c.fee_value);if(value>0&&!window.confirm("Save this processing fee for future reservations? Customers will pay this in addition to court rental."))return;save("fee:"+c.id,{action:"fee",id:c.id,feeType:c.fee_type,feeValue:value});}}>{busy==="fee:"+c.id?"Saving...":"Save processing fee"}</button>
+          <button className="cf-btn" type="button" style={{padding:"10px 14px",borderRadius:8,background:COLORS.onyx,color:"#fff",opacity:busy?0.6:1}} disabled={!!busy || !["none","fixed","percentage"].includes(c.fee_type) || (c.fee_type!=="none" && (String(c.fee_value).trim()==="" || !Number.isFinite(Number(c.fee_value)) || Number(c.fee_value)<0 || Number(c.fee_value)>(c.fee_type==="fixed"?900:100) || Math.abs(Number(c.fee_value)*100-Math.round(Number(c.fee_value)*100))>0.000001))} onClick={()=>{const value=c.fee_type==="none"?0:Number(c.fee_value);if(value>0&&!window.confirm("Save this processing fee for future reservations? Customers will pay this in addition to court rental."))return;save("fee:"+c.id,{action:"fee",id:c.id,feeType:c.fee_type,feeValue:value});}}>{busy==="fee:"+c.id?"Saving...":"Save processing fee"}</button>
+          {notice.startsWith("Processing fee saved and verified:")&&<p role="status" style={{fontSize:13,color:COLORS.muted}}>{notice}</p>}
           {c.fee_type!=="none"&&<p style={{fontSize:12,color:COLORS.muted}}>Applies to new reservations only.</p>}
         </section>
         <PaymentQrControl path={c.qr_path} disabled={!!busy} onChange={(action,file)=>changeQr(c.id,action,file)}/>
