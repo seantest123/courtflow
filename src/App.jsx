@@ -1741,7 +1741,7 @@ function CustomerApp() {
                 onClick={() => setAccountMenuOpen((v) => !v)}
                 style={{ background: "none", fontSize: 13, color: COLORS.onyx, display: "flex", alignItems: "center", gap: 4 }}
               >
-                Hello, {(profile.name || "there").split(" ")[0]} {restrictionReady&&bookingRestricted&&<span style={{fontSize:10,padding:"3px 7px",borderRadius:20,background:"#fff1db",color:"#805024"}}>{restriction.banned?"Restricted":"Suspended"}</span>}
+                Hello, {(profile.name || "there").split(" ")[0]} {restrictionReady&&bookingRestricted&&<span style={{fontSize:10,padding:"3px 7px",borderRadius:20,background:"#fff1db",color:"#805024"}}>{restriction.banned?"Banned":"Suspended"}</span>}
               </button>
               {accountMenuOpen && (
                 <div className="cf-card" style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, background: "#fff", border: `1px solid ${COLORS.border}`, zIndex: 20, minWidth: 160 }}>
@@ -1883,6 +1883,7 @@ function CustomerApp() {
             ) : (
               <HomeView
                 bookingRestricted={bookingRestricted}
+                restrictionLabel={!restrictionReady?"Checking booking access":restriction.banned?"Booking access banned":"Booking access suspended"}
                 restrictionMessage={restrictionMessage}
                 balanceFrozen={restrictionReady&&restriction.balance_frozen}
                 selectedDate={selectedDate}
@@ -2317,7 +2318,7 @@ function CustomerApp() {
   );
 }
 
-function HomeView({ bookingRestricted, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, startHour, endHour }) {
+function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, startHour, endHour }) {
   const [showMonth, setShowMonth] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(selectedDate);
   const { weeks, monthLabel } = useMemo(() => getMonthMatrix(calendarViewDate), [calendarViewDate]);
@@ -2439,8 +2440,8 @@ function HomeView({ bookingRestricted, restrictionMessage, balanceFrozen, select
         </div>
       )}
 
-      <div className="berry-court-heading"><div><h3>Court availability</h3><p>{bookingRestricted?"Browse available hours. Booking is disabled for your account.":"Select an available hourly slot."}</p></div></div>
-      {bookingRestricted&&<div role="status" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:10,padding:"16px 12px",marginBottom:10,borderRadius:10,background:"#f0f3f2",color:COLORS.onyx,textAlign:"center"}}><Lock size={17}/><div><strong style={{fontSize:14}}>Booking access restricted</strong><div style={{fontSize:12,marginTop:4}}>View your account for details.</div></div></div>}
+      <div className="berry-court-heading"><div><h3>Court availability</h3>{!bookingRestricted&&<p>Select an available hourly slot.</p>}</div></div>
+      {bookingRestricted&&<div role="status" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:12,padding:"20px 16px",margin:"16px 0 20px",borderRadius:10,background:"#f0f3f2",color:COLORS.onyx,textAlign:"center"}}><Lock size={17}/><div><strong style={{fontSize:14}}>{restrictionLabel}</strong><div style={{fontSize:12,marginTop:6,color:COLORS.muted}}>View your account for details.</div></div></div>}
       <div className="berry-matrix-scroll" style={bookingRestricted?{filter:"grayscale(1)",opacity:0.55}:undefined} tabIndex={0} aria-label="Court availability timetable">
         <table className="berry-matrix">
           <colgroup><col className="berry-time-col"/>{COURTS.map(c => <col key={c.id} className="berry-court-col"/>)}</colgroup>
@@ -2480,7 +2481,7 @@ function ProfileRestrictionStatus({restriction}){
  const [open,setOpen]=useState(false);
  const suspended=!!restriction?.suspended_until&&new Date(restriction.suspended_until)>new Date();
  if(!restriction?.banned&&!suspended&&!restriction?.balance_frozen)return null;
- const label=restriction.banned?"Restricted":suspended?"Suspended":"Balance frozen";
+ const label=restriction.banned?"Banned":suspended?"Suspended":"Balance frozen";
  return <div style={{position:"relative",display:"inline-flex",alignItems:"center",gap:6,marginTop:4}} onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)}><span style={{fontSize:12,fontWeight:600,padding:"4px 9px",borderRadius:20,background:"#fff1db",color:"#805024"}}>{label}</span><button type="button" aria-label="Account restriction details" aria-expanded={open} onFocus={()=>setOpen(true)} onBlur={e=>{if(!e.currentTarget.parentElement.contains(e.relatedTarget))setOpen(false);}} onClick={()=>setOpen(true)} onKeyDown={e=>{if(e.key==="Escape")setOpen(false)}} style={{width:19,height:19,borderRadius:"50%",border:"1px solid #a68c67",background:"transparent",color:"#805024",fontSize:12,cursor:"pointer"}}>i</button>{open&&<div role="group" aria-label="Restriction details" onBlur={e=>{if(!e.currentTarget.parentElement.contains(e.relatedTarget))setOpen(false);}} style={{position:"absolute",top:"100%",left:0,zIndex:30,width:"min(280px, 65vw)",padding:14,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:10,boxShadow:"0 8px 24px #0002",fontSize:13,lineHeight:1.5,color:COLORS.onyx}}><strong>{label}</strong><p style={{margin:"6px 0"}}>{restriction.banned?"Your booking access is restricted until reinstated by an administrator.":suspended?"Your booking access resumes on "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila",dateStyle:"long",timeStyle:"short"})+" (Philippine time).":"Your account balance is temporarily unavailable for payment."}</p>{restriction.balance_frozen&&(suspended||restriction.banned)&&<p>Your account balance is also frozen.</p>}<p style={{margin:0}}>If you believe this restriction was applied in error, you may submit a dispute through our <a href="#restriction-dispute-form" style={{color:COLORS.pine,textDecoration:"underline",fontWeight:600}} onClick={e=>{e.preventDefault();window.dispatchEvent(new Event("berry:open-dispute-form"));setOpen(false);}}>form</a>.</p></div>}</div>;
 }
 
