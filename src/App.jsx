@@ -211,7 +211,7 @@ function HeroRallyScene() {
     let lastPortrait = null;
     let mobileSize = "";
     function mobileTick(nowSec, rect) {
-      const w=rect.width,h=rect.height,pw=leftEl.offsetWidth,ph=leftEl.offsetHeight;
+      const w=rect.width,h=rect.height,pw=leftEl.getBoundingClientRect().width,ph=leftEl.getBoundingClientRect().height;
       const size=w+":"+h;
       if(size!==mobileSize){mobileFlight=null;mobileSize=size;}
       const topY=h*.08+8+ph*110/340;
@@ -1406,6 +1406,7 @@ function CustomerApp() {
           .cf-court-centerline-right { top:63.3636%;bottom:calc(8% + 2px); }
           .cf-court-net { left:calc(3.75% + 2px);right:calc(3.75% + 2px);top:50%;bottom:auto;width:auto;height:3px;transform:translateY(-50%); }
           .cf-hero-scene .cf-paddle { left:50%;right:auto;margin-top:0; }
+          .cf-hero-scene .cf-ball { z-index:3; }
           .cf-hero-scene .cf-paddle-left { top:calc(8% + 8px);bottom:auto; }
           .cf-hero-scene .cf-paddle-right { top:auto;bottom:calc(8% + 8px); }
         }
