@@ -692,6 +692,7 @@ function CustomerApp() {
   const [currentUserId, setCurrentUserId] = useState(null);
   const [profile, setProfile] = useState({ name: "", email: "", phone: "", balance: 0 });
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [courtId, setCourtId] = useState(null);
   const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: "active" });
@@ -1618,12 +1619,37 @@ function CustomerApp() {
 
         /* Legacy section bands — kept as no-ops for any other usage */
         .cf-section-cream { background: transparent; }
+        .berry-mobile-nav{display:none}
+        @media(max-width:767px){
+          .cf-topnav{display:flex!important;padding:10px 14px!important;background:#F4F8F7!important}
+          .cf-topnav .berry-desktop-spacer,.cf-topnav .cf-nav-links,.cf-topnav .berry-desktop-account{display:none!important}
+          .cf-topnav .berry-mobile-nav{display:flex!important;align-items:center;gap:8px;width:100%;min-width:0}
+          .berry-mobile-brand{flex:1;min-width:0;text-align:left;font-family:var(--font-display);font-size:clamp(14px,4.3vw,20px);color:var(--brand-primary);background:none;padding:0;line-height:1.15}
+          .berry-mobile-book{background:var(--brand-primary);color:var(--brand-secondary);border-radius:8px;padding:0 12px;height:40px;font-size:12px;font-weight:600;white-space:nowrap}
+          .berry-mobile-toggle{display:grid;place-items:center;width:40px;height:44px;flex-shrink:0;background:none;color:var(--brand-primary)}
+          .berry-mobile-menu{position:absolute;top:100%;left:12px;right:12px;background:white;border:1px solid var(--brand-border);border-radius:12px;box-shadow:var(--shadow-md);padding:8px;max-height:70vh;overflow:auto}
+          .berry-mobile-menu button{display:block;width:100%;text-align:left;padding:12px;min-height:44px;background:none;color:var(--brand-primary);font-size:14px;border-radius:6px}
+          .berry-mobile-menu button:hover,.berry-mobile-menu button:focus-visible{background:var(--brand-cream)}
+          .berry-mobile-account{border-top:1px solid var(--brand-border);margin-top:4px;padding-top:4px}
+          .berry-mobile-account>div{padding:12px;color:var(--brand-muted);font-size:12px}
+        }
         .cf-section-tint { background: transparent; }
       `}</style>
 
       {/* Top nav */}
       <div className="cf-topnav" style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: "18px 32px" }}>
-        <div style={{ justifySelf: "start" }} />
+        <div className="berry-mobile-nav">
+          <button className="cf-btn berry-mobile-brand" onClick={()=>{setMobileNavOpen(false);scrollToSection("home-top");}}>The Berry Smash</button>
+          {!bookingLocked && <button className="cf-btn berry-mobile-book" onClick={()=>{setMobileNavOpen(false);scrollToSection("booking");}}>Book now</button>}
+          <button className="cf-btn berry-mobile-toggle" aria-label={mobileNavOpen?"Close menu":"Open menu"} aria-expanded={mobileNavOpen} aria-controls="berry-mobile-menu" onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">{mobileNavOpen?<path d="M6 6l12 12M18 6L6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
+          {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu" onKeyDown={e=>{if(e.key==="Escape")setMobileNavOpen(false);}}>
+            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Blog","blog"],["Membership","membership"]].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);scrollToSection(id);}}>{label}</button>)}</>}
+            <div className="berry-mobile-account">
+            {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" onClick={async()=>{await supabase.auth.signOut();setMobileNavOpen(false);setView("home");}}>Log out</button><div>Balance: ₱{Number(profile.balance).toFixed(2)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
+            </div>
+          </div>}
+        </div>
+        <div className="berry-desktop-spacer" style={{ justifySelf: "start" }} />
         <div className="cf-nav-links" style={{ display: "flex", gap: 28, alignItems: "center", justifySelf: "center" }}>
           {!(bookingLocked && loggedIn) && (
             <>
@@ -1644,7 +1670,7 @@ function CustomerApp() {
             </>
           )}
         </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
+        <div className="berry-desktop-account" style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
           {!loggedIn ? (
             <button className="cf-btn" onClick={() => setShowLogin(true)} style={{ height: 34, padding: "0 16px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, whiteSpace: "nowrap" }}>
               Log in
