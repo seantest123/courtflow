@@ -2648,6 +2648,21 @@ function AdminView({ courtId }) {
   const [customerSearch, setCustomerSearch] = useState("");
   const [savingNoteId, setSavingNoteId] = useState(null);
   const [search, setSearch] = useState("");
+  const [bookingDate,setBookingDate]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
+  const [bookingFilter,setBookingFilter]=useState("all");
+  const [bookingLoad,setBookingLoad]=useState("loading");
+  const [bookingRefresh,setBookingRefresh]=useState(0);
+  const [bookingAvailability,setBookingAvailability]=useState(null);
+  useEffect(()=>{
+    if(adminTab!=="bookings"||!courtId)return;
+    let active=true;
+    setBookingLoad("loading");setBookingAvailability(null);
+    Promise.all([
+      supabaseAdmin.from("booking_slots").select("id, slot_date, start_time, end_time, price, status, bookings(payment_status, payment_method, guest_name, guest_phone, users(name, email))").eq("court_id",courtId).eq("slot_date",bookingDate).order("start_time").order("id"),
+      supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:bookingDate})
+    ]).then(([b,v])=>{if(!active)return;if(b.error||v.error){setBookingLoad("error");return;}setAllBookings(b.data||[]);setBookingAvailability(v.data||[]);setBookingLoad("ready");}).catch(()=>{if(active)setBookingLoad("error");});
+    return()=>{active=false;};
+  },[adminTab,courtId,bookingDate,bookingRefresh]);
   const [closures, setClosures] = useState([]);
   const [newClosureOpen, setNewClosureOpen] = useState(false);
   const [newClosureType, setNewClosureType] = useState("single_date");
@@ -2672,7 +2687,6 @@ function AdminView({ courtId }) {
 
   useEffect(() => {
     loadStats();
-    loadBookings();
     loadClosures();
     loadCustomers();
   }, []);
@@ -2879,7 +2893,7 @@ function AdminView({ courtId }) {
         }),
       }).catch(() => {});
     }
-    loadBookings();
+    setBookingRefresh(v=>v+1);
     loadStats();
   }
 
@@ -2902,10 +2916,11 @@ function AdminView({ courtId }) {
     setWalkInName("");
     setWalkInPhone("");
     loadStats();
-    loadBookings();
+    setBookingRefresh(v=>v+1);
   }
 
   const filteredBookings = allBookings.filter((b) => {
+    if(b.slot_date!==bookingDate||b.bookings?.payment_status==="test_void"||(bookingFilter!=="all"&&b.status!==bookingFilter))return false;
     if (!search) return true;
     const name = b.bookings?.guest_name || b.bookings?.users?.name || "";
     const email = b.bookings?.users?.email || "";
@@ -2976,14 +2991,13 @@ function AdminView({ courtId }) {
 
         {adminTab === "bookings" && (
           <div>
-            <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 16 }}>Bookings</h2>
-            <input
-              className="cf-input"
-              style={{ maxWidth: 280, marginBottom: 16 }}
-              placeholder="Search by customer name or email"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Bookings &amp; calendar</h2><p style={{color:COLORS.muted,margin:0}}>Manage hourly reservations by date · Philippine time</p></div><button className="cf-btn" style={{background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8}} onClick={()=>{setWalkInDate(bookingDate);setWalkInOpen(true);setAdminTab("dashboard");}}>+ Walk-in booking</button></div>
+            <section style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,margin:"20px 0"}}>
+              <div className="berry-hub-heading"><h3 style={{margin:0}}>Daily calendar</h3><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,-1))}>Previous</button><input aria-label="Booking date" type="date" className="cf-input" style={{width:155}} value={bookingDate} onChange={e=>{if(e.target.value)setBookingDate(e.target.value);}}/><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,1))}>Next</button><button className="cf-btn" onClick={()=>setBookingRefresh(v=>v+1)}>Refresh</button></div></div>
+              {bookingLoad==="ready"&&bookingAvailability?<><div className="berry-hub-slots">{Array.from({length:Math.max(0,Number(courtHoursEnd.slice(0,2))-Number(courtHoursStart.slice(0,2)))},(_,i)=>i+Number(courtHoursStart.slice(0,2))).map(h=>{const booked=allBookings.some(b=>b.slot_date===bookingDate&&b.status==="booked"&&Number(b.start_time.slice(0,2))===h);const held=bookingAvailability.some(b=>Number(b.start_time.slice(0,2))===h);return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:booked?"#477a63":held?"#e8c68d":"#e5e7eb",color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{booked?"Booked":held?"Reserved":"Unbooked"}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Unbooked does not guarantee availability: operating restrictions, closures and past hours may apply. Booking validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
+            </section>
+            <div className="berry-hub-heading" style={{marginBottom:16}}><h3 style={{margin:0}}>Hourly reservations</h3><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input className="cf-input" style={{width:240,maxWidth:"100%"}} placeholder="Search name or email" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Reservation status" className="cf-input" style={{width:155}} value={bookingFilter} onChange={e=>setBookingFilter(e.target.value)}><option value="all">All statuses</option><option value="booked">Booked</option><option value="cancelled">Cancelled</option><option value="converted">Converted</option></select></div></div>
+            {bookingLoad==="ready"&&<div style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,overflowX:"auto"}}>{filteredBookings.length===0?<p>No matching reservations for this date.</p>:
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr style={{ textAlign: "left", color: COLORS.muted, borderBottom: `1px solid ${COLORS.border}` }}>
@@ -3001,7 +3015,7 @@ function AdminView({ courtId }) {
                   const cancelled = b.status === "cancelled";
                   const booked = b.status === "booked";
                   const statusLabel = ({booked:"Booked",cancelled:"Cancelled",converted:"Converted to balance"})[b.status] || b.status || "Unknown";
-                  const methodLabel = ({qrph:"QR Ph",gcash:"GCash",balance:"Account balance",cash:"Cash"})[b.bookings?.payment_method] || b.bookings?.payment_method || "—";
+                  const methodLabel = ({qrph:"QR Ph",gcash:"GCash",balance:"Account balance",cash:"Cash",manual:"Manual payment"})[b.bookings?.payment_method] || b.bookings?.payment_method || "—";
                   return (
                     <tr key={b.id} style={{ borderBottom: `1px solid ${COLORS.border}` }}>
                       <td style={{ padding: "10px 0" }}>{b.slot_date} · {formatHourLabel(Number(b.start_time.slice(0, 2)))} – {formatHourLabel(Number(b.end_time.slice(0, 2)))}</td>
@@ -3028,7 +3042,7 @@ function AdminView({ courtId }) {
                   );
                 })}
               </tbody>
-            </table>
+            </table>}</div>}
           </div>
         )}
 
