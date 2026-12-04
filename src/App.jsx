@@ -729,6 +729,11 @@ function CustomerApp() {
   const [step, setStep] = useState("details");
   const [loggedIn, setLoggedIn] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [restriction,setRestriction]=useState(null);
+  useEffect(()=>{if(!currentUserId){setRestriction(null);return;}let active=true;async function refresh(){const {data,error}=await supabase.rpc("berry_my_restriction_status");if(active)setRestriction(error||!data?null:{...data,userId:currentUserId});}refresh();window.addEventListener("focus",refresh);const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};},[currentUserId]);
+  const restrictionReady=restriction?.userId===currentUserId&&!!restriction;
+  const bookingRestricted=loggedIn&&(!restrictionReady||restriction.banned||new Date(restriction.suspended_until)>new Date());
+  const restrictionMessage=!restrictionReady?"Checking booking access. If this persists, refresh the page.":restriction.banned?"Your account is not permitted to make new reservations. Please contact the court for assistance.":"Your booking access is temporarily suspended until "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila"})+". Please contact the court for assistance.";
   const [profile, setProfile] = useState({ name: "", email: "", phone: "", balance: 0 });
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -985,6 +990,7 @@ function CustomerApp() {
   }
 
   function toggleSlot(slot) {
+    if(bookingRestricted)return;
     if (dayClosure?.fullDay) return;
     if (dayClosure?.partialHours?.has(slot.hour)) return;
     if (selectedDate < todayStr()) return;
@@ -1001,6 +1007,7 @@ function CustomerApp() {
   }
 
   function handleBookNow() {
+    if(bookingRestricted)return;
     if (selected.length === 0) return;
     if (!loggedIn) {
       setShowLogin(true);
@@ -1191,6 +1198,8 @@ function CustomerApp() {
 
   async function handleConfirm() {
     setBookingError("");
+    if(bookingRestricted){setBookingError(restrictionMessage);return;}
+    if(payment==="balance"&&restriction?.balance_frozen){setBookingError("Your account balance is currently frozen. Please contact the court.");return;}
 
     if (!currentUserId || !courtId) {
       setBookingError("Could not identify your account or the court. Please refresh and try again.");
@@ -1309,7 +1318,7 @@ function CustomerApp() {
     setBookingError("Could not start payment. Please try again.");
   }
 
-  const canSubmitDetails = name && email && phone && payment && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
+  const canSubmitDetails = !bookingRestricted && !(payment==="balance"&&restriction?.balance_frozen) && name && email && phone && payment && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
 
   const startHour = parseInt((courtSettings.hours_start || "06:00:00").slice(0, 2), 10);
   const endHour = parseInt((courtSettings.hours_end || "23:00:00").slice(0, 2), 10);
@@ -1865,6 +1874,8 @@ function CustomerApp() {
           </section>
 
           <section id="booking" className="cf-scroll-section">
+            {bookingRestricted&&<div role="status" style={{maxWidth:1200,margin:"20px auto",padding:"16px 20px",border:"1px solid #e5c9b0",borderRadius:12,background:"#fff8ef",color:"#805024"}}><strong>Booking access unavailable</strong><p style={{margin:"6px 0 0",fontSize:14}}>{restrictionMessage} You can still browse availability and view existing reservations.</p></div>}
+            {restrictionReady&&restriction.balance_frozen&&!bookingRestricted&&<div role="status" style={{maxWidth:1200,margin:"20px auto",padding:16,borderRadius:10,background:"#fff8ef",color:"#805024"}}>Your account balance is frozen. Please contact the court for assistance.</div>}
             {bookingLocked ? (
               <div style={{ padding: "100px 32px", maxWidth: 480, margin: "0 auto", textAlign: "center" }}>
                 <Settings size={32} color={COLORS.muted} style={{ marginBottom: 16 }} />
