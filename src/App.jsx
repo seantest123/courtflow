@@ -2554,7 +2554,7 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
   );
 }
 
-function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn}) {
+function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSettings}) {
   const [snapshot,setSnapshot]=useState(null);
   const [failed,setFailed]=useState(false);
   const [selectedHour,setSelectedHour]=useState(null);
@@ -2595,15 +2595,16 @@ function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn}) {
     const held=availability.some(a=>Number(a.start_time.slice(0,2))===h);
     return {h,booking,pending,status:booking?"Booked":pending?"Pending review":held?"Reserved":closed?"Closed":new Date(date+"T"+time+"+08:00")<=new Date()?"Elapsed":"Available"};
   });
-  const colors={"Booked":"#477a63","Pending review":"#e8c68d","Reserved":"#d8b978","Closed":"#a0a8af","Elapsed":"#d9dedb","Available":"#e4ebe5"};
+  const colors={"Booked":"#477a63","Pending review":"#e8c68d","Reserved":"#d8b978","Closed":"#a0a8af","Elapsed":"#e5e7eb","Available":"#cce8d5"};
   const selected=slots.find(s=>s.h===selectedHour);
   const name=p=>customers.find(c=>c.id===p.user_id)?.name||"Customer";
   return <div style={{display:"grid",gap:16,marginBottom:24}}>
     <div className="berry-hub-heading"><div><h2 style={{margin:0,fontSize:26}}>Operations overview</h2><p style={{color:COLORS.muted,margin:"6px 0"}}>{formatDateLabel(date)} · Court 1 · Refreshes every 15 seconds</p></div><button className="cf-btn" style={action} onClick={onWalkIn}>+ Walk-in booking</button></div>
-    <div className="berry-hub-metrics">{[["Court rental value",money(bookings.reduce((s,b)=>s+Number(b.price),0))],["Booked hours",bookings.length],["Booked / operating hours",hours.length?Math.round(bookings.length/hours.length*100)+"%":"—"],["Pending review",payments.length+(payments.length===100?"+":"")]].map(([label,value],i)=><div key={label} style={{...card,background:i===3?"#f5e7ce":"#fff"}}><p style={{margin:0,color:COLORS.muted,fontSize:12}}>{label}</p><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div>
+    <div className="berry-hub-metrics">{[["Court rental value",money(bookings.reduce((s,b)=>s+Number(b.price),0))],["Booked hours",bookings.length],["Booked / operating hours",hours.length?Math.round(bookings.length/hours.length*100)+"%":"—"],["Pending review",payments.length+(payments.length===100?"+":"")]].map(([label,value],i)=><div key={label} style={{...card,background:i===3&&payments.length>0?"#f5e7ce":"#fff"}}><p style={{margin:0,color:COLORS.muted,fontSize:12}}>{label}</p><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div>
     {payments.length>0&&<div className="berry-hub-heading" style={{...card,background:"#f5e7ce"}}><div><strong>{payments.length}{payments.length===100?"+":""} payments need verification</strong><p style={{margin:"5px 0",fontSize:13}}>{money(payments.reduce((s,p)=>s+Number(p.amount),0))} in displayed queue</p></div><button className="cf-btn" style={action} onClick={onPayments}>Review payments</button></div>}
-    <section style={card}><div className="berry-hub-heading"><h3 style={{margin:0}}>Live court schedule</h3><button className="cf-btn" style={action} onClick={onBookings}>View bookings</button></div><div className="berry-hub-slots">{slots.map(s=><button key={s.h} type="button" aria-pressed={selectedHour===s.h} className="cf-btn" style={{background:colors[s.status],color:s.status==="Booked"?"#fff":"#243d32",padding:"12px 4px",borderRadius:6,outline:selectedHour===s.h?"2px solid #24483d":"none"}} onClick={()=>setSelectedHour(s.h)}>{formatHourLabel(s.h)}<br/><small>{s.status}</small></button>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:12,fontSize:11}}>{Object.entries(colors).map(([label,color])=><span key={label}><span style={{display:"inline-block",width:10,height:10,background:color,marginRight:4}}/>{label}</span>)}</div>{selected&&<p role="status" style={{marginBottom:0}}>{formatHourLabel(selected.h)} – {formatHourLabel(selected.h+1)} · {selected.status}{selected.booking?" · "+(selected.booking.bookings?.guest_name||selected.booking.bookings?.users?.name||"Customer"):""}{selected.pending?" · "+name(selected.pending):""}</p>}</section>
+    <section style={card}><div className="berry-hub-heading"><h3 style={{margin:0}}>Live court schedule</h3><button className="cf-btn" style={action} onClick={onBookings}>View bookings</button></div><div className="berry-hub-slots">{slots.map(s=><button key={s.h} type="button" aria-pressed={selectedHour===s.h} className="cf-btn" style={{background:colors[s.status],color:s.status==="Booked"?"#fff":"#243d32",padding:"14px 6px",borderRadius:6,outline:selectedHour===s.h?"2px solid #24483d":"none"}} onClick={()=>setSelectedHour(s.h)}>{formatHourLabel(s.h)}<br/><small>{s.status}</small></button>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:12,fontSize:11}}>{Object.entries(colors).map(([label,color])=><span key={label}><span style={{display:"inline-block",width:10,height:10,background:color,marginRight:4}}/>{label}</span>)}</div>{selected&&<p role="status" style={{marginBottom:0}}>{formatHourLabel(selected.h)} – {formatHourLabel(selected.h+1)} · {selected.status}{selected.booking?" · "+(selected.booking.bookings?.guest_name||selected.booking.bookings?.users?.name||"Customer"):""}{selected.pending?" · "+name(selected.pending):""}</p>}</section>
     <div className="berry-hub-columns"><section style={card}><h3 style={{marginTop:0}}>Payment verification queue</h3>{payments.length===0?<p>No payments awaiting verification.</p>:payments.slice(0,5).map(p=><div key={p.id} className="berry-hub-heading" style={{padding:"12px 0",borderBottom:"1px solid "+COLORS.border}}><div><strong>{name(p)}</strong><div style={{fontSize:12,color:COLORS.muted}}>{p.payment_details?.label||"Manual payment"} · {p.slot_date}</div></div><strong>{money(p.amount)}</strong></div>)}<button className="cf-btn" style={{...action,marginTop:12}} onClick={onPayments}>Open payment queue</button></section><section style={card}><h3 style={{marginTop:0}}>Upcoming today</h3>{bookings.filter(b=>new Date(date+"T"+b.start_time+"+08:00")>new Date()).sort((a,b)=>a.start_time.localeCompare(b.start_time)).slice(0,5).map(b=><p key={b.id}>{formatHourLabel(Number(b.start_time.slice(0,2)))} · {b.bookings?.guest_name||b.bookings?.users?.name||"Customer"}</p>)}{!bookings.some(b=>new Date(date+"T"+b.start_time+"+08:00")>new Date())&&<p>No upcoming bookings today.</p>}</section></div>
+    <section style={card}><h3 style={{marginTop:0}}>Quick actions</h3><div style={{display:"flex",flexWrap:"wrap",gap:10}}>{[["View reservations",onBookings],["Review payments",onPayments],["Manage court hours and closures",onSettings]].map(([label,fn])=><button key={label} className="cf-btn" style={{...action,background:COLORS.pineLight,color:COLORS.pine}} onClick={fn}>{label}</button>)}</div></section>
   </div>;
 }
 
@@ -2940,7 +2941,8 @@ function AdminView({ courtId }) {
       <main className="berry-admin-main">
         {adminTab === "dashboard" && (
           <div>
-            <OperationsHub courtId={courtId} customers={customers} onPayments={()=>setAdminTab("requests")} onBookings={()=>setAdminTab("bookings")} onWalkIn={()=>setWalkInOpen(true)} />\n            {walkInOpen ? (
+            <OperationsHub courtId={courtId} customers={customers} onPayments={()=>setAdminTab("requests")} onBookings={()=>setAdminTab("bookings")} onWalkIn={()=>setWalkInOpen(true)} onSettings={()=>setAdminTab("settings")} />
+            {walkInOpen ? (
               <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, maxWidth: 360 }}>
                 <label className="cf-label">Customer name</label>
                 <input className="cf-input" style={{ marginBottom: 12 }} value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Juan Dela Cruz" />
@@ -2968,11 +2970,7 @@ function AdminView({ courtId }) {
                   </button>
                 </div>
               </div>
-            ) : (
-              <button className="cf-btn" onClick={() => setWalkInOpen(true)} style={{ height: 40, padding: "0 16px", borderRadius: 8, background: COLORS.pine, color: "#EFF3EC", fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
-                <Plus size={14} /> Add walk-in booking
-              </button>
-            )}
+            ) : null}
           </div>
         )}
 
@@ -3357,7 +3355,7 @@ function AdminApp() {
 .berry-hub-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .berry-hub-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .berry-hub-columns{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
-.berry-hub-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:5px;margin:16px 0}
+.berry-hub-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:16px 0}
 @media(max-width:760px){.berry-hub-columns{grid-template-columns:1fr}}
 @media(max-width:760px){.berry-admin-shell{grid-template-columns:minmax(0,1fr)}.berry-admin-nav{display:flex;overflow-x:auto;gap:4px;padding:8px;border-right:0;border-bottom:1px solid ${COLORS.border}}.berry-admin-nav-label{display:none}.berry-admin-nav button{width:auto;flex-shrink:0}.berry-admin-main{padding:16px}.berry-admin-main table{min-width:620px}}
 `}</style><AdminView courtId={courtId} />
