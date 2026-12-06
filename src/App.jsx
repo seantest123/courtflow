@@ -3985,14 +3985,14 @@ function PaymentSettings() {
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {loading ? <p>Loading payment settings...</p> : !ready ? <button className="cf-btn" onClick={load}>Retry</button> : <>
-      {channels.map(c => <section key={c.id} style={panel}>
-        <h3 style={{margin:"0 0 12px",color:COLORS.onyx}}>{c.label}</h3>
-        <label style={{display:"flex",gap:8,alignItems:"center",marginBottom:12}}><input type="checkbox" checked={c.enabled} disabled={!!busy} onChange={e=>edit(c.id,"enabled",e.target.checked)}/> Accept payments through this method</label>
+      {channels.map(c => <details key={c.id} style={panel}>
+        <summary style={{cursor:"pointer",fontWeight:700,color:COLORS.onyx,padding:"4px 0"}}>{c.label} <span style={{fontSize:12,fontWeight:400,color:COLORS.muted}}> — {c.enabled?"Enabled (save to apply changes)":"Disabled"}</span></summary><div style={{marginTop:16}}>
+        <label style={{display:"flex",gap:8,alignItems:"center",marginBottom:12}}><input type="checkbox" checked={c.enabled} disabled={!!busy} onChange={e=>edit(c.id,"enabled",e.target.checked)}/> Accept payments</label>
         {[["label","Payment method name",80],["account_name","Account holder name",150],["account_number","Account number",100]].map(([key,label,max])=><label key={key} style={{display:"block",marginBottom:12}}><span className="cf-label">{label}</span><input className="cf-input" style={{width:"100%",boxSizing:"border-box"}} maxLength={max} disabled={!!busy} value={c[key]||""} onChange={e=>edit(c.id,key,e.target.value)}/></label>)}
-        <label style={{display:"block",marginBottom:12}}><span className="cf-label">Payment instructions</span><textarea className="cf-input" style={{width:"100%",boxSizing:"border-box",minHeight:80}} maxLength={2000} disabled={!!busy} value={c.instructions||""} onChange={e=>edit(c.id,"instructions",e.target.value)}/></label>
+        <PaymentQrControl path={c.qr_path} disabled={!!busy} onChange={(action,file)=>changeQr(c.id,action,file)}/><details style={{margin:"16px 0",borderTop:`1px solid ${COLORS.border}`,paddingTop:12}}><summary style={{cursor:"pointer",fontWeight:600,marginBottom:12}}>Advanced settings — fees and instructions</summary><label style={{display:"block",marginBottom:12}}><span className="cf-label">Payment instructions</span><textarea className="cf-input" style={{width:"100%",boxSizing:"border-box",minHeight:80}} maxLength={2000} disabled={!!busy} value={c.instructions||""} onChange={e=>edit(c.id,"instructions",e.target.value)}/></label>
         <section style={{borderTop:"1px solid "+COLORS.border,paddingTop:12,marginBottom:16}}>
           <strong>Processing fee</strong>
-          <p style={{fontSize:13,color:COLORS.muted}}>Keep at zero for direct GCash unless the business chooses to charge a processing fee. Save separately from payment method details.</p>
+          <p style={{fontSize:13,color:COLORS.muted}}>Optional extra charge. Save the fee separately.</p>
           <label style={{display:"block",marginBottom:8}}>Fee type
             <select className="cf-input" disabled={!!busy} value={c.fee_type} onChange={e=>{const type=e.target.value;setNotice("");setChannels(prev=>prev.map(x=>x.id===c.id?{...x,fee_type:type,fee_value:0}:x));}}>
               <option value="none">No fee</option><option value="fixed">Fixed amount (PHP)</option><option value="percentage">Percentage of rental</option>
@@ -4002,10 +4002,9 @@ function PaymentSettings() {
           <button className="cf-btn" type="button" style={{padding:"10px 14px",borderRadius:8,background:COLORS.onyx,color:"#fff",opacity:busy?0.6:1}} disabled={!!busy || !["none","fixed","percentage"].includes(c.fee_type) || (c.fee_type!=="none" && (String(c.fee_value).trim()==="" || !Number.isFinite(Number(c.fee_value)) || Number(c.fee_value)<0 || Number(c.fee_value)>(c.fee_type==="fixed"?900:100) || Math.abs(Number(c.fee_value)*100-Math.round(Number(c.fee_value)*100))>0.000001))} onClick={()=>{const value=c.fee_type==="none"?0:Number(c.fee_value);if(value>0&&!window.confirm("Save this processing fee for future reservations? Customers will pay this in addition to court rental."))return;save("fee:"+c.id,{action:"fee",id:c.id,feeType:c.fee_type,feeValue:value});}}>{busy==="fee:"+c.id?"Saving...":"Save processing fee"}</button>
           {notice.startsWith("Processing fee saved and verified:")&&<p role="status" style={{fontSize:13,color:COLORS.muted}}>{notice}</p>}
           {c.fee_type!=="none"&&<p style={{fontSize:12,color:COLORS.muted}}>Applies to new reservations only.</p>}
-        </section>
-        <PaymentQrControl path={c.qr_path} disabled={!!busy} onChange={(action,file)=>changeQr(c.id,action,file)}/>
-        <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8}} disabled={!!busy || !c.label.trim() || (c.enabled && (!c.account_name?.trim() || (!c.account_number?.trim() && !c.qr_path)))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
-      </section>)}
+        </section></details>
+        <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8,background:COLORS.onyx,color:"#fff"}} disabled={!!busy || !c.label.trim() || (c.enabled && (!c.account_name?.trim() || (!c.account_number?.trim() && !c.qr_path)))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
+      </div></details>)}
       <section style={panel}>
         <label style={{display:"block"}}><strong>Payment submission time limit</strong><p style={{fontSize:13,color:COLORS.muted}}>How long customers have to send payment and submit proof.</p><input className="cf-input" type="number" min={5} max={60} step={1} value={minutes} disabled={!!busy} onChange={e=>{setMinutes(e.target.value);setNotice("");}}/> minutes</label>
         <button className="cf-btn" style={{marginTop:12,padding:"10px 14px",borderRadius:8}} disabled={!!busy || !Number.isInteger(Number(minutes)) || Number(minutes)<5 || Number(minutes)>60} onClick={()=>save("deadline",{action:"deadline",minutes:Number(minutes)})}>{busy==="deadline"?"Saving...":"Save time limit"}</button>
