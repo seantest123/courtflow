@@ -107,7 +107,7 @@ function dayOfWeekName(dateStr) {
 }
 
 function todayStr() {
-  return toDateStr(new Date());
+  return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 }
 
 function formatDateLabel(dateStr) {
@@ -785,6 +785,15 @@ function CustomerApp() {
   const [rescheduleId, setRescheduleId] = useState(null);
 
   const [customerMode,setCustomerMode]=useState(null);
+  const [advanceMonths,setAdvanceMonths]=useState(null);
+  const maxBookingDate=advanceMonths===null?null:addMonths(todayStr(),advanceMonths);
+  useEffect(()=>{
+    let active=true;
+    async function refresh(){try{const {data,error}=await supabase.from("berry_booking_settings").select("advance_booking_months").eq("id",1).single();if(active)setAdvanceMonths(!error&&Number.isInteger(data?.advance_booking_months)?data.advance_booking_months:null);}catch{if(active)setAdvanceMonths(null);}}
+    refresh();window.addEventListener("focus",refresh);const timer=setInterval(refresh,30000);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};
+  },[]);
+  useEffect(()=>{if(maxBookingDate&&selectedDate>maxBookingDate){setSelectedDate(todayStr());setSelected([]);}},[maxBookingDate,selectedDate]);
   const [manualMethods,setManualMethods]=useState([]);
   const [modeError,setModeError]=useState(false);
   const [manualStarting,setManualStarting]=useState(false);
@@ -991,7 +1000,7 @@ function CustomerApp() {
   }
 
   function toggleSlot(slot) {
-    if(bookingRestricted)return;
+    if(bookingRestricted||!maxBookingDate||selectedDate>maxBookingDate)return;
     if (dayClosure?.fullDay) return;
     if (dayClosure?.partialHours?.has(slot.hour)) return;
     if (selectedDate < todayStr()) return;
@@ -1008,7 +1017,7 @@ function CustomerApp() {
   }
 
   function handleBookNow() {
-    if(bookingRestricted)return;
+    if(bookingRestricted||!maxBookingDate||selectedDate>maxBookingDate)return;
     if (selected.length === 0) return;
     if (!loggedIn) {
       setShowLogin(true);
@@ -1889,6 +1898,7 @@ function CustomerApp() {
                 balanceFrozen={restrictionReady&&restriction.balance_frozen}
                 selectedDate={selectedDate}
                 setSelectedDate={setSelectedDate}
+                maxBookingDate={maxBookingDate}
                 isToday={isToday}
                 bySection={bySection}
                 bookedHours={bookedHours}
@@ -2319,7 +2329,7 @@ function CustomerApp() {
   );
 }
 
-function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, startHour, endHour }) {
+function HomeView({ maxBookingDate, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, startHour, endHour }) {
   const [showMonth, setShowMonth] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(selectedDate);
   const { weeks, monthLabel } = useMemo(() => getMonthMatrix(calendarViewDate), [calendarViewDate]);
@@ -2329,7 +2339,7 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
   function cellStatus(slot) {
     if (dayClosure?.fullDay) return "unavailable";
     if (dayClosure?.partialHours?.has(slot.hour)) return "unavailable";
-    if (isPastDate) return "unavailable";
+    if (isPastDate || !maxBookingDate || selectedDate>maxBookingDate) return "unavailable";
     if (isToday && slot.hour <= currentHour) return "unavailable";
     if (myHours.includes(slot.hour)) return "mine";
     if (bookedHours.includes(slot.hour)) return "booked";
@@ -2376,7 +2386,7 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
           <span style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx }}>{formatDateLabel(selectedDate)}</span>
           {isToday && <span style={{ background: COLORS.pineLight, color: COLORS.pine, fontSize: 11, padding: "2px 10px", borderRadius: 999 }}>Today</span>}
         </div>
-        <button className="cf-btn" onClick={() => setSelectedDate(addDays(selectedDate, 1))} style={{ background: "none", padding: 6 }} aria-label="Next day">
+        <button className="cf-btn" disabled={!maxBookingDate||selectedDate>=maxBookingDate} onClick={() => setSelectedDate(addDays(selectedDate, 1))} style={{ background: "none", padding: 6 }} aria-label="Next day">
           <ChevronRight size={18} color={COLORS.onyx} />
         </button>
 
@@ -2387,7 +2397,7 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
                 <ChevronLeft size={16} color={COLORS.onyx} />
               </button>
               <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, textAlign: "center" }}>{monthLabel}</p>
-              <button className="cf-btn" onClick={() => setCalendarViewDate(addMonths(calendarViewDate, 1))} style={{ background: "none", padding: 4 }} aria-label="Next month">
+              <button className="cf-btn" disabled={!maxBookingDate||calendarViewDate.slice(0,7)>=maxBookingDate.slice(0,7)} onClick={() => setCalendarViewDate(addMonths(calendarViewDate, 1))} style={{ background: "none", padding: 4 }} aria-label="Next month">
                 <ChevronRight size={16} color={COLORS.onyx} />
               </button>
             </div>
@@ -2397,7 +2407,7 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
             {weeks.map((week, wi) => (
               <div key={wi} style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 2 }}>
                 {week.map((dateStr, di) => {
-                  const isPast = dateStr && dateStr < todayStr();
+                  const isPast = dateStr && (dateStr < todayStr() || !maxBookingDate || dateStr>maxBookingDate);
                   return (
                   <button
                     key={di}
@@ -2426,6 +2436,7 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
         )}
       </div>
 
+      <p style={{fontSize:12,color:COLORS.muted,marginBottom:8}}>{maxBookingDate?`Book up to ${formatJoinDate(maxBookingDate+"T00:00:00")}`:"Booking window unavailable. Please refresh."}</p>
       <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 12 }}>{formatHourLabel(startHour)} – {formatHourLabel(endHour)} | ₱300/hour</p>
 
       {dayClosure?.fullDay ? <div role="status" style={{padding:"70px 20px",textAlign:"center"}}><Calendar size={36} color={COLORS.muted}/><h2 style={{fontFamily:"var(--font-display)",fontSize:26,color:COLORS.onyx,margin:"18px 0 10px"}}>{closureTitle}</h2><p style={{color:COLORS.muted}}>Court 1 is unavailable on this date. Please choose another date.</p><button className="cf-btn" style={{background:COLORS.onyx,color:"#fff",padding:"12px 20px",borderRadius:8,marginTop:20}} onClick={()=>{setCalendarViewDate(selectedDate);setShowMonth(true);}}>Choose another date</button></div> : <>
@@ -2903,6 +2914,15 @@ function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [settingsPage,setSettingsPage]=useState(null);
   const [bookingMode, setBookingMode] = useState(null);
+  const [savedMonths,setSavedMonths]=useState(null);
+  const [draftMonths,setDraftMonths]=useState(3);
+  const [windowSaving,setWindowSaving]=useState(false);
+  const [windowMessage,setWindowMessage]=useState("");
+  async function saveBookingWindow(){
+    if(windowSaving||savedMonths===null||draftMonths===savedMonths)return;
+    setWindowSaving(true);setWindowMessage("");
+    try{const {data,error}=await supabaseAdmin.rpc("berry_set_advance_booking_months",{p_months:draftMonths});if(error||data!==draftMonths)throw Error("Save failed");setSavedMonths(data);setWindowMessage("Booking window saved.");}catch{setWindowMessage("Unable to save. Reopen Settings and try again.");}finally{setWindowSaving(false);}
+  }
   const [bookingModeError, setBookingModeError] = useState(false);
   const [draftMode,setDraftMode]=useState(null);
   const [modeSaving,setModeSaving]=useState(false);
@@ -2926,10 +2946,10 @@ function AdminView({ courtId }) {
     let active = true;
     setBookingMode(null);
     setBookingModeError(false);
-    supabaseAdmin.from("berry_booking_settings").select("mode").eq("id", 1).single().then(({ data, error }) => {
+    supabaseAdmin.from("berry_booking_settings").select("mode,advance_booking_months").eq("id", 1).single().then(({ data, error }) => {
       if (!active) return;
       if (error || !data) setBookingModeError(true);
-      else {setBookingMode(data.mode);setDraftMode(data.mode);setModeMessage("");}
+      else {setBookingMode(data.mode);setDraftMode(data.mode);setModeMessage("");setSavedMonths(data.advance_booking_months);setDraftMonths(data.advance_booking_months);setWindowMessage("");}
     }, () => { if (active) setBookingModeError(true); });
     return () => { active = false; };
   }, [adminTab]);
@@ -3370,7 +3390,7 @@ function AdminView({ courtId }) {
           <div className="berry-settings"><header><h2 style={{fontSize:26,margin:"0 0 6px"}}>Settings</h2><p style={{color:COLORS.muted,margin:"0 0 24px"}}>Manage how your court operates.</p></header>
 {!settingsPage?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:16}}>
 {[["booking","Booking preferences","Choose how customers reserve your court.",Calendar,bookingMode==="automatic"?"Automatic booking":bookingMode==="manual_approval"?"Manual payment verification":bookingMode==="admin_only"?"Admin-only booking":"View settings"],["payments","Payment methods","Choose where customers send payments.",CreditCard,"Manage payments"],["hours","Operating hours","Set opening and closing times.",Clock,courtHoursStart+" – "+courtHoursEnd],["closures","Scheduled closures","Plan private events, tournaments and other closures.",Calendar,closures.length+" scheduled"],["maintenance","Maintenance mode","Temporarily limit access to the website.",Lock,courtStatus==="active"?"Off":"Active"]].map(([id,name,description,Icon,status])=><button key={id} type="button" className="cf-btn" onClick={()=>setSettingsPage(id)} style={{display:"flex",flexDirection:"column",alignItems:"stretch",textAlign:"left",gap:12,padding:22,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,minHeight:170,color:COLORS.onyx}}><span style={{display:"grid",placeItems:"center",width:44,height:44,borderRadius:10,background:COLORS.pineLight,color:COLORS.pine}}><Icon size={23}/></span><strong style={{fontSize:17}}>{name}</strong><span style={{fontSize:14,color:COLORS.muted,flex:1}}>{description}</span><span style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid "+COLORS.border,paddingTop:12,fontSize:13}}>{status}<ChevronRight size={16}/></span></button>)}</div>:<button type="button" className="cf-btn" onClick={()=>setSettingsPage(null)} style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",border:"1px solid "+COLORS.border,borderRadius:8,background:"#fff"}}><ChevronLeft size={16}/> All settings</button>}
-{settingsPage==="booking"&&<><section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 760 }}>
+{settingsPage==="booking"&&<><section style={{background:COLORS.card,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:20,marginBottom:24,maxWidth:760}}><h2 style={{fontSize:20,color:COLORS.onyx,margin:"0 0 8px"}}>Advance booking</h2><p style={{fontSize:13,color:COLORS.muted}}>Choose how far ahead customers can reserve. Existing reservations stay unchanged.</p><label style={{display:"block",marginTop:16,fontSize:13}}>Booking window<select disabled={savedMonths===null||bookingModeError||windowSaving} value={draftMonths} onChange={e=>setDraftMonths(Number(e.target.value))} style={{display:"block",marginTop:8,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8,width:"100%",maxWidth:260}}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} {n===1?"month":"months"}</option>)}</select></label><p style={{fontSize:13,color:COLORS.muted,margin:"12px 0"}}>Bookable through {formatJoinDate(addMonths(todayStr(),draftMonths)+"T00:00:00")}</p><button className="cf-btn" disabled={savedMonths===null||bookingModeError||windowSaving||draftMonths===savedMonths} onClick={saveBookingWindow} style={{background:COLORS.onyx,color:"#fff",padding:"10px 14px",borderRadius:8}}>{windowSaving?"Saving…":"Save booking window"}</button>{windowMessage&&<p role="status">{windowMessage}</p>}</section><section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 760 }}>
               <h2 style={{ fontSize: 20, color: COLORS.onyx, margin: "0 0 8px" }}>Booking mode</h2>
               <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Manage how customers reserve your court.</p>
               {bookingModeError ? <p role="alert">Unable to load booking mode. Reopen Settings to retry.</p> : !bookingMode ? <p>Loading current mode...</p> : null}
