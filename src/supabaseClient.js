@@ -8,6 +8,6 @@ function query(table){
  return proxy;
 }
 const blocked=new Proxy({}, {get(_,key){if(key==="then")return (resolve,reject)=>Promise.resolve({data:null,error:unavailable}).then(resolve,reject);return ()=>blocked;}});
-const client={from:query,rpc:async()=>({data:[],error:null}),functions:{invoke:async()=>({data:null,error:unavailable})},auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({error:null}),signInWithPassword:async()=>({error:unavailable}),signUp:async()=>({error:unavailable}),resetPasswordForEmail:async()=>({error:unavailable}),updateUser:async()=>({error:unavailable})},storage:{from:()=>blocked}};
+const client={from:query,rpc:async()=>({data:[],error:null}),functions:{invoke:async(name,options)=>name==="berry-review-manual-payment"&&options?.body?.action==="list"?({data:{success:true,payments:[]},error:null}):({data:null,error:unavailable})},auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({error:null}),signInWithPassword:async()=>({error:unavailable}),signUp:async()=>({error:unavailable}),resetPasswordForEmail:async()=>({error:unavailable}),updateUser:async()=>({error:unavailable})},storage:{from:()=>blocked}};
 export const supabase=client;
 export const supabaseAdmin=client;
