@@ -957,14 +957,15 @@ function CustomerApp() {
         setDayClosure({ fullDay: true, reason: fullDayRow.reason, partialHours: new Set() });
       } else {
         const partialHours = new Set();
+        const hourReasons = {};
         const reasons = [];
         closureRows.forEach((c) => {
           const startH = parseInt(c.start_time.slice(0, 2), 10);
           const endH = parseInt(c.end_time.slice(0, 2), 10);
-          for (let h = startH; h < endH; h++) partialHours.add(h);
+          for (let h = startH; h < endH; h++) {partialHours.add(h);hourReasons[h]=hourReasons[h]?hourReasons[h]+" / "+c.reason:c.reason;}
           reasons.push(c.reason);
         });
-        setDayClosure({ fullDay: false, reason: reasons.join("; "), partialHours });
+        setDayClosure({ fullDay: false, reason: reasons.join("; "), partialHours, hourReasons });
       }
     }
   }
@@ -2336,6 +2337,8 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
     return "available";
   }
 
+  const closureTitle = {"Private event":"Closed for a private event","Exclusive booking":"Reserved for an exclusive booking","Tournament":"Tournament in progress","Open play":"Reserved for open play","Maintenance":"Court under maintenance","Holiday":"Closed for the holiday"}[dayClosure?.reason] || "Court temporarily closed";
+  if (bookingRestricted) return <div role="status" style={{padding:"100px 24px",maxWidth:540,margin:"0 auto",textAlign:"center"}}><Lock size={36} color={restrictionLabel==="Booking access banned"?"#a43832":COLORS.muted}/><h1 style={{fontFamily:"var(--font-display)",fontSize:26,margin:"20px 0 12px",color:COLORS.onyx}}>{restrictionLabel}</h1><p style={{color:COLORS.muted,lineHeight:1.6}}>{restrictionMessage}</p><p style={{color:COLORS.muted}}>View your account for details.</p></div>;
   if (courtSettings?.status === "maintenance_booking") {
     return (
       <div style={{ padding: "100px 32px", maxWidth: 480, margin: "0 auto", textAlign: "center" }}>
@@ -2425,15 +2428,8 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
 
       <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 12 }}>{formatHourLabel(startHour)} – {formatHourLabel(endHour)} | ₱300/hour</p>
 
-      {dayClosure && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, background: STATUS.unavailable.bg, border: `1px solid ${STATUS.unavailable.border}`, borderRadius: 8, padding: "10px 14px", marginBottom: 16 }}>
-          <Lock size={14} color={STATUS.unavailable.text} />
-          <span style={{ fontSize: 13, color: STATUS.unavailable.text }}>
-            {dayClosure.fullDay ? "Court closed for the day" : "Court closed during selected hours"} — Reason: {dayClosure.reason}
-          </span>
-        </div>
-      )}
-
+      {dayClosure?.fullDay ? <div role="status" style={{padding:"70px 20px",textAlign:"center"}}><Calendar size={36} color={COLORS.muted}/><h2 style={{fontFamily:"var(--font-display)",fontSize:26,color:COLORS.onyx,margin:"18px 0 10px"}}>{closureTitle}</h2><p style={{color:COLORS.muted}}>Court 1 is unavailable on this date. Please choose another date.</p><button className="cf-btn" style={{background:COLORS.onyx,color:"#fff",padding:"12px 20px",borderRadius:8,marginTop:20}} onClick={()=>{setCalendarViewDate(selectedDate);setShowMonth(true);}}>Choose another date</button></div> : <>
+      {dayClosure && <div role="status" style={{padding:16,background:"#f0f3f2",borderRadius:10,marginBottom:16}}><strong>Scheduled court activity</strong><p style={{color:COLORS.muted,margin:"6px 0 0"}}>{dayClosure.reason} · Other available hours can still be booked.</p></div>}
       {isPastDate && !dayClosure && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, background: STATUS.comingSoon.bg, border: `1px solid ${STATUS.comingSoon.border}`, borderRadius: 8, padding: "10px 14px", marginBottom: 16 }}>
           <span style={{ fontSize: 13, color: COLORS.muted }}>This date has already passed.</span>
@@ -2451,15 +2447,15 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
             {slots.map(slot => {
               const status = cellStatus(slot);
               return <tr key={slot.id}><th scope="row">{slot.label}</th>
-                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + STATUS[status].label} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
+                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + (dayClosure?.hourReasons?.[slot.hour]||STATUS[status].label)} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{dayClosure?.partialHours?.has(slot.hour)?(dayClosure.hourReasons?.[slot.hour]||"Closed"):STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
               </tr>;
             })}
           </tbody>)}
         </table>
       </div>
-      <div className="berry-future"><Lock size={15}/> Courts 2–5 are reserved for future expansion.</div>
+      <div className="berry-future"><Lock size={15}/> Courts 2–5 are reserved for future expansion.</div></>}
     </div>
-    <aside className="berry-summary">
+    {!dayClosure?.fullDay&&<aside className="berry-summary">
       <span className="berry-kicker">YOUR RESERVATION</span>
       <h3>Game on.</h3>
       <p>Court 01 · {formatDateLabel(selectedDate)}</p>
@@ -2470,7 +2466,7 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
       <div className="berry-total"><span>Estimated total</span><strong>₱{basePrice}</strong></div>
       <button type="button" className="berry-continue" disabled={bookingRestricted||!selected.length} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
       <small>Final amount may vary depending on payment method.</small>
-    </aside>
+    </aside>}
     </div>
     </section>
     </div>
