@@ -3927,6 +3927,7 @@ function FeedbackWidget() {
 
 function PaymentSettings() {
   const [channels, setChannels] = useState([]);
+  const [expanded,setExpanded]=useState(null);
   const [minutes, setMinutes] = useState("15");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -3979,15 +3980,15 @@ function PaymentSettings() {
     finally {setBusy("");}
   }
   const panel = {background:"#fff",border:`1px solid ${COLORS.border}`,borderRadius:10,padding:16,marginBottom:16};
-  return <details style={{...panel,maxWidth:560}}>
-    <summary style={{fontSize:18,fontWeight:700,color:COLORS.onyx,cursor:"pointer"}}>Payment methods</summary>
+  return <div style={{maxWidth:900,width:"100%"}}>
     <p style={{fontSize:13,color:COLORS.muted}}>Manage where customers send manual payments. These settings do not activate manual booking.</p>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {loading ? <p>Loading payment settings...</p> : !ready ? <button className="cf-btn" onClick={load}>Retry</button> : <>
-      {channels.map(c => <details key={c.id} style={panel}>
-        <summary style={{cursor:"pointer",fontWeight:700,color:COLORS.onyx,padding:"4px 0"}}>{c.label} <span style={{fontSize:12,fontWeight:400,color:COLORS.muted}}> — {c.enabled?"Enabled (save to apply changes)":"Disabled"}</span></summary><div style={{marginTop:16}}>
-        <label style={{display:"flex",gap:8,alignItems:"center",marginBottom:12}}><input type="checkbox" checked={c.enabled} disabled={!!busy} onChange={e=>edit(c.id,"enabled",e.target.checked)}/> Accept payments</label>
+      {channels.map(c => <section key={c.id} style={{...panel,padding:20}}>
+<div style={{display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}><div style={{width:46,height:46,borderRadius:12,background:COLORS.pineLight,color:COLORS.pine,display:"grid",placeItems:"center"}}><CreditCard size={23}/></div><div style={{flex:1,minWidth:120}}><strong style={{fontSize:16}}>{c.label}</strong><div style={{fontSize:13,color:COLORS.muted,marginTop:4}}>{c.enabled?"Enabled (save to apply edits)":"Disabled"}</div></div><button type="button" className="cf-btn" disabled={!!busy} aria-expanded={expanded===c.id} style={{border:"1px solid "+COLORS.border,borderRadius:8,padding:"10px 16px",background:"#fff",color:COLORS.onyx}} onClick={()=>setExpanded(expanded===c.id?null:c.id)}>{expanded===c.id?"Close":"Configure"}</button></div>
+{expanded===c.id&&<div style={{marginTop:20,borderTop:"1px solid "+COLORS.border,paddingTop:20}}>
+<label style={{display:"flex",gap:8,alignItems:"center",marginBottom:12}}><input type="checkbox" checked={c.enabled} disabled={!!busy} onChange={e=>edit(c.id,"enabled",e.target.checked)}/> Accept payments</label>
         {[["label","Payment method name",80],["account_name","Account holder name",150],["account_number","Account number",100]].map(([key,label,max])=><label key={key} style={{display:"block",marginBottom:12}}><span className="cf-label">{label}</span><input className="cf-input" style={{width:"100%",boxSizing:"border-box"}} maxLength={max} disabled={!!busy} value={c[key]||""} onChange={e=>edit(c.id,key,e.target.value)}/></label>)}
         <PaymentQrControl path={c.qr_path} disabled={!!busy} onChange={(action,file)=>changeQr(c.id,action,file)}/><details style={{margin:"16px 0",borderTop:`1px solid ${COLORS.border}`,paddingTop:12}}><summary style={{cursor:"pointer",fontWeight:600,marginBottom:12}}>Advanced settings — fees and instructions</summary><label style={{display:"block",marginBottom:12}}><span className="cf-label">Payment instructions</span><textarea className="cf-input" style={{width:"100%",boxSizing:"border-box",minHeight:80}} maxLength={2000} disabled={!!busy} value={c.instructions||""} onChange={e=>edit(c.id,"instructions",e.target.value)}/></label>
         <section style={{borderTop:"1px solid "+COLORS.border,paddingTop:12,marginBottom:16}}>
@@ -4004,13 +4005,13 @@ function PaymentSettings() {
           {c.fee_type!=="none"&&<p style={{fontSize:12,color:COLORS.muted}}>Applies to new reservations only.</p>}
         </section></details>
         <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8,background:COLORS.onyx,color:"#fff"}} disabled={!!busy || !c.label.trim() || (c.enabled && (!c.account_name?.trim() || (!c.account_number?.trim() && !c.qr_path)))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
-      </div></details>)}
+      </div>}</section>)}
       <section style={panel}>
         <label style={{display:"block"}}><strong>Payment submission time limit</strong><p style={{fontSize:13,color:COLORS.muted}}>How long customers have to send payment and submit proof.</p><input className="cf-input" type="number" min={5} max={60} step={1} value={minutes} disabled={!!busy} onChange={e=>{setMinutes(e.target.value);setNotice("");}}/> minutes</label>
         <button className="cf-btn" style={{marginTop:12,padding:"10px 14px",borderRadius:8}} disabled={!!busy || !Number.isInteger(Number(minutes)) || Number(minutes)<5 || Number(minutes)>60} onClick={()=>save("deadline",{action:"deadline",minutes:Number(minutes)})}>{busy==="deadline"?"Saving...":"Save time limit"}</button>
       </section>
     </>}
-  </details>;
+  </div>;
 }
 
 function PaymentQrControl({path,disabled,onChange}) {
@@ -4045,7 +4046,7 @@ function PaymentQrControl({path,disabled,onChange}) {
     {(preview||savedUrl)&&<img src={preview||savedUrl} alt={file?"New QR code preview":"Saved payment QR code"} style={{display:"block",maxWidth:"100%",width:200,maxHeight:240,objectFit:"contain",margin:"12px 0"}} onError={()=>setError("Image preview unavailable. Check the file or reopen Settings.")}/>}
     <p style={{fontSize:12,color:COLORS.muted}}>{file?"New image — not saved":path?"QR code saved":"No QR code configured"}</p>
     {error&&<p role="alert">{error}</p>}
-    <label style={{display:"block",fontSize:13,marginBottom:8}}>{path?"Choose replacement image":"Choose QR image"}<input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled} onChange={choose} style={{display:"block",maxWidth:"100%",marginTop:8}}/></label>
+    <label style={{display:"block",fontSize:13,marginBottom:8}}><span style={{display:"inline-block",border:"1px solid "+COLORS.border,borderRadius:8,padding:"10px 16px",cursor:disabled?"not-allowed":"pointer",background:"#fff"}}>{path?"Replace QR image":"Choose QR image"}</span><input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled} onChange={choose} style={{position:"absolute",width:1,height:1,opacity:0}}/></label>
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
       {file&&<><button className="cf-btn" disabled={disabled} onClick={async()=>{if(await onChange("upload",file)){clear();setError("");}}}>Save QR code</button><button className="cf-btn" disabled={disabled} onClick={clear}>Cancel image</button></>}
       {path&&!file&&<button className="cf-btn" disabled={disabled} onClick={()=>setConfirmRemove(true)}>Remove QR code</button>}
