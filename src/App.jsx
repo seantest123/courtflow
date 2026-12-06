@@ -2905,6 +2905,7 @@ function RevenueReports({courtId}) {
 
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
+  const [settingsPage,setSettingsPage]=useState(null);
   const [bookingMode, setBookingMode] = useState(null);
   const [bookingModeError, setBookingModeError] = useState(false);
   const [draftMode,setDraftMode]=useState(null);
@@ -3262,7 +3263,7 @@ function AdminView({ courtId }) {
           <button type="button"
             key={t.id}
             aria-current={adminTab===t.id?"page":undefined}
-            onClick={() => setAdminTab(t.id)}
+            onClick={() => {setSettingsPage(null);setAdminTab(t.id);}}
             style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? COLORS.pineLight : "transparent", color: adminTab === t.id ? COLORS.pine : COLORS.muted, fontSize: 14 }}
           >
             <t.icon size={16} />
@@ -3370,8 +3371,10 @@ function AdminView({ courtId }) {
         {adminTab === "requests" && <PaymentVerification customers={customers} courtId={courtId} />}
         {adminTab === "feedback" && <FeedbackInbox />}
         {adminTab === "settings" && (
-          <div className="berry-settings"><header><h2 style={{fontSize:26,margin:"0 0 6px"}}>Settings</h2><p style={{color:COLORS.muted,margin:"0 0 24px"}}>Manage reservation policies, payment methods and court operations.</p></header><details className="berry-settings-group" open><summary><strong>Booking preferences</strong><span>Reservation workflow and confirmation mode</span></summary><div className="berry-settings-body">
-            <section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 760 }}>
+          <div className="berry-settings"><header><h2 style={{fontSize:26,margin:"0 0 6px"}}>Settings</h2><p style={{color:COLORS.muted,margin:"0 0 24px"}}>Manage how your court operates.</p></header>
+{!settingsPage?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:16}}>
+{[["booking","Booking preferences","Choose how customers reserve your court.",Calendar,bookingMode==="automatic"?"Automatic booking":bookingMode==="manual_approval"?"Manual payment verification":bookingMode==="admin_only"?"Admin-only booking":"View settings"],["payments","Payment methods","Choose where customers send payments.",CreditCard,"Manage payments"],["hours","Operating hours","Set opening and closing times.",Clock,courtHoursStart+" – "+courtHoursEnd],["closures","Scheduled closures","Plan private events, tournaments and other closures.",Calendar,closures.length+" scheduled"],["maintenance","Maintenance mode","Temporarily limit access to the website.",Lock,courtStatus==="active"?"Off":"Active"]].map(([id,name,description,Icon,status])=><button key={id} type="button" className="cf-btn" onClick={()=>setSettingsPage(id)} style={{display:"flex",flexDirection:"column",alignItems:"stretch",textAlign:"left",gap:12,padding:22,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,minHeight:170,color:COLORS.onyx}}><span style={{display:"grid",placeItems:"center",width:44,height:44,borderRadius:10,background:COLORS.pineLight,color:COLORS.pine}}><Icon size={23}/></span><strong style={{fontSize:17}}>{name}</strong><span style={{fontSize:14,color:COLORS.muted,flex:1}}>{description}</span><span style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid "+COLORS.border,paddingTop:12,fontSize:13}}>{status}<ChevronRight size={16}/></span></button>)}</div>:<button type="button" className="cf-btn" onClick={()=>setSettingsPage(null)} style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",border:"1px solid "+COLORS.border,borderRadius:8,background:"#fff"}}><ChevronLeft size={16}/> All settings</button>}
+{settingsPage==="booking"&&<><section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 760 }}>
               <h2 style={{ fontSize: 20, color: COLORS.onyx, margin: "0 0 8px" }}>Booking mode</h2>
               <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Manage how customers reserve your court.</p>
               {bookingModeError ? <p role="alert">Unable to load booking mode. Reopen Settings to retry.</p> : !bookingMode ? <p>Loading current mode...</p> : null}
@@ -3389,10 +3392,9 @@ function AdminView({ courtId }) {
               {modeMessage&&<p role="status">{modeMessage}</p>}
               <button className="cf-btn" disabled={modeSaving||bookingModeError||!bookingMode||!draftMode||draftMode===bookingMode} onClick={saveBookingMode} style={{background:COLORS.onyx,color:"#fff",padding:"10px 14px",borderRadius:8,opacity:modeSaving||bookingModeError||draftMode===bookingMode?0.5:1}}>{modeSaving?"Saving...":"Save booking mode"}</button>
             </section>
-            </div></details><details className="berry-settings-group"><summary><strong>Payment methods</strong><span>Receiving accounts, QR codes, processing fees and deadlines</span></summary><div className="berry-settings-body"><PaymentSettings /></div></details><details className="berry-settings-group"><summary><strong>Court management</strong><span>Operating hours, maintenance and scheduled closures</span></summary><div className="berry-settings-body">
-            <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 20 }}>Availability and closures</h2>
-
-            <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 640 }}>
+            </>}
+{settingsPage==="payments"&&<><h3 style={{marginBottom:16}}>Payment methods</h3><PaymentSettings/></>}
+{settingsPage==="hours"&&<><div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 640 }}>
               <p className="cf-label">Operating hours</p>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
                 <input className="cf-input" type="time" value={courtHoursStart} onChange={(e) => setCourtHoursStart(e.target.value)} />
@@ -3410,7 +3412,8 @@ function AdminView({ courtId }) {
               <p style={{ fontSize: 11, color: COLORS.muted, marginTop: 8 }}>Changes apply immediately to the homepage calendar.</p>
             </div>
 
-            <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 20, maxWidth: 640 }}>
+            </>}
+{settingsPage==="maintenance"&&<><div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 20, maxWidth: 640 }}>
               <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, margin: "0 0 12px" }}>Maintenance mode</p>
               {[
                 { value: "active", label: "Off", desc: "Site operates normally." },
@@ -3431,7 +3434,8 @@ function AdminView({ courtId }) {
               ))}
             </div>
 
-            <h3 style={{margin:"24px 0 12px"}}>Scheduled closures</h3>{closures.length===0&&<p style={{color:COLORS.muted}}>No scheduled closures.</p>}
+            </>}
+{settingsPage==="closures"&&<><h3 style={{margin:"24px 0 12px"}}>Scheduled closures</h3>{closures.length===0&&<p style={{color:COLORS.muted}}>No scheduled closures.</p>}
             {closures.map((c) => {
               const label =
                 c.type === "recurring_weekly"
@@ -3508,7 +3512,7 @@ function AdminView({ courtId }) {
                 <Plus size={14} /> Add closure
               </button>
             )}
-            </div></details>
+            </>}
           </div>
         )}
       </main>
