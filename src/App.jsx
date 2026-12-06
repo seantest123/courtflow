@@ -3518,13 +3518,13 @@ function AdminView({ courtId }) {
 }
 
 function AdminApp() {
-  const [checking, setChecking] = useState(true);
-  const [authorized, setAuthorized] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [authorized, setAuthorized] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [courtId, setCourtId] = useState(null);
+  const [courtId, setCourtId] = useState("preview-court");
 
   async function checkAdmin(userId) {
     const { data } = await supabaseAdmin.from("users").select("is_admin").eq("id", userId).single();
@@ -3626,7 +3626,7 @@ function AdminApp() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 32px", borderBottom: `1px solid ${COLORS.border}` }}>
         <div style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, letterSpacing: 0.5 }}>The Berry Smash admin</div>
         <button className="cf-btn" onClick={handleAdminLogout} style={{ background: "none", fontSize: 13, color: COLORS.muted }}>
-          Log out
+          Design preview
         </button>
       </div>
       <style>{`
@@ -4214,7 +4214,7 @@ export default function App() {
     <BrowserRouter>
       <div style={{padding:"10px 16px",background:"var(--brand-primary)",color:"#fff",display:"flex",gap:16,flexWrap:"wrap",alignItems:"center",fontSize:13}}><strong>Design preview · No live transactions</strong><a style={{color:"white"}} href={"/"+window.location.search}>Customer website</a><a style={{color:"white"}} href={"/admin"+window.location.search}>Admin dashboard</a></div>
       <Routes>
-        <Route path="/admin/*" element={<AdminView courtId="preview-court" />} />
+        <Route path="/admin/*" element={<AdminApp />} />
         <Route path="/payment-return" element={<PaymentReturn />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/*" element={<CustomerApp />} />
