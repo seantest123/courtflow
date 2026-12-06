@@ -9,6 +9,7 @@ import { supabase, supabaseAdmin } from "./supabaseClient";
 // Brand + status colors now live as CSS custom properties in index.css
 // (:root) so the palette can be themed from one place. Keys/shape unchanged
 // so nothing that reads COLORS.xxx / STATUS.xxx elsewhere needs to change.
+const previewFetch = async () => { throw new Error("Design preview — network actions disabled"); };
 const COLORS = {
   onyx: "var(--brand-ink)",
   ivory: "var(--brand-cream)",
@@ -1165,7 +1166,7 @@ function CustomerApp() {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) throw new Error("Sign in required");
-    const res = await fetch(
+    const res = await previewFetch(
       "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking-v2",
       {
         method: "POST",
@@ -1230,7 +1231,7 @@ function CustomerApp() {
       const token = sessionData.session?.access_token;
       let result;
       try {
-        const res = await fetch(
+        const res = await previewFetch(
           "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/pay-with-balance",
           {
             method: "POST",
@@ -1278,7 +1279,7 @@ function CustomerApp() {
 
     let result;
     try {
-      const res = await fetch(
+      const res = await previewFetch(
         "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/create-payment-v2",
         {
           method: "POST",
@@ -2526,7 +2527,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   }, [rescheduleId, rescheduleDate, courtId]);
 
   function notifyStatusEmail(payload) {
-    fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/send-status-email", {
+    previewFetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/send-status-email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -2544,7 +2545,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
 
     let result;
     try {
-      const res = await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/convert-to-balance", {
+      const res = await previewFetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/convert-to-balance", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ slotId: booking.id }),
@@ -3192,7 +3193,7 @@ function AdminView({ courtId }) {
     }
     const email = booking.bookings?.users?.email;
     if (email) {
-      fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/send-status-email", {
+      previewFetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/send-status-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -3693,7 +3694,7 @@ function PaymentReturn() {
           setMessage("Sign in to check your booking. Do not pay again until the payment status is resolved.");
           return;
         }
-        const res = await fetch(
+        const res = await previewFetch(
           "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking-v2",
           {
             method: "POST",
@@ -4211,11 +4212,12 @@ function FeedbackInbox() {
 export default function App() {
   return (
     <BrowserRouter>
+      <div style={{padding:"10px 16px",background:"var(--brand-primary)",color:"#fff",display:"flex",gap:16,flexWrap:"wrap",alignItems:"center",fontSize:13}}><strong>Design preview · No live transactions</strong><a style={{color:"white"}} href={"/"+window.location.search}>Customer website</a><a style={{color:"white"}} href={"/admin"+window.location.search}>Admin dashboard</a></div>
       <Routes>
-        <Route path="/admin/*" element={<AdminApp />} />
+        <Route path="/admin/*" element={<AdminView courtId="preview-court" />} />
         <Route path="/payment-return" element={<PaymentReturn />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/*" element={<><CustomerApp /><FeedbackWidget /></>} />
+        <Route path="/*" element={<CustomerApp />} />
       </Routes>
     </BrowserRouter>
   );
