@@ -2429,7 +2429,7 @@ function HomeView({ bookingRestricted, restrictionLabel, restrictionMessage, bal
         <div style={{ display: "flex", alignItems: "center", gap: 8, background: STATUS.unavailable.bg, border: `1px solid ${STATUS.unavailable.border}`, borderRadius: 8, padding: "10px 14px", marginBottom: 16 }}>
           <Lock size={14} color={STATUS.unavailable.text} />
           <span style={{ fontSize: 13, color: STATUS.unavailable.text }}>
-            {dayClosure.fullDay ? "Closed" : "Partially closed"}: {dayClosure.reason}
+            {dayClosure.fullDay ? "Court closed for the day" : "Court closed during selected hours"} — Reason: {dayClosure.reason}
           </span>
         </div>
       )}
@@ -3489,9 +3489,13 @@ function AdminView({ courtId }) {
                 )}
 
                 <label className="cf-label">Reason (shown to customers)</label>
-                <input className="cf-input" style={{ marginBottom: 12 }} value={newClosureReason} onChange={(e) => setNewClosureReason(e.target.value)} placeholder="Closed for maintenance" />
+                <select className="cf-input" aria-label="Public reason for closure" style={{ marginBottom: 12 }} value={newClosureReason} onChange={(e) => setNewClosureReason(e.target.value)}>
+                  <option value="">Select a reason</option>
+                  {["Private event", "Exclusive booking", "Tournament", "Open play", "Maintenance", "Holiday", "Other"].map(reason => <option key={reason} value={reason}>{reason}</option>)}
+                </select>
+                {newClosureReason && <p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Public notice: Court closed {newClosureType==="partial_time"?"during selected hours":"for the day"} due to: {newClosureReason}.</p>}
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="cf-btn" onClick={addClosure} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
+                  <button className="cf-btn" disabled={!newClosureReason} onClick={addClosure} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
                     Add closure
                   </button>
                   <button className="cf-btn" onClick={() => setNewClosureOpen(false)} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
