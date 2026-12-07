@@ -2910,6 +2910,34 @@ function RevenueReports({courtId}) {
   </div>;
 }
 
+function AdminEvents({courtId}) {
+  const initial=()=>({title:"",description:"",event_type:"open_play",event_date:todayStr(),start_time:"08:00",end_time:"10:00",capacity:24,reserve_court:true,registration_mode:"free",fee:"",award_vip:false,vip_points:1});
+  const [form,setForm]=useState(initial),[view,setView]=useState("upcoming"),[events,setEvents]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  const lock=useRef(false);
+  const change=(key,value)=>setForm(f=>({...f,[key]:value}));
+  async function load(){setLoading(true);const {data,error}=await supabaseAdmin.from("berry_events").select("*").eq("court_id",courtId).order("event_date");if(error)setError(error.message);else setEvents(data||[]);setLoading(false);}
+  useEffect(()=>{load();},[courtId]);
+  async function publish(id){if(lock.current||!window.confirm("Publish this event? Reserved court hours will become unavailable for regular bookings."))return;lock.current=true;setBusy(true);setError("");try{const {error}=await supabaseAdmin.rpc("berry_publish_event",{p_id:id});if(error)throw error;setView("upcoming");await load();}catch(e){setError(e.message||"Unable to publish.");}finally{lock.current=false;setBusy(false);}}
+  async function save(e){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setError("");try{const {error}=await supabaseAdmin.rpc("berry_save_event_draft",{p_event:{...form,court_id:courtId,capacity:Number(form.capacity),fee:form.registration_mode==="paid"?Number(form.fee):0,vip_points:form.award_vip?Number(form.vip_points):0}});if(error)throw error;setForm(initial());setView("drafts");await load();}catch(e){setError(e.message||"Unable to save draft.");}finally{lock.current=false;setBusy(false);}}
+  const panel={background:COLORS.card,border:"1px solid "+COLORS.border,borderRadius:12,padding:20};
+  const primary={background:COLORS.pine,color:"#fff",padding:"11px 16px",borderRadius:8};
+  const secondary={background:COLORS.card,color:COLORS.text,border:"1px solid "+COLORS.border,padding:"10px 14px",borderRadius:8};
+  const fields={display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:16};
+  const field=(label,key,type="text",extra={})=><label style={{display:"grid",gap:6,fontSize:14}}>{label}<input className="cf-input" type={type} value={form[key]} onChange={e=>change(key,e.target.value)} required {...extra}/></label>;
+  const visible=events.filter(e=>view==="drafts"?e.status==="draft":view==="upcoming"?e.status==="published"&&e.event_date>=todayStr():e.status==="completed"||e.status==="cancelled"||(e.status==="published"&&e.event_date<todayStr()));
+  return <section style={{maxWidth:960,display:"grid",gap:20}}>
+    <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Events</h2><p style={{margin:0,color:COLORS.muted}}>Plan and manage court events.</p></div>{view!=="create"&&<button className="cf-btn" style={primary} onClick={()=>{setError("");setView("create");}}>+ Create event</button>}</header>
+    {error&&<p role="alert" style={{color:COLORS.danger,margin:0}}>{error}</p>}
+    {view==="create"?<form onSubmit={save} style={{display:"grid",gap:16}}>
+      <section style={panel}><h3 style={{marginTop:0}}>Event details</h3><div style={fields}>{field("Event name","title","text",{maxLength:160})}<label style={{display:"grid",gap:6}}>Event type<select className="cf-input" value={form.event_type} onChange={e=>change("event_type",e.target.value)}>{[["open_play","Open play"],["tournament","Tournament"],["coaching_clinic","Coaching clinic"],["community","Community event"],["promotional","Promotional event"],["other","Other"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div><label style={{display:"grid",gap:6,marginTop:16}}>Description<textarea className="cf-input" rows={4} value={form.description} onChange={e=>change("description",e.target.value)}/></label></section>
+      <section style={panel}><h3 style={{marginTop:0}}>Schedule</h3><div style={fields}>{field("Date","event_date","date",{min:todayStr()})}{field("Start time","start_time","time",{step:3600})}{field("End time","end_time","time",{step:3600})}</div><label style={{display:"flex",gap:10,alignItems:"center",marginTop:18}}><input type="checkbox" checked={form.reserve_court} onChange={e=>change("reserve_court",e.target.checked)}/> Reserve the court for this event</label><p style={{color:COLORS.muted,fontSize:13}}>Court hours are blocked only when the event is published.</p></section>
+      <section style={panel}><h3 style={{marginTop:0}}>Registration</h3><div style={fields}>{field("Maximum participants","capacity","number",{min:1,step:1})}<label style={{display:"grid",gap:6}}>Registration type<select className="cf-input" value={form.registration_mode} onChange={e=>change("registration_mode",e.target.value)}><option value="free">Free registration</option><option value="paid">Paid registration</option><option value="announcement">Announcement only</option></select></label>{form.registration_mode==="paid"&&field("Fee per participant (₱)","fee","number",{min:0.01,step:0.01})}</div><p style={{color:COLORS.muted,fontSize:13}}>Online registration and payments are not enabled yet.</p></section>
+      <section style={panel}><h3 style={{marginTop:0}}>VIP rewards</h3><label style={{display:"flex",gap:10,alignItems:"center"}}><input type="checkbox" checked={form.award_vip} onChange={e=>change("award_vip",e.target.checked)}/> Award VIP points for this event</label>{form.award_vip&&<div style={{marginTop:16,maxWidth:240}}>{field("Points per participant","vip_points","number",{min:1,step:1})}</div>}</section>
+      <div style={{display:"flex",gap:12,justifyContent:"flex-end",flexWrap:"wrap"}}><button type="button" className="cf-btn" style={secondary} disabled={busy} onClick={()=>setView("drafts")}>Back</button><button className="cf-btn" style={primary} disabled={busy||!courtId}>{busy?"Saving…":"Save draft"}</button></div>
+    </form>:<><nav aria-label="Event status" style={{display:"flex",gap:8,flexWrap:"wrap"}}>{[["upcoming","Upcoming events"],["drafts","Drafts"],["past","Past events"]].map(([v,l])=><button key={v} className="cf-btn" aria-pressed={view===v} style={view===v?primary:secondary} onClick={()=>{setView(v);setError("");}}>{l}</button>)}</nav><div style={panel}>{loading?<p>Loading events…</p>:visible.length===0?<p style={{color:COLORS.muted,textAlign:"center",padding:24}}>No {view==="drafts"?"draft":view} events yet.</p>:visible.map(e=><article key={e.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",padding:"16px 0",borderBottom:"1px solid "+COLORS.border}}><div><strong>{e.title}</strong><p style={{margin:"6px 0",color:COLORS.muted,fontSize:14}}>{e.event_date} · {e.start_time.slice(0,5)}–{e.end_time.slice(0,5)} · {e.capacity} participants</p><span style={{fontSize:13}}>{e.registration_mode==="paid"?"Paid":e.registration_mode==="free"?"Free":"Announcement only"}</span></div>{e.status==="draft"&&<button className="cf-btn" style={primary} disabled={busy||e.registration_mode!=="announcement"} onClick={()=>publish(e.id)}>{e.registration_mode==="announcement"?"Publish event":"Registration pending"}</button>}</article>)}</div></>}
+  </section>;
+}
+
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [settingsPage,setSettingsPage]=useState(null);
@@ -3266,6 +3294,7 @@ function AdminView({ courtId }) {
     { id: "dashboard", label: "Overview", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ListChecks },
     { id: "requests", label: "Payments", icon: ListChecks },
+    { id: "events", label: "Events", icon: Calendar },
     { id: "reports", label: "Reports", icon: ListChecks },
     { id: "customers", label: "Customers", icon: Users },
     { id: "feedback", label: "Feedback", icon: MessageSquare },
@@ -3381,6 +3410,7 @@ function AdminView({ courtId }) {
           </div>
         )}
 
+        {adminTab === "events" && <AdminEvents courtId={courtId} />}
         {adminTab === "reports" && <RevenueReports courtId={courtId} />}
         {adminTab === "customers" && <CustomerDirectory customers={customers} search={customerSearch} setSearch={setCustomerSearch} saveNote={saveCustomerNote} savingNoteId={savingNoteId} onChanged={loadCustomers} />}
 
