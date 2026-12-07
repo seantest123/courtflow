@@ -4241,6 +4241,35 @@ function FeedbackInbox() {
     } catch { setReadError("Unable to save read status. Reopen the message to retry."); }
   }
   const selected = rows.find(row => row.id === opened);
+  const [response,setResponse]=useState("");
+  const [replyState,setReplyState]=useState({status:"loading",record:null});
+  const [replyRefresh,setReplyRefresh]=useState(0);
+  const [replyError,setReplyError]=useState("");
+  const replyLock=useRef(false);
+  useEffect(()=>{
+    setResponse("");setReplyError("");
+  },[opened]);
+  useEffect(()=>{
+    let active=true;setReplyState({status:"loading",record:null});
+    if(!opened)return;
+    supabaseAdmin.from("berry_feedback_replies").select("id,message,status,created_at,accepted_at,recipient").eq("feedback_id",opened).maybeSingle().then(({data,error})=>{
+      if(active)setReplyState({status:error?"error":"ready",record:error?null:data});
+    }).catch(()=>{if(active)setReplyState({status:"error",record:null});});
+    return()=>{active=false;};
+  },[opened,replyRefresh]);
+  const canReply=!!selected?.email&&replyState.status==="ready"&&!replyState.record;
+  async function sendReply(){
+    if(replyLock.current||!canReply||!response.trim())return;
+    if(!confirm("Send this response to "+selected.email+"?"))return;
+    replyLock.current=true;setReplyError("");setReplyState(v=>({...v,status:"sending"}));
+    try{
+      const {data,error}=await supabaseAdmin.functions.invoke("berry-reply-feedback",{body:{feedback_id:selected.id,message:response.trim()}});
+      if(error||data?.success!==true)throw Error("Unconfirmed");
+      setResponse("");
+    }catch{setReplyError("Sending could not be confirmed. Check the recorded status before attempting another response.");}
+    finally{replyLock.current=false;setReplyRefresh(v=>v+1);}
+  }
+
   const [attachments, setAttachments] = useState({ id: null, urls: [], status: "idle" });
   useEffect(() => {
     let active = true;
@@ -4261,12 +4290,21 @@ function FeedbackInbox() {
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16 }}><div><h2 style={{ fontSize: 26, color: COLORS.onyx, margin: "0 0 6px" }}>Feedback inbox</h2><p style={{margin:0,color:COLORS.muted,fontSize:13}}>Review customer concerns, suggestions and submitted images.</p></div><button type="button" style={buttonStyle} disabled={status === "loading"} onClick={() => setRefresh(v => v + 1)}>Refresh</button></div>
     {status==="ready"&&<div className="berry-hub-metrics" style={{marginBottom:20}}>{[["Recent submissions",rows.length],["Unread",rows.filter(r=>!r.read_at).length],["Reported problems",rows.filter(r=>r.category==="problem").length]].map(([label,value])=><div key={label} style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18}}><div style={{fontSize:12,color:COLORS.muted}}>{label}</div><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div>}
     {readError && <p role="alert" style={{ color: COLORS.danger, fontSize: 13 }}>{readError}</p>}
-    {selected && <StudioModal title="Customer feedback" onClose={()=>setOpened(null)}>
+    {selected && <StudioModal title="Customer feedback" busy={replyState.status==="sending"} onClose={()=>{if(!response.trim()||confirm("Discard your unsent response?"))setOpened(null);}}>
 
       <h3 style={{ color: COLORS.onyx, margin: "20px 0 8px" }}>{categories[selected.category]?.label || "Feedback"}</h3>
       <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 13, color: COLORS.muted }}><strong>{selected.email || "Anonymous"}</strong><time dateTime={selected.created_at}>{formatTime(selected.created_at)}</time></div>
       <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.7, borderTop: `1px solid ${COLORS.border}`, paddingTop: 16 }}>{selected.message}</p>
       {!!selected.attachment_paths?.length && <section style={{ borderTop: `1px solid ${COLORS.border}`, paddingTop: 12 }}><strong style={{ fontSize: 13 }}>Attachments ({selected.attachment_paths.length})</strong>{attachments.id === opened && <><div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>{attachments.urls.map((url,index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" style={{ color: COLORS.pine, fontSize: 12 }}><img src={url} alt={`Feedback attachment ${index+1}`} style={{ display: "block", width: 120, height: 90, objectFit: "cover", borderRadius: 8, border: `1px solid ${COLORS.border}` }}/><span>View image {index+1}</span></a>)}</div>{attachments.status === "loading" && <p role="status">Loading images...</p>}{attachments.status === "error" && <p role="alert">Some images could not be loaded. Reopen the message to retry.</p>}</>}</section>}
+      <section style={{borderTop:"1px solid "+COLORS.border,marginTop:24,paddingTop:20}}>
+        <h3 style={{fontSize:16,marginBottom:8}}>Email response</h3>
+        {!selected.email?<p style={{color:COLORS.muted,fontSize:13}}>No email address was provided with this submission.</p>:<p style={{fontSize:13,color:COLORS.muted,overflowWrap:"anywhere"}}>Recipient: {selected.email}</p>}
+        {replyState.status==="loading"&&<p role="status">Checking response history…</p>}
+        {replyState.status==="error"&&<p role="alert">Response service unavailable. <button className="cf-btn" onClick={()=>setReplyRefresh(v=>v+1)}>Retry</button></p>}
+        {replyState.record&&<div style={{background:"#f5f7f8",padding:16,borderRadius:10,marginTop:12}}><strong>{replyState.record.status==="accepted"?"Accepted by email server":"Sending outcome requires verification"}</strong><p style={{whiteSpace:"pre-wrap",marginTop:10}}>{replyState.record.message}</p><small>{formatTime(replyState.record.created_at)}</small></div>}
+        {(canReply||replyState.status==="sending")&&<><textarea aria-label="Email response" className="cf-input" placeholder="Write your response to the customer…" maxLength={4000} value={response} disabled={replyState.status==="sending"} onChange={e=>setResponse(e.target.value)} style={{width:"100%",minHeight:140,marginTop:12,padding:12}}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" disabled={!canReply||!response.trim()} style={{background:COLORS.pine,color:"#fff",padding:"10px 18px",borderRadius:8}} onClick={sendReply}>{replyState.status==="sending"?"Sending…":"Send email response"}</button></div></>}
+        {replyError&&<p role="alert" style={{color:COLORS.danger,fontSize:13}}>{replyError}</p>}
+      </section>
     </StudioModal>}
     <>
 
