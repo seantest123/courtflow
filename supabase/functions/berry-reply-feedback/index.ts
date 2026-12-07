@@ -29,7 +29,7 @@ Deno.serve(async req=>{
  let stage="smtp_connect_or_send";
  try{
  smtp=new SMTPClient({connection:{hostname:"smtp.gmail.com",port:465,tls:true,auth:{username:sender,password}}});
- await smtp.send({from:sender,to:recipient,subject:"The Berry Smash — Response to your feedback",content:message});
+ await smtp.send({from:sender,to:recipient,subject:"The Berry Smash — Response to your feedback",content:"auto",html:"<p>"+message.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\r?\n/g,"<br>")+"</p>"});
  stage="record_acceptance";
  const {error}=await db.from("berry_feedback_replies").update({status:"accepted",accepted_at:new Date().toISOString()}).eq("id",record.id);
  if(error)throw error;
