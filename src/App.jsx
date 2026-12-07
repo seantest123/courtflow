@@ -4246,7 +4246,7 @@ function FeedbackInbox() {
   async function checkSmtp(){
     if(smtpChecking)return;
     setSmtpChecking(true);setSmtpDiagnostic(null);
-    try{const {data,error}=await supabaseAdmin.functions.invoke("berry-smtp-diagnostic",{body:{}});setSmtpDiagnostic(error?{error:"Diagnostic request failed"}:data);}
+    try{const {data,error}=await supabaseAdmin.functions.invoke("berry-reply-feedback",{body:{diagnostic:true}});setSmtpDiagnostic(error?{error:"Diagnostic request failed"}:data);}
     catch{setSmtpDiagnostic({error:"Diagnostic unavailable"});}
     finally{setSmtpChecking(false);}
   }
