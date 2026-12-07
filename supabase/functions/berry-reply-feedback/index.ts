@@ -15,16 +15,22 @@ Deno.serve(async req=>{
  const {data:admin,error:adminError}=await db.rpc("is_admin",{uid:actor.id});
  if(adminError||admin!==true)return reply(403,{error:"Administrator required"});
  let body;try{body=await req.json();}catch{return reply(400,{error:"Invalid request"});}
+ const diagnostic=body?.diagnostic===true;
  const id=body?.feedback_id,message=typeof body?.message==="string"?body.message.trim():"";
- if(typeof id!=="string"||! /^[0-9a-f-]{36}$/i.test(id)||!message||message.length>4000)return reply(400,{error:"Invalid feedback or response"});
+ if(!diagnostic&&(typeof id!=="string"||! /^[0-9a-f-]{36}$/i.test(id)||!message||message.length>4000))return reply(400,{error:"Invalid feedback or response"});
+ const sender=Deno.env.get("GMAIL_USER")||"",password=Deno.env.get("GMAIL_APP_PASSWORD")||"";
+ const config={expected_sender:sender==="theberrysmash@gmail.com",password_length_valid:password.length===16,contains_whitespace:/\s/.test(password)};
+ if(!config.expected_sender||!config.password_length_valid||config.contains_whitespace)return reply(diagnostic?200:503,{stage:"configuration",...config});
+ let recipient="",record:{id:string}|null=null;
+ if(!diagnostic){
  const {data:feedback,error:lookupError}=await db.from("berry_feedback").select("id,email").eq("id",id).single();
  if(lookupError||!feedback)return reply(404,{error:"Feedback not found"});
- const recipient=feedback.email?.trim();
+ recipient=feedback.email?.trim()||"";
  if(!recipient||recipient.length>254||! /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(recipient))return reply(400,{error:"No valid recipient"});
- const sender=Deno.env.get("GMAIL_USER"),password=Deno.env.get("GMAIL_APP_PASSWORD");
- if(!sender||!password)return reply(503,{error:"Email unavailable"});
- const {data:record,error:insertError}=await db.from("berry_feedback_replies").insert({feedback_id:id,admin_id:actor.id,recipient,message}).select("id").single();
- if(insertError||!record)return reply(insertError?.code==="23505"?409:503,{error:"Response already recorded or unavailable. Refresh before retrying."});
+ const {data,error:insertError}=await db.from("berry_feedback_replies").insert({feedback_id:id,admin_id:actor.id,recipient,message}).select("id").single();
+ if(insertError||!data)return reply(insertError?.code==="23505"?409:503,{error:"Response already recorded or unavailable. Refresh before retrying."});
+ record=data;
+ }
  let conn:Deno.TlsConn|undefined;
  let stage="tls",timer:number|undefined;
  try{
@@ -42,6 +48,8 @@ Deno.serve(async req=>{
  stage="greeting";await read(220);
  stage="ehlo";await command("EHLO theberrysmash.com",250);
  stage="authentication";await command("AUTH PLAIN "+btoa("\0"+sender+"\0"+password),235);
+ if(diagnostic)return reply(200,{stage:"authenticated",code:235,success:true});
+ if(!record)throw Error("Missing record");
  if(!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+$/.test(recipient)||sender!=="theberrysmash@gmail.com")throw Error("Invalid envelope");
  stage="mail_from";await command("MAIL FROM:<"+sender+">",250);
  stage="recipient";await command("RCPT TO:<"+recipient+">",250);
@@ -55,10 +63,11 @@ Deno.serve(async req=>{
  return reply(200,{success:true,status:"accepted"});
  }catch(err){
  const detail=err instanceof Error?err.message:String(err);
- const code=detail.match(/\b(?:421|450|451|452|454|530|534|535|550|553|554)\b/)?.[0]||null;
+ const code=detail.match(/^SMTP ([0-9]{3})$/)?.[1]||null;
  const category=/auth|credentials|password/i.test(detail)?"authentication":/timeout|timed out/i.test(detail)?"timeout":/connect|socket|tls|network/i.test(detail)?"connection":"other";
  console.error(JSON.stringify({event:"feedback_reply_failure",stage,category,smtp_code:code}));
- await db.from("berry_feedback_replies").update({status:"uncertain"}).eq("id",record.id).eq("status","sending");
+ if(diagnostic)return reply(200,{stage,success:false,smtp_code:code,error_type:err instanceof Error?err.name:"Unknown",connection_closed:/closed/i.test(detail)});
+ if(record)await db.from("berry_feedback_replies").update({status:"uncertain"}).eq("id",record.id).eq("status","sending");
  return reply(502,{error:"Sending outcome uncertain. Do not resend until checked."});
  }finally{if(timer!==undefined)clearTimeout(timer);try{conn?.close();}catch{}}
 });
