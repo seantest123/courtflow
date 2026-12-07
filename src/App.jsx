@@ -3920,6 +3920,7 @@ function FeedbackWidget() {
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("");
+  useEffect(()=>{if(!open)return;let active=true;supabase.auth.getSession().then(({data})=>{if(active&&data?.session?.user?.email)setEmail(v=>v||data.session.user.email);}).catch(()=>{});return()=>{active=false;};},[open]);
   const busy = useRef(false);
   const [images, setImages] = useState([]);
   const [errorText, setErrorText] = useState("");
@@ -3944,6 +3945,7 @@ function FeedbackWidget() {
   async function submit(e) {
     e.preventDefault();
     if (busy.current || !message.trim()) return;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){setErrorText("Enter a valid email address so we can respond.");return;}
     busy.current = true;
     setStatus("sending"); setErrorText("");
     try {
@@ -3960,7 +3962,7 @@ function FeedbackWidget() {
           throw new Error(detail?.error || "Could not upload images. Please try again later.");
         }
       } else {
-        const { error } = await supabase.from("berry_feedback").insert({ category, message: message.trim(), email: email.trim() || null });
+        const { error } = await supabase.from("berry_feedback").insert({ category, message: message.trim(), email: email.trim() });
         if (error) throw error;
       }
       setImages([]);
@@ -3991,7 +3993,8 @@ function FeedbackWidget() {
           <small style={{ color: COLORS.muted }}>Up to 3 images · 5 MB each · Login required</small>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>{images.map((file,index) => <div key={index} style={{ position: "relative" }}><img src={previews[index]} alt={file.name} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 7 }}/><button type="button" disabled={status === "sending"} aria-label={`Remove image ${index+1}`} onClick={() => setImages(v => v.filter((_,i) => i !== index))} style={{ position: "absolute", top: 2, right: 2, background: COLORS.card, border: 0, borderRadius: "50%", cursor: "pointer", padding: 3 }}><X size={14}/></button></div>)}</div>
         </div>
-        <label>Email (optional)<input style={field} type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
+        <label>Email address<input required style={field} type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
+        <small style={{color:COLORS.muted}}>We will use this email address to respond to your message.</small>
         <small><span style={{color:COLORS.muted,fontSize:11}}>For your privacy, avoid sharing sensitive information.</span></small>
         {errorText && <p role="alert" style={{ color: COLORS.danger, margin: 0 }}>{errorText}</p>}
         <button disabled={status === "sending" || !message.trim()} style={{ padding: 12, border: 0, borderRadius: 8, background: COLORS.pine, color: "#fff", fontWeight:600, opacity:status==="sending"||!message.trim()?0.5:1, cursor: "pointer" }}>{status === "sending" ? "Sending..." : "Send message"}</button>
