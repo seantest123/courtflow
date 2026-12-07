@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import {
   Clock, Lock, Check, X, ChevronLeft, ChevronRight, ChevronDown, CreditCard, Calendar,
   LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare, Paperclip,
@@ -3300,8 +3300,8 @@ function AdminView({ courtId }) {
     { id: "bookings", label: "Bookings", icon: ListChecks },
     { id: "requests", label: "Payments", icon: ListChecks },
     { id: "events", label: "Events", icon: Calendar },
-    { id: "reports", label: "Reports", icon: ListChecks },
     { id: "customers", label: "Customers", icon: Users },
+    { id: "reports", label: "Revenue & Reports", icon: ListChecks },
     { id: "feedback", label: "Feedback", icon: MessageSquare },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -3310,15 +3310,19 @@ function AdminView({ courtId }) {
     <div className="berry-admin-shell">
       <nav className="berry-admin-nav" aria-label="Administration"><p className="berry-admin-nav-label">WORKSPACE</p>
         {tabs.map((t) => (
+          <Fragment key={t.id}>
+          {t.id==="bookings"&&<p className="berry-admin-nav-label">DAILY OPERATIONS</p>}
+          {t.id==="customers"&&<p className="berry-admin-nav-label">BUSINESS MANAGEMENT</p>}
           <button type="button"
             key={t.id}
             aria-current={adminTab===t.id?"page":undefined}
             onClick={() => {setSettingsPage(null);setAdminTab(t.id);}}
-            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? COLORS.pineLight : "transparent", color: adminTab === t.id ? COLORS.pine : COLORS.muted, fontSize: 14 }}
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? "#315457" : "transparent", color: adminTab === t.id ? "#ffffff" : "#c9dcda", fontSize: 14 }}
           >
             <t.icon size={16} />
             {t.label}
           </button>
+          </Fragment>
         ))}
       </nav>
 
@@ -3684,11 +3688,11 @@ function AdminApp() {
         </button>
       </div>
       <style>{`
-.berry-admin-shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 65px);width:100%;max-width:none}
-.berry-admin-nav{background:#fff;border-right:1px solid ${COLORS.border};padding:24px 12px;min-width:0}
-.berry-admin-nav-label{font-size:10px;letter-spacing:1.5px;color:${COLORS.muted};margin:0 14px 16px}
+.berry-admin-shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 65px);width:100%;max-width:none}
+.berry-admin-nav{background:#142e32;border-right:1px solid #29474a;padding:26px 16px;min-width:0}
+.berry-admin-nav-label{font-size:10px;letter-spacing:1.4px;color:#a3bdb9;margin:26px 14px 12px}.berry-admin-nav-label:first-child{margin-top:0}.berry-admin-nav button:hover{background:#29494c!important;color:white!important}.berry-admin-nav button:focus-visible{outline:2px solid #b7ded2;outline-offset:2px}
 .berry-admin-nav button{width:100%;border:0;text-align:left;font-family:inherit;white-space:nowrap}
-.berry-admin-main{min-width:0;padding:32px;overflow-x:auto}
+.berry-admin-main{min-width:0;padding:32px;overflow-x:auto;background:#f5f6f8}
 .berry-admin-main section,.berry-admin-main details{box-sizing:border-box}
 .berry-settings{max-width:1100px}
 .berry-settings-group{background:#fff;border:1px solid ${COLORS.border};border-radius:12px;margin-bottom:16px;overflow:hidden}
