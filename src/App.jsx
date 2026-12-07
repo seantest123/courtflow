@@ -4182,9 +4182,9 @@ function PaymentVerification({customers,courtId}) {
     {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
     {notice&&<p role="status">{notice}</p>}
     {!loading&&!error&&rows.length===0&&<div style={{...panel,textAlign:"center",padding:"48px 20px"}}><div style={{margin:"0 auto 16px",width:48,height:48,borderRadius:"50%",background:COLORS.pineLight,color:COLORS.pine,display:"grid",placeItems:"center"}}><Check size={24}/></div><h3 style={{margin:"0 0 8px"}}>You’re all caught up</h3><p style={{color:COLORS.muted,margin:0}}>New payment submissions will appear here when customers upload their receipts.</p></div>}
-    {!loading&&(rows.length>0||error)&&<div className="berry-payment-workspace">
+    {!loading&&(rows.length>0||error)&&<div>
       <aside style={panel} aria-label="Pending payments"><h3 style={{marginTop:0}}>Pending review</h3>{!rows.length&&!error&&<p>No payments awaiting verification.</p>}{rows.map(p=><button key={p.id} type="button" className="cf-btn" disabled={busy} aria-pressed={selected===p.id} onClick={()=>open(p)} style={{display:"block",width:"100%",textAlign:"left",padding:12,marginBottom:8,borderRadius:8,background:selected===p.id?COLORS.pineLight:COLORS.ivory,color:COLORS.onyx,border:"1px solid "+COLORS.border}}><strong>{customer(p)?.name||"Customer"}</strong><div style={{marginTop:5}}>{money(p.amount)} · {p.payment_details?.label||"Manual payment"}</div><small>{dateLabel(p.slot_date)}</small></button>)}</aside>
-      <article style={panel}>{!row?<p>Select a payment to review its receipt and reservation details.</p>:<>
+      {row&&<StudioModal title="Review payment" wide busy={busy} onClose={()=>{if(lock.current)return;if((amount||verified||reason)&&!window.confirm("Discard unsaved review details?"))return;setSelected(null);setReceipt("");setAmount("");setVerified(false);setReason("");setError("");}}>{error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
         <div className="berry-hub-heading"><div><h3 style={{margin:"0 0 6px"}}>{customer(row)?.name||"Customer"}</h3><small>{customer(row)?.email||""} {customer(row)?.phone||""}</small></div><strong style={{fontSize:22}}>{money(row.amount)}</strong></div>
         <div className="berry-payment-detail">
           <div><h4>Submitted receipt</h4>{receipt?<a href={receipt} target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center"}}><img src={receipt} alt="Submitted payment receipt" style={{width:"100%",maxHeight:420,objectFit:"contain",background:COLORS.ivory,borderRadius:8}}/><span>Open full receipt</span></a>:<p>{busy?"Loading receipt…":"Receipt unavailable"}</p>}<button className="cf-btn" disabled={busy} style={{...primary,marginTop:12}} onClick={()=>open(row)}>Reload receipt</button></div>
@@ -4197,7 +4197,7 @@ function PaymentVerification({customers,courtId}) {
           <details style={{marginTop:20}}><summary style={{color:COLORS.danger,cursor:"pointer"}}>Reject payment</summary><label className="cf-label" style={{marginTop:10}}>Rejection reason<textarea className="cf-input" style={{height:90,padding:10}} maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label><button className="cf-btn" disabled={busy||reason.trim().length<3} onClick={()=>review(row,false)} style={{color:COLORS.danger,padding:10,background:COLORS.dangerBg,borderRadius:8}}>Reject payment &amp; release slots</button></details>
           </div>
         </div>
-      </>}</article>
+      </StudioModal>}
     </div>}
   </section>;
 }
