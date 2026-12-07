@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
+
 const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers});
 Deno.serve(async req=>{
@@ -25,11 +25,30 @@ Deno.serve(async req=>{
  if(!sender||!password)return reply(503,{error:"Email unavailable"});
  const {data:record,error:insertError}=await db.from("berry_feedback_replies").insert({feedback_id:id,admin_id:actor.id,recipient,message}).select("id").single();
  if(insertError||!record)return reply(insertError?.code==="23505"?409:503,{error:"Response already recorded or unavailable. Refresh before retrying."});
- let smtp:SMTPClient|undefined;
- let stage="smtp_connect_or_send";
+ let conn:Deno.TlsConn|undefined;
+ let stage="tls",timer:number|undefined;
  try{
- smtp=new SMTPClient({connection:{hostname:"smtp.gmail.com",port:465,tls:true,auth:{username:sender,password}}});
- await smtp.send({from:sender,to:recipient,subject:"The Berry Smash — Response to your feedback",content:"auto",html:"<p>"+message.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\r?\n/g,"<br>")+"</p>"});
+ conn=await Deno.connectTls({hostname:"smtp.gmail.com",port:465});
+ timer=setTimeout(()=>{try{conn?.close();}catch{}},15000);
+ const enc=new TextEncoder(),dec=new TextDecoder();let pending="";
+ async function read(expected:number){
+ while(true){
+ const n=pending.indexOf("\n");
+ if(n>=0){const line=pending.slice(0,n).trimEnd();pending=pending.slice(n+1);if(/^\d{3} /.test(line)){const code=Number(line.slice(0,3));if(code!==expected)throw Error("SMTP "+code);return;}continue;}
+ const buf=new Uint8Array(4096);const count=await conn!.read(buf);if(count===null)throw Error("Connection closed");pending+=dec.decode(buf.subarray(0,count),{stream:true});if(pending.length>65536)throw Error("Response too large");
+ }}
+ async function write(value:string){const bytes=enc.encode(value);let offset=0;while(offset<bytes.length){const n=await conn!.write(bytes.subarray(offset));if(n<=0)throw Error("Connection closed");offset+=n;}}
+ async function command(value:string,expected:number){await write(value+"\r\n");await read(expected);}
+ stage="greeting";await read(220);
+ stage="ehlo";await command("EHLO theberrysmash.com",250);
+ stage="authentication";await command("AUTH PLAIN "+btoa("\0"+sender+"\0"+password),235);
+ if(!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+$/.test(recipient)||sender!=="theberrysmash@gmail.com")throw Error("Invalid envelope");
+ stage="mail_from";await command("MAIL FROM:<"+sender+">",250);
+ stage="recipient";await command("RCPT TO:<"+recipient+">",250);
+ stage="data";await command("DATA",354);
+ const encoded=btoa(Array.from(enc.encode(message),b=>String.fromCharCode(b)).join("")).match(/.{1,76}/g)?.join("\r\n")||"";
+ const mime=["From: The Berry Smash <"+sender+">","To: <"+recipient+">","Subject: The Berry Smash - Response to your feedback","Date: "+new Date().toUTCString(),"Message-ID: <"+record.id+"@theberrysmash.com>","MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","",encoded].join("\r\n");
+ stage="message_acceptance";await command(mime+"\r\n.",250);
  stage="record_acceptance";
  const {error}=await db.from("berry_feedback_replies").update({status:"accepted",accepted_at:new Date().toISOString()}).eq("id",record.id);
  if(error)throw error;
@@ -41,5 +60,5 @@ Deno.serve(async req=>{
  console.error(JSON.stringify({event:"feedback_reply_failure",stage,category,smtp_code:code}));
  await db.from("berry_feedback_replies").update({status:"uncertain"}).eq("id",record.id).eq("status","sending");
  return reply(502,{error:"Sending outcome uncertain. Do not resend until checked."});
- }finally{try{await smtp?.close();}catch{}}
+ }finally{if(timer!==undefined)clearTimeout(timer);try{conn?.close();}catch{}}
 });
