@@ -2943,6 +2943,15 @@ function AdminEvents({courtId}) {
   </section>;
 }
 
+function StudioModal({title,busy=false,onClose,children}){
+  const ref=useRef(null);
+  useEffect(()=>{const el=ref.current;const previous=document.activeElement;el.showModal();return()=>{el.close();previous?.focus?.();};},[]);
+  return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();if(!busy)onClose();}} style={{border:0,borderRadius:14,padding:0,width:"min(680px,94vw)",maxHeight:"90dvh",color:COLORS.text,boxShadow:"0 24px 80px #102b3540"}}>
+    <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"20px 24px",borderBottom:"1px solid "+COLORS.border}}><h2 style={{margin:0,fontSize:19}}>{title}</h2><button type="button" className="cf-btn" aria-label="Close dialog" disabled={busy} onClick={onClose}><X size={18}/></button></header>
+    <div style={{padding:24,maxHeight:"70dvh",overflowY:"auto"}}>{children}</div>
+  </dialog>;
+}
+
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [settingsPage,setSettingsPage]=useState(null);
@@ -3327,11 +3336,8 @@ function AdminView({ courtId }) {
       </nav>
 
       <main className="berry-admin-main">
-        {adminTab === "dashboard" && (
-          <div>
-            <OperationsHub courtId={courtId} customers={customers} onPayments={()=>setAdminTab("requests")} onBookings={()=>setAdminTab("bookings")} onWalkIn={()=>setWalkInOpen(true)} onSettings={()=>setAdminTab("settings")} />
-            {walkInOpen ? (
-              <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, maxWidth: 360 }}>
+{walkInOpen ? (
+              <StudioModal title="Walk-in booking" busy={walkInSaving} onClose={()=>{if(!walkInSaving&&window.confirm("Discard unsaved booking details?"))setWalkInOpen(false);}}>
                 <label className="cf-label">Customer name</label>
                 <input className="cf-input" style={{ marginBottom: 12 }} value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Juan Dela Cruz" />
                 <label className="cf-label">Phone</label>
@@ -3353,18 +3359,22 @@ function AdminView({ courtId }) {
                   <button className="cf-btn" onClick={addWalkIn} disabled={walkInSaving||!courtReady||courtStatus!=="active"||!walkInName.trim()||!walkHours.includes(walkInHour)||walkInHour+walkInDuration>walkEnd} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
                     {walkInSaving?"Saving…":"Save booking"}
                   </button>
-                  <button className="cf-btn" onClick={() => setWalkInOpen(false)} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
+                  <button className="cf-btn" disabled={walkInSaving} onClick={() => {if(window.confirm("Discard unsaved booking details?"))setWalkInOpen(false);}} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
                     Cancel
                   </button>
                 </div>
-              </div>
+              </StudioModal>
             ) : null}
+        {adminTab === "dashboard" && (
+          <div>
+            <OperationsHub courtId={courtId} customers={customers} onPayments={()=>setAdminTab("requests")} onBookings={()=>setAdminTab("bookings")} onWalkIn={()=>setWalkInOpen(true)} onSettings={()=>setAdminTab("settings")} />
+            
           </div>
         )}
 
         {adminTab === "bookings" && (
           <div>
-            <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Bookings &amp; calendar</h2><p style={{color:COLORS.muted,margin:0}}>Manage hourly reservations by date · Philippine time</p></div><button className="cf-btn" style={{background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8}} onClick={()=>{setWalkInDate(bookingDate);setWalkInOpen(true);setAdminTab("dashboard");}}>+ Walk-in booking</button></div>
+            <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Bookings &amp; calendar</h2><p style={{color:COLORS.muted,margin:0}}>Manage hourly reservations by date · Philippine time</p></div><button className="cf-btn" style={{background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8}} onClick={()=>{setWalkInDate(bookingDate);setWalkInOpen(true);}}>+ Walk-in booking</button></div>
             <section style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,margin:"20px 0"}}>
               <div className="berry-hub-heading"><h3 style={{margin:0}}>Daily calendar</h3><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,-1))}>Previous</button><input aria-label="Booking date" type="date" className="cf-input" style={{width:155}} value={bookingDate} onChange={e=>{if(e.target.value)setBookingDate(e.target.value);}}/><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,1))}>Next</button><button className="cf-btn" onClick={()=>setBookingRefresh(v=>v+1)}>Refresh</button></div></div>
               {bookingLoad==="ready"&&bookingAvailability&&bookingCourt?<><div className="berry-hub-slots">{Array.from({length:Math.max(0,Number(bookingCourt.hours_end.slice(0,2))-Math.ceil(Number(bookingCourt.hours_start.slice(0,2))+Number(bookingCourt.hours_start.slice(3,5))/60))},(_,i)=>i+Math.ceil(Number(bookingCourt.hours_start.slice(0,2))+Number(bookingCourt.hours_start.slice(3,5))/60)).map(h=>{const booked=allBookings.some(b=>b.slot_date===bookingDate&&b.status==="booked"&&Number(b.start_time.slice(0,2))===h);const held=bookingAvailability.some(b=>Number(b.start_time.slice(0,2))===h);const time=String(h).padStart(2,"0")+":00:00",next=String(h+1).padStart(2,"0")+":00:00";const weekday=new Date(bookingDate+"T12:00:00+08:00").toLocaleDateString("en-US",{weekday:"long",timeZone:"Asia/Manila"});const closed=bookingCourt.status!=="active"||bookingClosures.some(c=>c.type==="recurring_weekly"?c.day_of_week===weekday:c.start_date<=bookingDate&&(c.end_date||c.start_date)>=bookingDate&&(c.type!=="partial_time"||!c.start_time||!c.end_time||c.start_time<next&&c.end_time>time));const elapsed=new Date(bookingDate+"T"+time+"+08:00")<=new Date();const status=booked?"Booked":held?"Reserved":closed?"Closed":elapsed?"Elapsed":"Available";return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:({Booked:"#477a63",Reserved:"#e8c68d",Closed:"#a0a8af",Elapsed:"#e5e7eb",Available:"#cce8d5"})[status],color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{status}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Availability is a snapshot. Refresh before booking; final validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
@@ -3688,6 +3698,7 @@ function AdminApp() {
         </button>
       </div>
       <style>{`
+dialog::backdrop{background:#102b3599}
 .berry-admin-shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 65px);width:100%;max-width:none}
 .berry-admin-nav{background:#142e32;border-right:1px solid #29474a;padding:26px 16px;min-width:0}
 .berry-admin-nav-label{font-size:10px;letter-spacing:1.4px;color:#a3bdb9;margin:26px 14px 12px}.berry-admin-nav-label:first-child{margin-top:0}.berry-admin-nav button:hover{background:#29494c!important;color:white!important}.berry-admin-nav button:focus-visible{outline:2px solid #b7ded2;outline-offset:2px}
