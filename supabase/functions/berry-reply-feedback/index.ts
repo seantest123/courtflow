@@ -26,13 +26,19 @@ Deno.serve(async req=>{
  const {data:record,error:insertError}=await db.from("berry_feedback_replies").insert({feedback_id:id,admin_id:actor.id,recipient,message}).select("id").single();
  if(insertError||!record)return reply(insertError?.code==="23505"?409:503,{error:"Response already recorded or unavailable. Refresh before retrying."});
  let smtp:SMTPClient|undefined;
+ let stage="smtp_connect_or_send";
  try{
  smtp=new SMTPClient({connection:{hostname:"smtp.gmail.com",port:465,tls:true,auth:{username:sender,password}}});
  await smtp.send({from:sender,to:recipient,subject:"The Berry Smash — Response to your feedback",content:message});
+ stage="record_acceptance";
  const {error}=await db.from("berry_feedback_replies").update({status:"accepted",accepted_at:new Date().toISOString()}).eq("id",record.id);
  if(error)throw error;
  return reply(200,{success:true,status:"accepted"});
- }catch{
+ }catch(err){
+ const detail=err instanceof Error?err.message:String(err);
+ const code=detail.match(/\b(?:421|450|451|452|454|530|534|535|550|553|554)\b/)?.[0]||null;
+ const category=/auth|credentials|password/i.test(detail)?"authentication":/timeout|timed out/i.test(detail)?"timeout":/connect|socket|tls|network/i.test(detail)?"connection":"other";
+ console.error(JSON.stringify({event:"feedback_reply_failure",stage,category,smtp_code:code}));
  await db.from("berry_feedback_replies").update({status:"uncertain"}).eq("id",record.id).eq("status","sending");
  return reply(502,{error:"Sending outcome uncertain. Do not resend until checked."});
  }finally{try{await smtp?.close();}catch{}}
