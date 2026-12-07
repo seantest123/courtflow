@@ -4241,6 +4241,15 @@ function FeedbackInbox() {
     } catch { setReadError("Unable to save read status. Reopen the message to retry."); }
   }
   const selected = rows.find(row => row.id === opened);
+  const [smtpDiagnostic,setSmtpDiagnostic]=useState(null);
+  const [smtpChecking,setSmtpChecking]=useState(false);
+  async function checkSmtp(){
+    if(smtpChecking)return;
+    setSmtpChecking(true);setSmtpDiagnostic(null);
+    try{const {data,error}=await supabaseAdmin.functions.invoke("berry-smtp-diagnostic",{body:{}});setSmtpDiagnostic(error?{error:"Diagnostic request failed"}:data);}
+    catch{setSmtpDiagnostic({error:"Diagnostic unavailable"});}
+    finally{setSmtpChecking(false);}
+  }
   const [response,setResponse]=useState("");
   const [replyState,setReplyState]=useState({status:"loading",record:null});
   const [replyRefresh,setReplyRefresh]=useState(0);
@@ -4307,7 +4316,7 @@ function FeedbackInbox() {
         {replyState.record&&<div style={{marginTop:16}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:10}}><span style={{fontSize:12,fontWeight:600,color:replyState.record.status==="accepted"?"#166534":"#92400e"}}>{replyState.record.status==="accepted"?"✓ Accepted by email server":"Sending outcome requires verification"}</span><time style={{fontSize:12,color:COLORS.muted}}>{formatTime(replyState.record.accepted_at||replyState.record.created_at)}</time></div><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.7,border:"1px solid "+COLORS.border,borderRadius:10,padding:16,margin:0}}>{replyState.record.message}</p></div>}
         {(canReply||replyState.status==="sending")&&<><textarea aria-label="Email response" className="cf-input" placeholder="Write your response to the customer…" maxLength={4000} value={response} disabled={replyState.status==="sending"} onChange={e=>setResponse(e.target.value)} style={{width:"100%",minHeight:140,marginTop:12,padding:12}}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" disabled={!canReply||!response.trim()} style={{background:COLORS.pine,color:"#fff",padding:"10px 18px",borderRadius:8}} onClick={sendReply}>{replyState.status==="sending"?"Sending…":"Send email response"}</button></div></>}
         {replyError&&<p role="alert" style={{color:COLORS.danger,fontSize:13}}>{replyError}</p>}
-      </section>
+      <details style={{marginTop:20,fontSize:12,color:COLORS.muted}}><summary>Temporary email diagnostics</summary><button className="cf-btn" disabled={smtpChecking} onClick={checkSmtp} style={{marginTop:8}}>{smtpChecking?"Checking…":"Check SMTP authentication"}</button>{smtpDiagnostic&&<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",padding:10,background:"#f5f7f8"}}>{JSON.stringify(smtpDiagnostic,null,2)}</pre>}</details></section>
     </StudioModal>}
     <>
 
