@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireBookingAccess } from "../_shared/admin-view.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,7 +21,10 @@ serve(async (req) => {
     return new Response(JSON.stringify({ error: "Not authenticated" }), { status: 401, headers: corsHeaders });
   }
 
-  const { courtId, slotDate, slots, amount } = await req.json();
+  const { courtId, slotDate, slots, amount, adminView = false } = await req.json();
+
+  try { await requireBookingAccess(supabaseAdmin, user.id, courtId, adminView === true); }
+  catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: e.status || 403, headers: corsHeaders }); }
 
   const { data: userRow, error: userErr } = await supabaseAdmin.from("users").select("balance").eq("id", user.id).single();
   if (userErr || !userRow) {
