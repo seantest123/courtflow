@@ -638,7 +638,7 @@ function ManualPaymentResume({paymentId,onCancelled}) {
       <p>Court rental: ₱{Number(details.rental_amount ?? details.amount).toFixed(2)}<br/>Processing fee: ₱{Number(details.processing_fee ?? 0).toFixed(2)}</p>
       {d.accountName&&<p>Account name: {d.accountName}</p>}
       {d.accountNumber&&<p>Account number: {d.accountNumber}</p>}
-      {d.qrUrl&&<img src={d.qrUrl} alt="Payment account QR code" style={{width:"100%",maxWidth:260,height:"auto"}}/>}
+      {d.qrUrl&&<div style={{background:COLORS.ivory,isolation:"isolate",padding:16,display:"flex",justifyContent:"center",borderRadius:8}}><img src={d.qrUrl} alt="Payment account QR code" style={{display:"block",width:"100%",maxWidth:260,height:"auto",objectFit:"contain",mixBlendMode:"multiply"}}/></div>}
       {d.instructions&&<p style={{whiteSpace:"pre-wrap"}}>{d.instructions}</p>}
       <p>Transfer the exact amount once, then upload your receipt before the deadline. Your booking is confirmed only after staff verify the funds.</p>
       <label>Transaction reference<input className="cf-input" value={reference} maxLength={100} disabled={busy} onChange={e=>setReference(e.target.value)}/></label>
