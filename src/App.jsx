@@ -3340,7 +3340,7 @@ function AdminView({ courtId }) {
             key={t.id}
             aria-current={adminTab===t.id?"page":undefined}
             onClick={() => {setSettingsPage(null);setAdminTab(t.id);}}
-            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? "#D8E5D5" : "transparent", color: "#343D38", fontWeight: adminTab === t.id ? 600 : 400, fontSize: 14 }}
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? "#B94B64" : "transparent", color: adminTab === t.id ? "#ffffff" : "#343D38", fontWeight: adminTab === t.id ? 600 : 400, fontSize: 14 }}
           >
             <t.icon size={16} />
             {t.label}
@@ -3705,7 +3705,7 @@ function AdminApp() {
         .cf-input { width: 100%; height: 40px; border-radius: 8px; border: 1px solid ${COLORS.border}; padding: 0 12px; font-size: 14px; box-sizing: border-box; background: #fff; font-family: inherit; }
         .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
       `}</style>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 32px", borderBottom: `1px solid ${COLORS.border}` }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 32px", background:"#ffffff", borderBottom: `1px solid ${COLORS.border}` }}>
         <div style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, letterSpacing: 0.5 }}>The Berry Smash admin</div>
         <button className="cf-btn" onClick={handleAdminLogout} style={{ background: "none", fontSize: 13, color: COLORS.muted }}>
           Log out
@@ -3715,8 +3715,8 @@ function AdminApp() {
 dialog::backdrop{background:#102b3599}
 .berry-overview-card{transition:box-shadow .15s,border-color .15s}.berry-overview-card:hover{border-color:#52796F!important;box-shadow:0 5px 18px #142e3212}.berry-overview-card:focus-visible{outline:2px solid #52796F;outline-offset:3px}
 .berry-admin-shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 65px);width:100%;max-width:none}
-.berry-admin-nav{background:#fff;border-right:1px solid #D8E5D5;padding:26px 16px;min-width:0}
-.berry-admin-nav-label{font-size:10px;letter-spacing:1.4px;color:#52796F;margin:26px 14px 12px}.berry-admin-nav-label:first-child{margin-top:0}.berry-admin-nav button:hover{background:#FFF5F4!important;color:#343D38!important}.berry-admin-nav button[aria-current="page"]{box-shadow:inset 3px 0 #52796F}.berry-admin-nav button[aria-current="page"]:hover{background:#D8E5D5!important}.berry-admin-nav button:focus-visible{outline:2px solid #52796F;outline-offset:2px}
+.berry-admin-nav{background:#FFF5F4;border-right:1px solid #D8E5D5;padding:26px 16px;min-width:0}
+.berry-admin-nav-label{font-size:10px;letter-spacing:1.4px;color:#52796F;margin:26px 14px 12px}.berry-admin-nav-label:first-child{margin-top:0}.berry-admin-nav button:hover{background:#D8E5D5!important;color:#343D38!important}.berry-admin-nav button[aria-current="page"]:hover{background:#B94B64!important;color:#fff!important}.berry-admin-nav button:focus-visible{outline:2px solid #52796F;outline-offset:2px}
 .berry-admin-nav button{width:100%;border:0;text-align:left;font-family:inherit;white-space:nowrap}
 .berry-admin-main{min-width:0;padding:32px;overflow-x:auto;background:#FFF5F4}
 .berry-admin-main section,.berry-admin-main details{box-sizing:border-box}
