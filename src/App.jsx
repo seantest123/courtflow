@@ -3611,9 +3611,18 @@ function AdminApp() {
   const [loading, setLoading] = useState(false);
   const [courtId, setCourtId] = useState(null);
 
-  async function checkAdmin(userId) {
-    const { data } = await supabaseAdmin.from("users").select("is_admin").eq("id", userId).single();
-    return !!data?.is_admin;
+  async function checkAdmin() {
+    const { data: authData, error: authError } = await supabaseAdmin.auth.getUser();
+    const userId = authData?.user?.id;
+    if (authError || !userId) return false;
+
+    const { data, error: profileError } = await supabaseAdmin
+      .from("users")
+      .select("is_admin")
+      .eq("id", userId)
+      .single();
+
+    return !profileError && data?.is_admin === true;
   }
 
   useEffect(() => {
@@ -3628,13 +3637,19 @@ function AdminApp() {
   }, []);
 
   useEffect(() => {
-    supabaseAdmin.auth.getSession().then(async ({ data }) => {
-      if (data.session) {
-        const isAdmin = await checkAdmin(data.session.user.id);
-        setAuthorized(isAdmin);
-      }
-      setChecking(false);
-    });
+    let active = true;
+
+    checkAdmin()
+      .then((isAdmin) => {
+        if (active) setAuthorized(isAdmin);
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleAdminLogin(e) {
@@ -3647,7 +3662,7 @@ function AdminApp() {
       setError(signInError.message);
       return;
     }
-    const isAdmin = await checkAdmin(data.user.id);
+    const isAdmin = await checkAdmin();
     setLoading(false);
     if (!isAdmin) {
       await supabaseAdmin.auth.signOut();
