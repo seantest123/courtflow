@@ -1,6 +1,6 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import {requireBookingAccess} from "../_shared/admin-view.ts";
-const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store","Content-Type":"application/json"};
+const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-admin-authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Cache-Control":"no-store","Content-Type":"application/json"};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
@@ -14,7 +14,7 @@ Deno.serve(async(req)=>{
   const {courtId,slotDate,hours,adminView=false}=body??{};
   if(typeof courtId!=="string"||!/^[0-9a-f-]{36}$/i.test(courtId)||typeof slotDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(slotDate)||!Array.isArray(hours)||hours.length<1||hours.length>3||new Set(hours).size!==hours.length||!hours.every((h:any)=>Number.isInteger(h)&&h>=0&&h<=22))return reply({error:"Invalid booking request"},400);
   const db=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
-  try{await requireBookingAccess(db,user.id,courtId,adminView===true);}catch(e:any){return reply({error:e.message},e.status||403);}
+  try{await requireBookingAccess(db,courtId,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i, "") || null);}catch(e:any){return reply({error:e.message},e.status||403);}
   const {data,error}=await db.rpc("berry_submit_request",{p_user:user.id,p_court:courtId,p_date:slotDate,p_hours:hours});
   if(error){console.error("Request submission failed",error.code);return reply({error:error.code==="P0001"?error.message:"Could not submit request"},error.code==="P0001"?409:500);}
   return typeof data==="string"?reply({success:true,requestId:data,status:"pending"},201):reply({error:"Could not confirm request submission"},500);
