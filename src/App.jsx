@@ -1358,8 +1358,14 @@ function CustomerApp() {
         <div style={{ maxWidth: 420, width: "100%", textAlign: "center" }}>
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, color: COLORS.onyx, marginBottom: 12 }}>We'll be right back</h1>
           <p style={{ fontSize: 14, color: COLORS.muted, marginBottom: 20 }}>The Berry Smash is temporarily under maintenance. Existing customers can still access their account.</p>
-          <button className="cf-btn" onClick={() => { setAuthMode("login"); setShowLogin(true); }} style={{ height: 42, padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>Log in to your account</button>
-          {showLogin && <LoginModal authMode={authMode} setAuthMode={setAuthMode} authName={authName} setAuthName={setAuthName} authEmail={authEmail} setAuthEmail={setAuthEmail} authPassword={authPassword} setAuthPassword={setAuthPassword} showPw={showPw} setShowPw={setShowPw} authLoading={authLoading} authError={authError} onSubmit={handleLoginSubmit} onClose={() => setShowLogin(false)} forgotEmail={forgotEmail} setForgotEmail={setForgotEmail} forgotSent={forgotSent} forgotError={forgotError} forgotLoading={forgotLoading} onForgotPassword={handleForgotPassword} loginOnly />}
+          <form onSubmit={(e) => { setAuthMode("login"); handleLoginSubmit(e); }} style={{ textAlign: "left", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 20 }}>
+            <label className="cf-label">Email</label>
+            <input className="cf-input" type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} style={{ marginBottom: 12 }} />
+            <label className="cf-label">Password</label>
+            <input className="cf-input" type={showPw ? "text" : "password"} required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} style={{ marginBottom: 16 }} />
+            {authError && <p style={{ fontSize: 12, color: COLORS.danger, margin: "0 0 12px" }}>{authError}</p>}
+            <button className="cf-btn" type="submit" disabled={authLoading} style={{ width: "100%", height: 42, borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, opacity: authLoading ? 0.6 : 1 }}>{authLoading ? "Signing in…" : "Log in to your account"}</button>
+          </form>
         </div>
       </div>
     );
