@@ -1,24 +1,24 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&display=swap');
 
 :root {
-  /* Brand palette: Clinical Athletic */
-  --brand-primary: #123C46;      /* primary */
-  --brand-primary-dark: #123C46;
-  --brand-secondary: #D9ED92;    /* CTA */
-  --brand-accent: #168C86;
-  --brand-secondary-dark: #126D68;
-  --brand-ink: #182D35;          /* ink */
-  --brand-cream: #F4F8F7;        /* soft off-white */
+  /* Brand palette: Strawberry Sage */
+  --brand-primary: #B94B64;      /* primary */
+  --brand-primary-dark: #B94B64;
+  --brand-secondary: #D8E5D5;    /* CTA */
+  --brand-accent: #52796F;
+  --brand-secondary-dark: #52796F;
+  --brand-ink: #343D38;          /* ink */
+  --brand-cream: #FFF5F4;        /* soft off-white */
   --brand-surface: #FFFFFF;
-  --brand-border: #D5E3E0;
-  --brand-muted: #536B70;
-  --brand-text: #182D35;
+  --brand-border: #D8E5D5;
+  --brand-muted: #343D38;
+  --brand-text: #343D38;
 
   /* Status colors — solid fills, paired with white text */
   --status-available: #FFFFFF;
   --status-available-text: #3A362E;
   --status-available-border: #E1DACB;
-  --status-selected: #2F6FED;
+  --status-selected: #B94B64;
   --status-selected-text: #FFFFFF;
   --status-mine: #1C8FB0;
   --status-mine-text: #FFFFFF;
@@ -129,56 +129,56 @@ body {
   }
 }
  
-.berry-booking{padding:64px clamp(16px,5vw,64px);background:#F4F8F7;color:#182D35}
+.berry-booking{padding:64px clamp(16px,5vw,64px);background:#FFF5F4;color:#343D38}
 .berry-booking-heading,.berry-booking-layout{max-width:1180px;margin:0 auto}
 .berry-booking-heading{margin-bottom:32px}
-.berry-booking-heading>span,.berry-kicker{font-size:11px;letter-spacing:2px;font-weight:700;color:#126D68}
-.berry-booking-heading h2{font-family:var(--font-display);font-size:clamp(32px,5vw,52px);line-height:1.15;margin:12px 0;color:#123C46}
-.berry-booking-heading p,.berry-booking-panel p,.berry-summary p{color:#536B70;font-size:14px}
+.berry-booking-heading>span,.berry-kicker{font-size:11px;letter-spacing:2px;font-weight:700;color:#52796F}
+.berry-booking-heading h2{font-family:var(--font-display);font-size:clamp(32px,5vw,52px);line-height:1.15;margin:12px 0;color:#B94B64}
+.berry-booking-heading p,.berry-booking-panel p,.berry-summary p{color:#343D38;font-size:14px}
 .berry-booking-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:24px;align-items:start}
-.berry-booking-panel,.berry-summary{background:white;border:1px solid #D5E3E0;border-radius:20px;padding:clamp(16px,3vw,28px)}
-.berry-booking-panel h3,.berry-summary h3{font-family:var(--font-display);font-size:25px;margin:0 0 16px;color:#123C46}
-.berry-court-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #D5E3E0;padding-top:24px;margin-top:24px}
+.berry-booking-panel,.berry-summary{background:white;border:1px solid #D8E5D5;border-radius:20px;padding:clamp(16px,3vw,28px)}
+.berry-booking-panel h3,.berry-summary h3{font-family:var(--font-display);font-size:25px;margin:0 0 16px;color:#B94B64}
+.berry-court-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #D8E5D5;padding-top:24px;margin-top:24px}
 .berry-court-heading h3{margin:0 0 4px}
-.berry-court-heading strong{font-size:14px;color:#126D68}
+.berry-court-heading strong{font-size:14px;color:#52796F}
 .berry-slot-section{margin-top:24px}
-.berry-slot-section h4{font-size:12px;text-transform:uppercase;letter-spacing:1.4px;color:#536B70;margin:0 0 12px}
+.berry-slot-section h4{font-size:12px;text-transform:uppercase;letter-spacing:1.4px;color:#343D38;margin:0 0 12px}
 .berry-slot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.berry-slot{font:inherit;min-height:76px;padding:12px 8px;border:1px solid #D5E3E0;border-radius:12px;background:#F4F8F7;color:#182D35;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.berry-slot{font:inherit;min-height:76px;padding:12px 8px;border:1px solid #D8E5D5;border-radius:12px;background:#FFF5F4;color:#343D38;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;cursor:pointer}
 .berry-slot strong{font-size:13px;font-weight:600}
-.berry-slot span{font-size:11px;display:flex;align-items:center;gap:4px;color:#536B70}
-.berry-slot:not(:disabled):hover{border-color:#168C86}
-.berry-slot[data-status="selected"]{background:#123C46;border-color:#123C46;color:white}
-.berry-slot[data-status="selected"] span{color:#D9ED92}
-.berry-slot:disabled{cursor:not-allowed;background:#F0F2F1;color:#536B70}
-.berry-slot[data-status="mine"]{background:#E5F3F0;border-color:#168C86}
+.berry-slot span{font-size:11px;display:flex;align-items:center;gap:4px;color:#343D38}
+.berry-slot:not(:disabled):hover{border-color:#52796F}
+.berry-slot[data-status="selected"]{background:#B94B64;border-color:#B94B64;color:white}
+.berry-slot[data-status="selected"] span{color:#D8E5D5}
+.berry-slot:disabled{cursor:not-allowed;background:#F0F2F1;color:#343D38}
+.berry-slot[data-status="mine"]{background:#D8E5D5;border-color:#52796F}
 .berry-slot[data-status="booked"]{background:#E8E9E6}
-.berry-slot:focus-visible,.berry-continue:focus-visible{outline:3px solid #168C86;outline-offset:3px}
-.berry-future{display:flex;align-items:center;gap:8px;margin-top:24px;padding:14px;border-radius:10px;background:#F4F8F7;color:#536B70;font-size:12px}
+.berry-slot:focus-visible,.berry-continue:focus-visible{outline:3px solid #52796F;outline-offset:3px}
+.berry-future{display:flex;align-items:center;gap:8px;margin-top:24px;padding:14px;border-radius:10px;background:#FFF5F4;color:#343D38;font-size:12px}
 .berry-summary{position:sticky;top:90px}
 .berry-summary h3{margin:10px 0}
-.berry-summary-slots{margin:24px 0;padding:16px 0;border-block:1px solid #D5E3E0;display:grid;gap:10px}
+.berry-summary-slots{margin:24px 0;padding:16px 0;border-block:1px solid #D8E5D5;display:grid;gap:10px}
 .berry-summary-slots>div{display:flex;align-items:center;gap:8px;font-size:14px}
 .berry-total{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:24px 0;font-size:13px}
-.berry-total strong{font-size:30px;color:#123C46}
-.berry-continue{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 10px;border:0;border-radius:12px;background:#D9ED92;color:#123C46;font:inherit;font-weight:700;cursor:pointer}
-.berry-continue:disabled{background:#E8ECE9;color:#536B70;cursor:not-allowed}
-.berry-summary small{display:block;color:#536B70;font-size:11px;margin-top:12px;line-height:1.5}
+.berry-total strong{font-size:30px;color:#B94B64}
+.berry-continue{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 10px;border:0;border-radius:12px;background:#D8E5D5;color:#B94B64;font:inherit;font-weight:700;cursor:pointer}
+.berry-continue:disabled{background:#E8ECE9;color:#343D38;cursor:not-allowed}
+.berry-summary small{display:block;color:#343D38;font-size:11px;margin-top:12px;line-height:1.5}
 @media(max-width:800px){.berry-booking-layout{grid-template-columns:1fr}.berry-summary{position:static}.berry-booking{padding-block:40px}}
 @media(max-width:480px){.berry-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.berry-slot strong{font-size:12px}}
 
 
 /* Vertical reservation timetable — scoped to the customer booking panel. */
-.berry-slot-grid{grid-template-columns:1fr;gap:0;border:1px solid #D5E3E0;border-radius:12px;overflow:hidden}
+.berry-slot-grid{grid-template-columns:1fr;gap:0;border:1px solid #D8E5D5;border-radius:12px;overflow:hidden}
 .berry-slot{min-height:49px;flex-direction:row;justify-content:space-between;text-align:left;padding:8px 14px;gap:10px;border:0;border-bottom:1px solid #E4ECE9;border-radius:0;background:white}
 .berry-slot:last-child{border-bottom:0}
 .berry-slot strong{font-size:13px;font-variant-numeric:tabular-nums}
-.berry-slot .berry-slot-state{min-width:112px;justify-content:center;padding:6px 10px;border-radius:7px;background:#E5F3F0;color:#126D68;font-size:11px;font-weight:600}
-.berry-slot[data-status="selected"] .berry-slot-state{background:#D9ED92;color:#123C46}
-.berry-slot:disabled{background:#F8FAF9;color:#536B70}
-.berry-slot:disabled .berry-slot-state{background:#EDF0EE;color:#536B70}
-.berry-slot[data-status="mine"] .berry-slot-state{background:#D5EAE6;color:#123C46}
-.berry-slot:not(:disabled):not([data-status="selected"]):hover{background:#F4F8F7}
+.berry-slot .berry-slot-state{min-width:112px;justify-content:center;padding:6px 10px;border-radius:7px;background:#D8E5D5;color:#52796F;font-size:11px;font-weight:600}
+.berry-slot[data-status="selected"] .berry-slot-state{background:#D8E5D5;color:#B94B64}
+.berry-slot:disabled{background:#F8FAF9;color:#343D38}
+.berry-slot:disabled .berry-slot-state{background:#EDF0EE;color:#343D38}
+.berry-slot[data-status="mine"] .berry-slot-state{background:#D8E5D5;color:#B94B64}
+.berry-slot:not(:disabled):not([data-status="selected"]):hover{background:#FFF5F4}
 .berry-slot:focus-visible{outline-offset:-3px}
 @media(max-width:480px){.berry-slot-grid{grid-template-columns:1fr}.berry-slot{padding:8px 10px}.berry-slot strong{font-size:12px}.berry-slot .berry-slot-state{min-width:96px;padding:6px}}
 
@@ -186,21 +186,21 @@ body {
 /* Multi-court calendar matrix */
 .berry-booking-layout{grid-template-columns:minmax(0,1fr) minmax(250px,300px);max-width:1320px}
 .berry-booking-heading{max-width:1320px}
-.berry-matrix-scroll{overflow-x:auto;margin-top:20px;border:1px solid #D5E3E0;border-radius:12px}
+.berry-matrix-scroll{overflow-x:auto;margin-top:20px;border:1px solid #D8E5D5;border-radius:12px}
 .berry-matrix{width:100%;min-width:650px;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12px}
 .berry-matrix th,.berry-matrix td{padding:7px 5px;text-align:center;border-bottom:1px solid #E4ECE9}
 .berry-matrix th:first-child{width:145px;text-align:left;padding-left:12px}
-.berry-matrix thead th{background:#123C46;color:white;padding-block:14px;font-weight:600}
-.berry-matrix thead small{display:block;font-size:10px;color:#D5E3E0;font-weight:400;margin-top:4px}
-.berry-matrix tbody th{font-weight:500;background:white;color:#182D35;white-space:nowrap}
-.berry-matrix .berry-matrix-section th{background:#E5F3F0;color:#126D68;text-transform:uppercase;letter-spacing:1.2px;font-size:10px;padding-block:9px}
-.berry-matrix .berry-inactive{background:#F4F8F7;color:#8B9B98;border-left:1px solid #E4ECE9}
-.berry-matrix-slot{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;min-height:34px;border:1px solid #D5E3E0;border-radius:7px;background:#E5F3F0;color:#126D68;font:inherit;font-size:10px;font-weight:600;cursor:pointer}
-.berry-matrix-slot[data-status="selected"]{background:#123C46;color:#D9ED92;border-color:#123C46}
-.berry-matrix-slot:disabled{background:#EDF0EE;color:#536B70;cursor:not-allowed}
-.berry-matrix-slot[data-status="mine"]{background:#D5EAE6;color:#123C46}
-.berry-matrix-slot:not(:disabled):hover{border-color:#168C86}
-.berry-matrix-slot:focus-visible{outline:2px solid #168C86;outline-offset:1px}
+.berry-matrix thead th{background:#B94B64;color:white;padding-block:14px;font-weight:600}
+.berry-matrix thead small{display:block;font-size:10px;color:#D8E5D5;font-weight:400;margin-top:4px}
+.berry-matrix tbody th{font-weight:500;background:white;color:#343D38;white-space:nowrap}
+.berry-matrix .berry-matrix-section th{background:#D8E5D5;color:#52796F;text-transform:uppercase;letter-spacing:1.2px;font-size:10px;padding-block:9px}
+.berry-matrix .berry-inactive{background:#FFF5F4;color:#8B9B98;border-left:1px solid #E4ECE9}
+.berry-matrix-slot{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;min-height:34px;border:1px solid #D8E5D5;border-radius:7px;background:#D8E5D5;color:#52796F;font:inherit;font-size:10px;font-weight:600;cursor:pointer}
+.berry-matrix-slot[data-status="selected"]{background:#B94B64;color:#D8E5D5;border-color:#B94B64}
+.berry-matrix-slot:disabled{background:#EDF0EE;color:#343D38;cursor:not-allowed}
+.berry-matrix-slot[data-status="mine"]{background:#D8E5D5;color:#B94B64}
+.berry-matrix-slot:not(:disabled):hover{border-color:#52796F}
+.berry-matrix-slot:focus-visible{outline:2px solid #52796F;outline-offset:1px}
 @media(max-width:1050px){.berry-booking-layout{grid-template-columns:1fr}.berry-summary{position:static}}
 @media(max-width:650px){.berry-matrix th:first-child{position:sticky;left:0;z-index:1}.berry-matrix .berry-matrix-section th{position:static}}
 
