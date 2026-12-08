@@ -224,3 +224,23 @@ body {
 .berry-court-heading h3{margin-bottom:5px}
 @media(max-width:1250px){.berry-booking-layout{grid-template-columns:minmax(0,1fr)}.berry-summary{position:static}.berry-booking-panel{padding:20px}}
 @media(max-width:650px){.berry-booking-panel,.berry-summary{padding:14px}.berry-matrix{min-width:780px}.berry-matrix .berry-time-col{width:165px}.berry-matrix th:first-child{padding-left:10px}.berry-matrix th,.berry-matrix td{padding-inline:6px}}
+
+
+/* Shared action baseline. Preserve specialized navigation, calendar and inline action colors. */
+button { font-family: var(--font-body); }
+button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; }
+button:disabled { cursor: not-allowed; }
+.cf-btn:not(.cf-nav-link):not([class*="berry-mobile"]):not([style]) {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px; min-height: 42px; padding: 10px 16px;
+  border: 1px solid var(--brand-border); border-radius: var(--radius-sm);
+  background: var(--brand-surface); color: var(--brand-ink);
+  font-size: 13px; font-weight: 600; line-height: 1.4;
+  cursor: pointer; text-align: center;
+}
+.cf-btn:not(.cf-nav-link):not([class*="berry-mobile"]):not([style]):not(:disabled):hover {
+  background: var(--brand-secondary); border-color: var(--brand-accent);
+}
+.cf-btn:not(.cf-nav-link):not([class*="berry-mobile"]):not([style]):disabled {
+  opacity: .55; cursor: not-allowed;
+}
