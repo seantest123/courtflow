@@ -2605,7 +2605,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
     actionLock.current=true;
     try {
     const oldBooking = bookings.find((b) => b.id === id);
-    const { data,error } = await supabase.from("booking_slots").update({ start_time: newStart, end_time: newEnd, slot_date: rescheduleDate }).eq("id", id).eq("status","booked").select("id").maybeSingle();
+    const {data:sessionData}=await supabase.auth.getSession(); const token=sessionData.session?.access_token; const response=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/reschedule-booking",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`,...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{})},body:JSON.stringify({slotId:id,slotDate:rescheduleDate,startTime:newStart,endTime:newEnd})}); const result=await response.json(); const data=response.ok&&result?.success?{id:result.id}:null; const error=response.ok?null:{message:result?.error||"Reservation could not be moved"};
     if (error||!data) {
       alert(error?.message||"Reservation could not be moved. Refresh your bookings.");
       return;
