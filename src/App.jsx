@@ -733,6 +733,9 @@ function CustomerApp() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [restriction,setRestriction]=useState(null);
+  const [adminViewAuthorized,setAdminViewAuthorized]=useState(false);
+  const [adminViewToken,setAdminViewToken]=useState(null);
+  useEffect(()=>{let active=true;async function verifyAdminView(){const {data:{user},error}=await supabaseAdmin.auth.getUser();if(error||!user){if(active){setAdminViewAuthorized(false);setAdminViewToken(null);}return;}const {data:row,error:rowError}=await supabaseAdmin.from("users").select("is_admin").eq("id",user.id).single();const {data:sessionData}=await supabaseAdmin.auth.getSession();if(active){const ok=!rowError&&row?.is_admin===true&&!!sessionData.session?.access_token;setAdminViewAuthorized(ok);setAdminViewToken(ok?sessionData.session.access_token:null);}}verifyAdminView();const {data:listener}=supabaseAdmin.auth.onAuthStateChange(()=>verifyAdminView());return()=>{active=false;listener.subscription.unsubscribe();};},[]);
   useEffect(()=>{if(!currentUserId){setRestriction(null);return;}let active=true;async function refresh(){const {data,error}=await supabase.rpc("berry_my_restriction_status");if(active)setRestriction(error||!data?null:{...data,userId:currentUserId});}refresh();window.addEventListener("focus",refresh);const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};},[currentUserId]);
   const restrictionReady=restriction?.userId===currentUserId&&!!restriction;
   const bookingRestricted=loggedIn&&(!restrictionReady||restriction.banned||new Date(restriction.suspended_until)>new Date());
@@ -1182,7 +1185,7 @@ function CustomerApp() {
       "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking-v2",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}) },
         body: JSON.stringify({ intentId }),
       }
     );
@@ -1226,7 +1229,7 @@ function CustomerApp() {
       if(!manualMethods.some(m=>m.id===payment)){setBookingError("Select a payment method.");return;}
       manualLock.current=true;setManualStarting(true);
       try{
-        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice}});
+        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice},headers:adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}});
         if(error||data?.success!==true)throw new Error("Reservation uncertain");
         setAutoOpenManual(true);setPanelOpen(false);setSelected([]);setHoldDeadline(null);setPayment(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
@@ -1246,7 +1249,7 @@ function CustomerApp() {
           "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/pay-with-balance",
           {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}) },
             body: JSON.stringify({
               courtId,
               slotDate: selectedDate,
@@ -1349,7 +1352,7 @@ function CustomerApp() {
   const bookingLocked = courtSettings.status === "maintenance_login_only";
   const effectiveView = bookingLocked && loggedIn ? "account" : view;
 
-  if (courtSettings.status === "maintenance_full") {
+  if (courtSettings.status === "maintenance_full" || (courtSettings.status === "maintenance_booking" && !adminViewAuthorized)) {
     return (
       <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
         <div style={{ maxWidth: 420, textAlign: "center" }}>
@@ -1912,6 +1915,7 @@ function CustomerApp() {
                 handleBookNow={handleBookNow}
                 dayClosure={dayClosure}
                 courtSettings={courtSettings}
+                adminViewAuthorized={adminViewAuthorized}
                 startHour={startHour}
                 endHour={endHour}
               />
@@ -2332,7 +2336,7 @@ function CustomerApp() {
   );
 }
 
-function HomeView({ maxBookingDate, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, startHour, endHour }) {
+function HomeView({ maxBookingDate, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, adminViewAuthorized, startHour, endHour }) {
   const [showMonth, setShowMonth] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(selectedDate);
   const { weeks, monthLabel } = useMemo(() => getMonthMatrix(calendarViewDate), [calendarViewDate]);
@@ -2352,7 +2356,7 @@ function HomeView({ maxBookingDate, bookingRestricted, restrictionLabel, restric
 
   const closureTitle = {"Private event":"Closed for a private event","Exclusive booking":"Reserved for an exclusive booking","Tournament":"Tournament in progress","Open play":"Reserved for open play","Maintenance":"Court under maintenance","Holiday":"Closed for the holiday"}[dayClosure?.reason] || "Court temporarily closed";
   if (bookingRestricted) return <div role="status" style={{padding:"100px 24px",maxWidth:540,margin:"0 auto",textAlign:"center"}}><Lock size={36} color={restrictionLabel==="Booking access banned"?"#a43832":COLORS.muted}/><h1 style={{fontFamily:"var(--font-display)",fontSize:26,margin:"20px 0 12px",color:COLORS.onyx}}>{restrictionLabel}</h1><p style={{color:COLORS.muted,lineHeight:1.6}}>{restrictionMessage}</p><p style={{color:COLORS.muted}}>View your account for details.</p></div>;
-  if (courtSettings?.status === "maintenance_booking") {
+  if (courtSettings?.status === "maintenance_booking" && !adminViewAuthorized) {
     return (
       <div style={{ padding: "100px 32px", maxWidth: 480, margin: "0 auto", textAlign: "center" }}>
         <Settings size={32} color={COLORS.muted} style={{ marginBottom: 16 }} />
