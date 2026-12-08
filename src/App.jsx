@@ -1352,6 +1352,19 @@ function CustomerApp() {
   const bookingLocked = courtSettings.status === "maintenance_login_only";
   const effectiveView = bookingLocked && loggedIn ? "account" : view;
 
+  if (courtSettings.status === "maintenance_login_only" && !loggedIn) {
+    return (
+      <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <div style={{ maxWidth: 420, width: "100%", textAlign: "center" }}>
+          <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, color: COLORS.onyx, marginBottom: 12 }}>We'll be right back</h1>
+          <p style={{ fontSize: 14, color: COLORS.muted, marginBottom: 20 }}>The Berry Smash is temporarily under maintenance. Existing customers can still access their account.</p>
+          <button className="cf-btn" onClick={() => { setAuthMode("login"); setShowLogin(true); }} style={{ height: 42, padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>Log in to your account</button>
+          {showLogin && <LoginModal authMode={authMode} setAuthMode={setAuthMode} authName={authName} setAuthName={setAuthName} authEmail={authEmail} setAuthEmail={setAuthEmail} authPassword={authPassword} setAuthPassword={setAuthPassword} showPw={showPw} setShowPw={setShowPw} authLoading={authLoading} authError={authError} onSubmit={handleLoginSubmit} onClose={() => setShowLogin(false)} forgotEmail={forgotEmail} setForgotEmail={setForgotEmail} forgotSent={forgotSent} forgotError={forgotError} forgotLoading={forgotLoading} onForgotPassword={handleForgotPassword} loginOnly />}
+        </div>
+      </div>
+    );
+  }
+
   if (courtSettings.status === "maintenance_full" || (courtSettings.status === "maintenance_booking" && !adminViewAuthorized)) {
     return (
       <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
