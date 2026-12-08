@@ -230,7 +230,7 @@ body {
 button { font-family: var(--font-body); }
 button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; }
 button:disabled { cursor: not-allowed; }
-.cf-btn:not(.cf-nav-link):not([class*="berry-mobile"]):not([style]) {
+.cf-btn:not(.cf-nav-link):not(.cf-tab):not(.cf-cta-pill):not([class*="berry-mobile"]):not([style]) {
   display: inline-flex; align-items: center; justify-content: center;
   gap: 8px; min-height: 42px; padding: 10px 16px;
   border: 1px solid var(--brand-border); border-radius: var(--radius-sm);
@@ -238,9 +238,15 @@ button:disabled { cursor: not-allowed; }
   font-size: 13px; font-weight: 600; line-height: 1.4;
   cursor: pointer; text-align: center;
 }
-.cf-btn:not(.cf-nav-link):not([class*="berry-mobile"]):not([style]):not(:disabled):hover {
+.cf-btn:not(.cf-nav-link):not(.cf-tab):not(.cf-cta-pill):not([class*="berry-mobile"]):not([style]):not(:disabled):hover {
   background: var(--brand-secondary); border-color: var(--brand-accent);
 }
-.cf-btn:not(.cf-nav-link):not([class*="berry-mobile"]):not([style]):disabled {
+.cf-btn:not(.cf-nav-link):not(.cf-tab):not(.cf-cta-pill):not([class*="berry-mobile"]):not([style]):disabled {
   opacity: .55; cursor: not-allowed;
 }
+
+/* Explicit action roles and selected account tabs. */
+.cf-btn.cf-action-danger { background:#FFF5F4; color:#9D334A; border:1px solid #E5B9C3; }
+.cf-btn.cf-action-danger:not(:disabled):hover { background:#F8E1E5; border-color:#9D334A; }
+.cf-btn.cf-tab { font:600 13px var(--font-body); min-height:42px; padding:10px 16px; border:1px solid var(--brand-border); border-radius:8px; background:white; color:var(--brand-ink); cursor:pointer; }
+.cf-btn.cf-tab.active { background:var(--brand-accent); border-color:var(--brand-accent); color:white; }
