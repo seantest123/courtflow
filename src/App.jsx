@@ -19,7 +19,7 @@ const COLORS = {
   gold: "var(--brand-secondary)",
   goldDark: "var(--brand-secondary-dark)",
   pine: "var(--brand-primary)",
-  pineLight: "#E5F3F0",
+  pineLight: "#D8E5D5",
   success: "#1E7A4F",
   successBg: "#E4F1E8",
   danger: "#A5382E",
@@ -2496,7 +2496,7 @@ function NotificationPreferences({userId}) {
  const [enabled,setEnabled]=useState(null),[saved,setSaved]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  useEffect(()=>{let active=true;setEnabled(null);setSaved(null);setNotice("");supabase.from("berry_notification_preferences").select("booking_reminders").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(!active)return;if(error){setNotice("Unable to load preferences. Refresh to try again.");return;}const value=data?.booking_reminders===true;setEnabled(value);setSaved(value);});return()=>{active=false;};},[userId]);
  async function save(){if(busy||enabled===null)return;setBusy(true);setNotice("");try{const {data,error}=await supabase.from("berry_notification_preferences").upsert({user_id:userId,booking_reminders:enabled}).select("booking_reminders").single();if(error||data?.booking_reminders!==enabled)throw Error("Save failed");setSaved(enabled);setNotice("Preferences saved.");}catch{setNotice("Could not save preferences. Please try again.");}finally{setBusy(false);}}
- return <section className="berry-account-section" style={{marginTop:24,padding:20,border:"1px solid "+COLORS.border,borderRadius:12,background:"#fff"}}><h3 style={{marginBottom:6}}>Email notifications</h3><p style={{fontSize:13,color:COLORS.muted,marginBottom:18}}>Choose the optional updates you receive.</p><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,padding:"14px 0",borderTop:"1px solid "+COLORS.border}}><span><strong style={{fontSize:14}}>Booking reminders</strong><span style={{display:"block",fontSize:12,color:COLORS.muted,marginTop:4}}>Receive an email approximately one hour before your court booking.</span></span><input type="checkbox" checked={enabled===true} disabled={busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}} style={{width:20,height:20,accentColor:"#315457",flexShrink:0}}/></label><p style={{fontSize:12,color:COLORS.muted,padding:"14px 0",borderTop:"1px solid "+COLORS.border}}>Essential booking, payment and account notices are separate from optional reminders.</p><button className="cf-btn" disabled={busy||enabled===null||enabled===saved} onClick={save} style={{padding:"10px 16px",borderRadius:8,background:"#315457",color:"#fff",opacity:busy||enabled===null||enabled===saved?0.5:1}}>{busy?"Saving…":"Save preferences"}</button>{notice&&<p role="status" style={{fontSize:12,marginTop:10}}>{notice}</p>}</section>;
+ return <section className="berry-account-section" style={{marginTop:24,padding:20,border:"1px solid "+COLORS.border,borderRadius:12,background:"#fff"}}><h3 style={{marginBottom:6}}>Email notifications</h3><p style={{fontSize:13,color:COLORS.muted,marginBottom:18}}>Choose the optional updates you receive.</p><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,padding:"14px 0",borderTop:"1px solid "+COLORS.border}}><span><strong style={{fontSize:14}}>Booking reminders</strong><span style={{display:"block",fontSize:12,color:COLORS.muted,marginTop:4}}>Receive an email approximately one hour before your court booking.</span></span><input type="checkbox" checked={enabled===true} disabled={busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}} style={{width:20,height:20,accentColor:"#343D38",flexShrink:0}}/></label><p style={{fontSize:12,color:COLORS.muted,padding:"14px 0",borderTop:"1px solid "+COLORS.border}}>Essential booking, payment and account notices are separate from optional reminders.</p><button className="cf-btn" disabled={busy||enabled===null||enabled===saved} onClick={save} style={{padding:"10px 16px",borderRadius:8,background:"#343D38",color:"#fff",opacity:busy||enabled===null||enabled===saved?0.5:1}}>{busy?"Saving…":"Save preferences"}</button>{notice&&<p role="status" style={{fontSize:12,marginTop:10}}>{notice}</p>}</section>;
 }
 
 function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion }) {
@@ -3340,7 +3340,7 @@ function AdminView({ courtId }) {
             key={t.id}
             aria-current={adminTab===t.id?"page":undefined}
             onClick={() => {setSettingsPage(null);setAdminTab(t.id);}}
-            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? "#315457" : "transparent", color: adminTab === t.id ? "#ffffff" : "#c9dcda", fontSize: 14 }}
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? "#343D38" : "transparent", color: adminTab === t.id ? "#ffffff" : "#D8E5D5", fontSize: 14 }}
           >
             <t.icon size={16} />
             {t.label}
@@ -3713,9 +3713,9 @@ function AdminApp() {
       </div>
       <style>{`
 dialog::backdrop{background:#102b3599}
-.berry-overview-card{transition:box-shadow .15s,border-color .15s}.berry-overview-card:hover{border-color:#719c94!important;box-shadow:0 5px 18px #142e3212}.berry-overview-card:focus-visible{outline:2px solid #397e70;outline-offset:3px}
+.berry-overview-card{transition:box-shadow .15s,border-color .15s}.berry-overview-card:hover{border-color:#52796F!important;box-shadow:0 5px 18px #142e3212}.berry-overview-card:focus-visible{outline:2px solid #52796F;outline-offset:3px}
 .berry-admin-shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 65px);width:100%;max-width:none}
-.berry-admin-nav{background:#142e32;border-right:1px solid #29474a;padding:26px 16px;min-width:0}
+.berry-admin-nav{background:#52796F;border-right:1px solid #343D38;padding:26px 16px;min-width:0}
 .berry-admin-nav-label{font-size:10px;letter-spacing:1.4px;color:#a3bdb9;margin:26px 14px 12px}.berry-admin-nav-label:first-child{margin-top:0}.berry-admin-nav button:hover{background:#29494c!important;color:white!important}.berry-admin-nav button:focus-visible{outline:2px solid #b7ded2;outline-offset:2px}
 .berry-admin-nav button{width:100%;border:0;text-align:left;font-family:inherit;white-space:nowrap}
 .berry-admin-main{min-width:0;padding:32px;overflow-x:auto;background:#f5f6f8}
