@@ -4,7 +4,7 @@ import { requireBookingAccess } from "../_shared/admin-view.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-admin-authorization, x-client-info, apikey, content-type",
 };
 
 const supabaseAdmin = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
@@ -23,7 +23,7 @@ serve(async (req) => {
 
   const { courtId, slotDate, slots, amount, adminView = false } = await req.json();
 
-  try { await requireBookingAccess(supabaseAdmin, user.id, courtId, adminView === true); }
+  try { await requireBookingAccess(supabaseAdmin, courtId, req.headers.get("x-admin-authorization")?.replace(/^Bearer /i, "") || null); }
   catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: e.status || 403, headers: corsHeaders }); }
 
   const { data: userRow, error: userErr } = await supabaseAdmin.from("users").select("balance").eq("id", user.id).single();
