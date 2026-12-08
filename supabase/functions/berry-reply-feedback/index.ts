@@ -15,7 +15,7 @@ Deno.serve(async req=>{
  const {data:admin,error:adminError}=await db.rpc("is_admin",{uid:actor.id});
  if(adminError||admin!==true)return reply(403,{error:"Administrator required"});
  let body;try{body=await req.json();}catch{return reply(400,{error:"Invalid request"});}
- const diagnostic=body?.diagnostic===true;
+ const diagnostic=false;
  const id=body?.feedback_id,message=typeof body?.message==="string"?body.message.trim():"";
  if(!diagnostic&&(typeof id!=="string"||! /^[0-9a-f-]{36}$/i.test(id)||!message||message.length>4000))return reply(400,{error:"Invalid feedback or response"});
  const sender=Deno.env.get("GMAIL_USER")||"",password=Deno.env.get("GMAIL_APP_PASSWORD")||"";
