@@ -3499,15 +3499,15 @@ function AdminView({ courtId }) {
               <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, margin: "0 0 12px" }}>Maintenance mode</p>
               {[
                 { value: "active", label: "Off", desc: "Site operates normally." },
-                { value: "maintenance_booking", label: "Booking calendar only", desc: "Hides the booking calendar from customers." },
-                { value: "maintenance_full", label: "Full maintenance (complete lockout)", desc: "Entire site is inaccessible to customers, including login. Admin access is unaffected." },
-                { value: "maintenance_login_only", label: "Full maintenance (login accessible)", desc: "Booking is hidden site-wide, but customers can still log in to their account. Admin access is unaffected." },
+                { value: "maintenance_booking", label: "Admin View (not yet available)", desc: "Private testing mode requires backend authorization before activation." },
+                { value: "maintenance_full", label: "Full Maintenance", desc: "Customer website and accounts are locked. Admin dashboard remains accessible." },
+                { value: "maintenance_login_only", label: "Login Only", desc: "Customers can log in and view their account. Booking is disabled." },
               ].map((opt, i) => (
                 <label
                   key={opt.value}
                   style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderTop: i === 0 ? "none" : `1px solid ${COLORS.border}`, cursor: "pointer" }}
                 >
-                  <input type="radio" name="maintenanceMode" checked={courtStatus === opt.value} onChange={() => setMaintenanceMode(opt.value)} style={{ marginTop: 2 }} />
+                  <input type="radio" name="maintenanceMode" disabled={opt.value === "maintenance_booking"} checked={courtStatus === opt.value} onChange={() => setMaintenanceMode(opt.value)} style={{ marginTop: 2 }} />
                   <span>
                     <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, margin: "0 0 2px" }}>{opt.label}</p>
                     <p style={{ fontSize: 11, color: COLORS.muted, margin: 0 }}>{opt.desc}</p>
