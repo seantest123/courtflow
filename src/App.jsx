@@ -586,7 +586,7 @@ function LightningFlash() {
   return <div className="cf-lightning" key={flashSeq} aria-hidden="true" />;
 }
 
-function ManualPaymentResume({paymentId,onCancelled}) {
+function ManualPaymentResume({paymentId,onCancelled,autoOpen=false}) {
   const [details,setDetails]=useState(null);
   const [reference,setReference]=useState("");
   const [file,setFile]=useState(null);
@@ -604,6 +604,7 @@ function ManualPaymentResume({paymentId,onCancelled}) {
     }catch{setError("Unable to retrieve current payment instructions. Refresh your reservation before paying.");}
     finally{lock.current=false;setBusy(false);}
   }
+  useEffect(()=>{if(autoOpen)open();},[autoOpen,paymentId]);
   async function submit(){
     if(lock.current||!file||reference.trim().length<3||!details)return;
     if(Date.parse(details.payment_deadline)<=Date.now()){setError("Payment deadline passed. If you already transferred funds, contact the court. Do not pay again.");return;}
@@ -675,12 +676,14 @@ function ManualPaymentHistory(){
   </details>;
 }
 
-function ActiveReservations({showEmpty=false,onAvailabilityChanged} ) {
+function ActiveReservations({showEmpty=false,onAvailabilityChanged,autoOpen=false} ) {
   const [rows,setRows]=useState([]);
   const [error,setError]=useState(false);
   const [clock,setClock]=useState(Date.now());
   const [offset,setOffset]=useState(0);
   const [loading,setLoading]=useState(true);
+  const paymentSection=useRef(null);
+  useEffect(()=>{if(autoOpen&&rows.some(r=>r.status==="awaiting_payment")&&paymentSection.current)paymentSection.current.scrollIntoView({block:"start",behavior:"smooth"});},[autoOpen,loading]);
   useEffect(()=>{
     let active=true, pending=false;
     async function load(){
@@ -703,7 +706,7 @@ function ActiveReservations({showEmpty=false,onAvailabilityChanged} ) {
   const hour=t=>{const h=Number(t.split(":")[0]);return (h%12||12)+":00 "+(h<12?"AM":"PM");};
   if(loading&&!rows.length)return showEmpty?<p role="status">Checking reservations…</p>:null;
   if(!rows.length&&!error)return showEmpty?<p style={{fontSize:13,color:COLORS.muted}}>No payments awaiting completion or verification.</p>:null;
-  return <section aria-label="Active reservations" style={{maxWidth:960,margin:"16px auto",padding:showEmpty?0:"0 16px"}}>
+  return <section ref={paymentSection} aria-label="Active reservations" style={{maxWidth:960,margin:"16px auto",padding:showEmpty?0:"0 16px",scrollMarginTop:100}}>
     {error&&<p role="alert" style={{color:COLORS.danger}}>Unable to refresh your reservation status. Do not make another payment until your status is confirmed.</p>}
     {rows.map(row=>{
       const seconds=Math.max(0,Math.ceil((Date.parse(row.expiresAt)-clock-offset)/1000));
@@ -716,7 +719,7 @@ function ActiveReservations({showEmpty=false,onAvailabilityChanged} ) {
         <p>{row.slots.map(t=>hour(t)+" – "+hour(String(Number(t.split(":")[0])+1)+":00")).join(", ")}</p>
         {row.amount!=null&&<p>Amount: ₱{Number(row.amount).toFixed(2)}</p>}
         {awaiting&&<p>Time remaining: <strong style={{fontVariantNumeric:"tabular-nums"}}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong></p>}
-        {awaiting&&seconds>0&&row.manualPaymentId&&!error&&<ManualPaymentResume key={row.manualPaymentId} paymentId={row.manualPaymentId} onCancelled={()=>{setRows(prev=>prev.filter(r=>r.groupId!==row.groupId));onAvailabilityChanged?.();}} />}
+        {awaiting&&seconds>0&&row.manualPaymentId&&!error&&<ManualPaymentResume key={row.manualPaymentId} paymentId={row.manualPaymentId} autoOpen={autoOpen} onCancelled={()=>{setRows(prev=>prev.filter(r=>r.groupId!==row.groupId));onAvailabilityChanged?.();}} />}
         <p style={{fontSize:13,color:COLORS.muted}}>{row.status==="awaiting_verification"?"Your slots remain reserved while staff verify your payment.":row.status==="payment_processing"?"Please do not pay again while your payment is being checked.":"Your original reservation deadline is unchanged."}</p>
       </article>;
     })}
@@ -798,6 +801,7 @@ function CustomerApp() {
   const [modeError,setModeError]=useState(false);
   const [manualStarting,setManualStarting]=useState(false);
   const [recoveryVersion,setRecoveryVersion]=useState(0);
+  const [autoOpenManual,setAutoOpenManual]=useState(false);
   const manualLock=useRef(false);
   useEffect(()=>{
     let active=true;
@@ -1224,9 +1228,8 @@ function CustomerApp() {
       try{
         const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice}});
         if(error||data?.success!==true)throw new Error("Reservation uncertain");
-        setPanelOpen(false);setSelected([]);setHoldDeadline(null);setPayment(null);setRecoveryVersion(v=>v+1);
+        setAutoOpenManual(true);setPanelOpen(false);setSelected([]);setHoldDeadline(null);setPayment(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
-        window.scrollTo({top:0,behavior:"smooth"});
       }catch{setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Close this panel and check your active reservations before retrying.");}
       finally{manualLock.current=false;setManualStarting(false);}
       return;
@@ -1786,7 +1789,7 @@ function CustomerApp() {
         </div>
       </div>
 
-      {loggedIn && currentUserId && effectiveView !== "account" && <ActiveReservations key={currentUserId+":"+recoveryVersion} onAvailabilityChanged={()=>loadAvailability(selectedDate)} />}
+      {loggedIn && currentUserId && effectiveView !== "account" && <ActiveReservations key={currentUserId+":"+recoveryVersion} autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)} />}
 
       {effectiveView === "home" && (
         <>
