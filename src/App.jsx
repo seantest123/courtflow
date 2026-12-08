@@ -4094,7 +4094,7 @@ function PaymentSettings() {
           {notice.startsWith("Processing fee saved and verified:")&&<p role="status" style={{fontSize:13,color:COLORS.muted}}>{notice}</p>}
           
         </section></details>
-        <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8,background:COLORS.onyx,color:"#fff"}} disabled={!!busy || !c.label.trim() || (c.enabled && (!c.account_name?.trim() || (!c.account_number?.trim() && !c.qr_path)))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
+        <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8,background:COLORS.onyx,color:"#fff"}} disabled={!!busy || !c.label.trim() || (c.enabled && ((!c.account_name?.trim() && !(c.kind==="gcash" && c.qr_path)) || (!c.account_number?.trim() && !c.qr_path)))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
       </StudioModal>}</section>)}
       <section style={panel}>
         <label style={{display:"block"}}><strong>Payment submission time limit</strong><p className="berry-help">How long customers have to send payment and submit proof.</p><input className="cf-input" type="number" min={5} max={60} step={1} value={minutes} disabled={!!busy} onChange={e=>{setMinutes(e.target.value);setNotice("");}}/> minutes</label>
