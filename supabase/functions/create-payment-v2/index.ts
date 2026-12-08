@@ -1,6 +1,6 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import {requireBookingAccess} from "../_shared/admin-view.ts";
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-admin-authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(b:unknown,status=200)=>Response.json(b,{status,headers:cors});
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{headers:cors}); if(req.method!=="POST")return reply({error:"Method not allowed"},405);
@@ -12,7 +12,7 @@ Deno.serve(async(req)=>{
   const b=await req.json(), method=b.paymentMethod;
   if(!["qrph","gcash"].includes(method)||typeof b.courtId!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(b.slotDate)||!Array.isArray(b.slots)||b.slots.length<1||b.slots.length>3||!b.slots.every((s:any)=>Number.isInteger(s?.hour)))return reply({error:"Invalid booking selection"},400);
   const admin=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  try{await requireBookingAccess(admin,user.id,b.courtId,b.adminView===true);}catch(e:any){return reply({error:e.message},e.status||403);}
+  try{await requireBookingAccess(admin,b.courtId,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i, "") || null);}catch(e:any){return reply({error:e.message},e.status||403);}
   const key=Deno.env.get("PAYMONGO_TEST_SECRET_KEY"); if(!key?.startsWith("sk_test_"))return reply({error:"Test configuration unavailable"},503);
   const returnOrigin=Deno.env.get("BERRY_TEST_RETURN_ORIGIN"); if(!returnOrigin)return reply({error:"Test preview origin not configured"},503);
   const returnUrl=new URL("/payment-return",returnOrigin); if(returnUrl.protocol!=="https:")return reply({error:"Invalid preview configuration"},503);
