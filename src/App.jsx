@@ -630,21 +630,19 @@ function ManualPaymentResume({paymentId,onCancelled,autoOpen=false}) {
   }
   if(submitted)return <p role="status">Receipt submitted. Your reservation status will refresh shortly.</p>;
   const d=details?.paymentDetails;
-  return <div style={{display:"grid",gap:10,marginTop:12}}>
-    <button className="cf-btn" disabled={busy} onClick={open} style={{background:COLORS.pine,color:"#fff",padding:12,borderRadius:8}}>{d?"Refresh payment instructions":"Resume payment"}</button>
-    <button className="cf-btn" disabled={busy||!!file||!!reference.trim()} onClick={cancelUnpaid} style={{background:"white",color:COLORS.danger,border:"1px solid "+COLORS.border,padding:12,borderRadius:8}}>Cancel unpaid reservation</button>
+  return <div className="berry-manual-payment">
+    <button className="cf-btn berry-manual-refresh" disabled={busy} onClick={open}>{d?"Refresh payment instructions":"Resume payment"}</button>
+    <button className="cf-btn berry-manual-cancel" disabled={busy||!!file||!!reference.trim()} onClick={cancelUnpaid}>Cancel unpaid reservation</button>
     {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
-    {d&&<div style={{display:"grid",gap:10,border:"1px solid "+COLORS.border,borderRadius:8,padding:12}}>
-      <strong>{d.label} · ₱{Number(details.amount).toFixed(2)}</strong>
-      <p>Court rental: ₱{Number(details.rental_amount ?? details.amount).toFixed(2)}<br/>Processing fee: ₱{Number(details.processing_fee ?? 0).toFixed(2)}</p>
-      {d.accountName&&<p>Account name: {d.accountName}</p>}
-      {d.accountNumber&&<p>Account number: {d.accountNumber}</p>}
-      {d.qrUrl&&<div style={{background:COLORS.ivory,isolation:"isolate",padding:16,display:"flex",justifyContent:"center",borderRadius:8}}><img src={d.qrUrl} alt="Payment account QR code" style={{display:"block",width:"100%",maxWidth:260,height:"auto",objectFit:"contain",mixBlendMode:"multiply"}}/></div>}
+    {d&&<div className="berry-manual-card">
+      <div className="berry-manual-summary"><div><span>Pay with {d.label}</span><strong>₱{Number(details.amount).toFixed(2)}</strong></div><small>Court ₱{Number(details.rental_amount ?? details.amount).toFixed(2)} · Fee ₱{Number(details.processing_fee ?? 0).toFixed(2)}</small></div>
+      {(d.accountName||d.accountNumber)&&<div className="berry-manual-account">{d.accountName&&<span>{d.accountName}</span>}{d.accountNumber&&<strong>{d.accountNumber}</strong>}</div>}
+      {d.qrUrl&&<div className="berry-manual-qr"><img src={d.qrUrl} alt="Payment account QR code"/></div>}
       {d.instructions&&<p style={{whiteSpace:"pre-wrap"}}>{d.instructions}</p>}
-      <p>Transfer the exact amount once, then upload your receipt before the deadline. Your booking is confirmed only after staff verify the funds.</p>
-      <label>Transaction reference<input className="cf-input" value={reference} maxLength={100} disabled={busy} onChange={e=>setReference(e.target.value)}/></label>
-      <label>Payment receipt (PNG, JPEG or WebP, up to 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f&&(f.size>5242880||!["image/png","image/jpeg","image/webp"].includes(f.type))){setFile(null);e.target.value="";setError("Choose a supported image up to 5 MB.");}else{setFile(f||null);setError("");}}}/></label>
-      <button className="cf-btn" disabled={busy||!file||reference.trim().length<3} onClick={submit} style={{background:COLORS.pine,color:"#fff",padding:12,borderRadius:8}}>Submit receipt for verification</button>
+      <p className="berry-manual-note">Transfer the exact amount once. Then enter the transaction reference and upload the receipt. Confirmation happens after staff verifies the funds.</p>
+      <label className="berry-manual-field"><span>Transaction reference</span><input className="cf-input" value={reference} maxLength={100} disabled={busy} onChange={e=>setReference(e.target.value)}/></label>
+      <label className="berry-manual-field"><span>Payment receipt <small>PNG, JPEG or WebP · max 5 MB</small></span><div className="berry-file-picker"><span className="berry-file-button">Upload receipt</span><span className="berry-file-name">{file?.name||"No file selected"}</span><input className="berry-file-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f&&(f.size>5242880||!["image/png","image/jpeg","image/webp"].includes(f.type))){setFile(null);e.target.value="";setError("Choose a supported image up to 5 MB.");}else{setFile(f||null);setError("");}}}/></div></label>
+      <button className="cf-btn berry-manual-submit" disabled={busy||!file||reference.trim().length<3} onClick={submit}>Submit receipt for verification</button>
     </div>}
   </div>;
 }
