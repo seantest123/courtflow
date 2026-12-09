@@ -723,6 +723,17 @@ function ActiveReservations({showEmpty=false,onAvailabilityChanged,autoOpen=fals
   </section>;
 }
 
+function PaddleRentalsPage({onBook}) {
+  const [settings,setSettings]=useState(null);
+  const [paddles,setPaddles]=useState([]);
+  useEffect(()=>{let active=true;(async()=>{const {data:s}=await supabase.from("berry_paddle_rental_settings").select("*").eq("id",1).single();if(!active)return;setSettings(s||{public_enabled:false});if(s?.public_enabled){const {data}=await supabase.from("berry_paddles").select("*").eq("active",true).order("sort_order").order("name");if(active)setPaddles(data||[]);}})();return()=>{active=false};},[]);
+  if(!settings||!settings.public_enabled)return <main className="berry-rentals-coming">
+    <section className="berry-rentals-coming-copy"><div className="berry-rental-icon">◇</div><h1>{settings?.coming_soon_title||"Paddle Rentals — Coming Soon"}</h1><p>{settings?.coming_soon_message||"You’ll soon be able to add paddles to your court booking, making it easier to gear up and play without bringing your own."}</p><div className="berry-rental-coming-pill"><Calendar size={20}/> Add a paddle at the time of booking</div></section>
+    <div className="berry-rentals-art" aria-hidden="true"><div className="berry-display-paddle berry-display-paddle-a"/><div className="berry-display-paddle berry-display-paddle-b"/><div className="berry-display-ball">••<br/>•••</div></div>
+  </main>;
+  return <main className="berry-rentals-live"><header><h1>Add a Paddle Rental?</h1><p>Rent a high-quality paddle for your game. Optional, but highly recommended.</p></header><div className="berry-rental-live-grid"><section><div className="berry-rental-filter"><strong>All Paddles</strong><span>Available equipment</span></div><div className="berry-paddle-grid">{paddles.map(p=><article key={p.id} className="berry-paddle-card">{p.image_url?<img src={p.image_url} alt={p.name}/>:<div className="berry-paddle-placeholder">Paddle</div>}<div className="berry-paddle-card-body"><small>{p.brand||"The Berry Smash"}</small><h2>{p.name}</h2><p>{p.description||"Game-ready rental paddle."}</p><div className="berry-paddle-tags">{(p.play_style||[]).map(t=><span key={t}>{t}</span>)}</div><strong>₱{Number(p.price).toFixed(0)} / {p.pricing_unit}</strong><div className="berry-paddle-stock">{p.quantity} available</div><button className="cf-btn" disabled>+ Add to Booking</button></div></article>)}</div></section><aside className="berry-rental-summary"><h2>Your Booking Summary</h2><p>Select a court date and time first, then add available paddles during booking.</p><button className="cf-btn" onClick={onBook}>Book a Court</button><small>Rental checkout remains disabled until the owner enables booking add-ons.</small></aside></div></main>;
+}
+
 function CustomerApp() {
   const [view, setView] = useState("home");
   const [panelOpen, setPanelOpen] = useState(false);
@@ -1757,7 +1768,7 @@ function CustomerApp() {
           {!bookingLocked && <button className="cf-btn berry-mobile-book" onClick={()=>{setMobileNavOpen(false);scrollToSection("booking");}}>Book now</button>}
           <button className="cf-btn berry-mobile-toggle" aria-label={mobileNavOpen?"Close menu":"Open menu"} aria-expanded={mobileNavOpen} aria-controls="berry-mobile-menu" onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">{mobileNavOpen?<path d="M6 6l12 12M18 6L6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
           {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu" onKeyDown={e=>{if(e.key==="Escape")setMobileNavOpen(false);}}>
-            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Blog","blog"],["Membership","membership"]].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);scrollToSection(id);}}>{label}</button>)}</>}
+            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddle Rentals","rentals"],["Blog","blog"],["Membership","membership"]].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);id==="rentals"?goToView("rentals"):scrollToSection(id);}}>{label}</button>)}</>}
             <div className="berry-mobile-account">
             {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" onClick={async()=>{await supabase.auth.signOut();setMobileNavOpen(false);setView("home");}}>Log out</button><div>Balance: ₱{Number(profile.balance).toFixed(2)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
             </div>
@@ -1775,6 +1786,9 @@ function CustomerApp() {
                   Court booking
                 </button>
               )}
+              <button className="cf-btn cf-nav-link" onClick={() => goToView("rentals")} style={{ color: effectiveView==="rentals"?COLORS.onyx:COLORS.muted }}>
+                Paddle Rentals
+              </button>
               <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("blog")} style={{ color: COLORS.muted }}>
                 Blog
               </button>
@@ -1833,7 +1847,7 @@ function CustomerApp() {
         </div>
       </div>
 
-      {effectiveView === "home" && (
+      {effectiveView === "rentals" && <PaddleRentalsPage onBook={()=>scrollToSection("booking")} />}\n\n      {effectiveView === "home" && (
         <>
           <section id="home-top" className="cf-hero">
             <div className="cf-hero-court" aria-hidden="true">
