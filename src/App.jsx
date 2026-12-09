@@ -749,11 +749,11 @@ function PaddleLaunchSubscription({userId,onLogin,onAccount}) {
     }catch{setState(prev=>prev.owner===userId?{...prev,error:"Could not update your subscription. Please try again."}:prev);}
     finally{setBusy(false);}
   }
-  return <div style={{marginTop:20}} aria-live="polite">
+  return <div className="berry-launch-subscription" aria-live="polite">
     {!userId?<><p>Get an email when paddle rentals launch.</p><button type="button" className="cf-btn" onClick={onLogin}>Log in to get notified</button></>:
       state.owner!==userId||!state.ready?<p>{state.owner===userId&&state.error?state.error:"Checking notification status…"}</p>:
       state.subscribed?<><p>You're on the list!</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>Unsubscribe</button></>:
-      !state.verified?<><p>Verify your account email to receive the launch announcement.</p><button type="button" className="cf-btn" onClick={onAccount}>Verify email</button></>:
+      !state.verified?<><p>Verify your email to get launch updates.</p><button type="button" className="cf-btn" onClick={onAccount}>Verify email</button></>:
       <><p>Get a one-time email when paddle rentals launch.</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>{busy?"Saving…":"Notify me"}</button></>}
     {userId&&state.ready&&state.error&&<p role="alert">{state.error}</p>}
   </div>;
