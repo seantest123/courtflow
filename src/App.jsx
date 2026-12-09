@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import {
   Clock, Lock, Check, X, ChevronLeft, ChevronRight, ChevronDown, CreditCard, Calendar,
-  LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare, Paperclip,
+  LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare, Paperclip, Bell, WalletCards, Activity, CircleDollarSign,
 } from "lucide-react";
 import { supabase, supabaseAdmin } from "./supabaseClient";
 
@@ -2559,6 +2559,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   const [activityHistory, setActivityHistory] = useState([]);
   const [emailVerified,setEmailVerified]=useState(false),[verifyBusy,setVerifyBusy]=useState(false),[verifyNotice,setVerifyNotice]=useState("");
   const [editingName,setEditingName]=useState(false),[displayName,setDisplayName]=useState(profile.name||"");
+  const [accountSection,setAccountSection]=useState("overview"),[notificationsOpen,setNotificationsOpen]=useState(false);
   const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > Date.now());
   const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= Date.now()).reverse();
   const cancelledBookings = bookings.filter((b) => b.status === "cancelled" || b.status === "converted").reverse();
@@ -2704,98 +2705,45 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
 
   return (
     <div className="berry-account-page" style={{ padding: "40px 32px", maxWidth: 1180, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
-        {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={84}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} emailVerified={emailVerified} />}
-        <div style={{minWidth:0,flex:1}}><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>{editingName?<div className="berry-name-edit"><input className="cf-input" value={displayName} maxLength={60} onChange={e=>setDisplayName(e.target.value)}/><button className="cf-btn" onClick={saveDisplayName}>Save</button><button className="cf-btn" onClick={()=>{setDisplayName(profile.name||"");setEditingName(false)}}>Cancel</button></div>:<><h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx,margin:0 }}>{profile.name||"My account"}</h1>{emailVerified&&<button className="cf-btn berry-edit-name" onClick={()=>setEditingName(true)}>Edit name</button>}</>}<ProfileRestrictionStatus restriction={restriction}/></div><div className="berry-email-line"><span>{profile.email}</span>{emailVerified?<strong className="berry-verified-badge">Verified</strong>:<button className="cf-btn berry-verify-link" disabled={verifyBusy} onClick={sendVerification}>{verifyBusy?"Sending…":"Verify email"}</button>}</div>{verifyNotice&&<small className="berry-verify-notice">{verifyNotice}</small>}</div>
-      </div>
-
-      <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>{restriction?.balance_frozen?"Balance frozen":restriction?.banned||new Date(restriction?.suspended_until)>new Date()?"Booking access restricted":"Available for eligible bookings"}</span></div>
-      <div className="berry-account-grid"><section className="berry-account-main"><h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
-      <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${COLORS.border}`, marginBottom: 16 }}>
-        <button className={`cf-btn cf-tab ${myTab === "upcoming" ? "active" : ""}`} aria-pressed={myTab==="upcoming"} onClick={() => setMyTab("upcoming")}>Upcoming</button>
-        <button className={`cf-btn cf-tab ${myTab === "pending" ? "active" : ""}`} aria-pressed={myTab==="pending"} onClick={() => setMyTab("pending")}>Pending payment</button>
-        <button className={`cf-btn cf-tab ${myTab === "past" ? "active" : ""}`} aria-pressed={myTab==="past"} onClick={() => setMyTab("past")}>Past</button>
-        <button className={`cf-btn cf-tab ${myTab === "cancelled" ? "active" : ""}`} aria-pressed={myTab==="cancelled"} onClick={() => setMyTab("cancelled")}>Cancelled</button>
-      </div>
-
-      {myTab === "pending" && <section className="berry-account-section berry-pending-payments"><ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)} /></section>}
-
-      {myTab === "upcoming" &&
-        (upcomingBookings.length === 0 ? (
-          <p style={{ fontSize: 13, color: COLORS.muted }}>No upcoming bookings.</p>
-        ) : (
-          upcomingBookings.map((b) => {
-            const locked = b.hoursUntil < 12;
-            return (
-              <div key={b.id} className="berry-account-booking" style={{ border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff" }}>
-                <div>
-                  <p style={{ fontSize: 14, fontWeight: 500, color: COLORS.onyx, margin: "0 0 4px" }}>{b.dateLabel} · {b.timeLabel}</p>
-                  <p style={{ fontSize: 12, color: COLORS.muted, margin: 0 }}>₱{b.price} · Paid</p>
-                </div>
-                {locked ? (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.warnBg, borderRadius: 6, padding: "4px 10px" }}>
-                    <Lock size={13} color={COLORS.warn} />
-                    <span style={{ fontSize: 11, color: COLORS.warn }}>Locked — under 12h notice</span>
-                  </div>
-                ) : bookingActionsDisabled ? (
-                  <span style={{ fontSize: 11, color: COLORS.muted }}>Booking actions unavailable during maintenance</span>
-                ) : (
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button className="cf-btn" onClick={() => convertToBalance(b)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: `1px solid ${COLORS.border}`, background: "transparent", fontSize: 13, color: COLORS.onyx }}>
-                      Convert to balance
-                    </button>
-                    <button className="cf-btn" onClick={() => setRescheduleId(b.id)} style={{ height: 32, padding: "0 14px", borderRadius: 6, background: COLORS.pine, color: "#EFF3EC", fontSize: 13 }}>
-                      Reschedule
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })
-        ))}
-
-      {(myTab === "past" || myTab === "cancelled") && (() => {
-        const history = myTab === "past" ? pastBookings : cancelledBookings;
-        return history.length === 0 ? (
-          <p style={{ fontSize: 13, color: COLORS.muted }}>{myTab === "past" ? "No past bookings yet." : "No cancelled bookings yet."}</p>
-        ) : history.map((b) => (
-          <div key={b.id} style={{ border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10, background: "#fff" }}>
-            <p style={{ fontSize: 14, fontWeight: 500, color: COLORS.onyx, margin: "0 0 4px" }}>{b.dateLabel} · {b.timeLabel}</p>
-            <p style={{ fontSize: 12, color: COLORS.muted, margin: 0 }}>₱{b.price} · {b.status === "converted" ? "Converted to balance" : b.status === "cancelled" ? "Cancelled" : "Past booking"}</p>
+      <div className="berry-account-top">
+        <div className="berry-account-profile">
+          {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={76}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} emailVerified={emailVerified}/>}
+          <div className="berry-account-identity">
+            <div className="berry-account-name-row">{editingName?<div className="berry-name-edit"><input className="cf-input" value={displayName} maxLength={60} onChange={e=>setDisplayName(e.target.value)}/><button className="cf-btn" onClick={saveDisplayName}>Save</button><button className="cf-btn" onClick={()=>{setDisplayName(profile.name||"");setEditingName(false)}}>Cancel</button></div>:<><h1>{profile.name||"My account"}</h1>{emailVerified&&<button className="cf-btn berry-edit-name" onClick={()=>setEditingName(true)}>Edit</button></>}<ProfileRestrictionStatus restriction={restriction}/></div>
+            <div className="berry-email-line"><span>{profile.email}</span>{emailVerified?<strong className="berry-verified-badge">Verified</strong>:<button className="cf-btn berry-verify-link" disabled={verifyBusy} onClick={sendVerification}>{verifyBusy?"Sending…":"Verify email"}</button>}</div>
+            {verifyNotice&&<small className="berry-verify-notice">{verifyNotice}</small>}
           </div>
-        ));
-      })()}
+        </div>
+        <div className="berry-vip-progress"><div><strong>VIP Progress</strong><span>Coming soon</span></div><div className="berry-vip-track"><i/></div><small>VIP rewards are being prepared.</small></div>
+        <div className="berry-account-wallet"><span>Account balance</span><strong>₱{Number(profile.balance||0).toFixed(2)}</strong><button className="cf-btn berry-add-funds" onClick={()=>setAccountSection("wallet")}><Plus size={16}/> Add Funds</button></div>
+        <div className="berry-account-bell-wrap"><button className="cf-btn berry-account-bell" aria-label="Account notifications" aria-expanded={notificationsOpen} onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={20}/>{(activityHistory.length>0||restriction?.suspended_until)&&<i/>}</button>{notificationsOpen&&<div className="berry-notification-popover"><strong>Notifications</strong>{restriction?.suspended_until&&<p>Account access is currently restricted.</p>}{activityHistory.slice(0,3).map((e,i)=><button key={e.event_type+e.occurred_at+i} onClick={()=>{setAccountSection("activity");setNotificationsOpen(false)}}><span>{e.event_label}</span><small>{new Date(e.occurred_at).toLocaleDateString("en-PH",{month:"short",day:"numeric"})}</small></button>)}{!activityHistory.length&&!restriction?.suspended_until&&<p>You're all caught up.</p>}</div>}</div>
+      </div>
 
-      <p style={{ fontSize: 12, color: COLORS.muted, marginTop: 12 }}>
-        Rescheduling or converting to account balance is available up to 12 hours before your booking. After that, bookings are final and non-refundable.
-      </p>
+      <nav className="berry-account-nav" aria-label="My account sections">
+        {[["overview","Overview"],["bookings","Bookings"],["rentals","Rentals"],["wallet","Wallet"],["activity","Activity"],["settings","Settings"]].map(([key,label])=><button key={key} className={"cf-btn "+(accountSection===key?"active":"")} aria-pressed={accountSection===key} onClick={()=>setAccountSection(key)}>{label}</button>)}
+      </nav>
 
-      </section><aside className="berry-account-side"><h3 style={{ fontSize: 18, color: COLORS.onyx, margin: "0 0 16px" }}>Balance history</h3>
-      <div className="berry-history-scroll">
-      {balanceHistory.length === 0 ? (
-        <p style={{ fontSize: 13, color: COLORS.muted }}>No balance activity yet.</p>
-      ) : (
-        balanceHistory.map((t) => {
-          const isCredit = Number(t.amount) > 0;
-          return (
-            <div key={t.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "12px 16px", marginBottom: 8, background: "#fff" }}>
-              <div>
-                <p style={{ fontSize: 13, color: COLORS.onyx, margin: "0 0 2px" }}>{t.description}</p>
-                <p style={{ fontSize: 11, color: COLORS.muted, margin: 0 }}>
-                  {new Date(t.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                </p>
-              </div>
-              <span style={{ fontSize: 14, fontWeight: 500, color: isCredit ? COLORS.success : COLORS.danger }}>
-                {isCredit ? "+" : ""}₱{Number(t.amount).toFixed(2)}
-              </span>
-            </div>
-          );
-        })
-      )}</div>
+      {accountSection==="overview"&&<div className="berry-overview-simple">
+        <section className="berry-next-booking"><div className="berry-section-title"><div><Calendar size={18}/><h2>Next booking</h2></div><button className="cf-btn" onClick={()=>setAccountSection("bookings")}>View all</button></div>
+          {upcomingBookings.length===0?<div className="berry-empty-overview"><p>No upcoming booking.</p></div>:(()=>{const b=upcomingBookings[0],locked=b.hoursUntil<12;return <div className="berry-next-booking-body"><div><small>{b.dateLabel}</small><strong>{b.timeLabel}</strong><span>Court 1 · ₱{b.price} · Confirmed</span></div>{locked?<span className="berry-booking-lock"><Lock size={13}/> Locked — under 12h notice</span>:bookingActionsDisabled?<span className="berry-booking-lock">Actions unavailable during maintenance</span>:<div className="berry-next-actions"><button className="cf-btn" onClick={()=>setRescheduleId(b.id)}>Reschedule</button><button className="cf-btn primary" onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>})()}
+        </section>
+        {(restriction?.suspended_until||restriction?.balance_frozen)&&<aside className="berry-needs-attention"><div className="berry-section-title"><div><Bell size={18}/><h2>Needs attention</h2></div></div>{restriction?.suspended_until&&<p>Your booking access is currently restricted.</p>}{restriction?.balance_frozen&&<p>Your account balance is currently frozen.</p>}</aside>}
+      </div>}
 
-      <section className="berry-side-history"><h3>Activity history</h3><div className="berry-history-scroll">{activityHistory.length===0?<p className="berry-empty-small">No account activity yet.</p>:activityHistory.map((e,i)=><div className="berry-history-row" key={e.event_type+e.occurred_at+i}><div><strong>{e.event_label}</strong>{e.event_detail&&<span>{e.event_detail}</span>}<small>{new Date(e.occurred_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div></div>)}</div></section>
-      <NotificationPreferences key={userId+":"+emailVerified} userId={userId} emailVerified={emailVerified} onVerify={sendVerification}/></aside></div>
+      {accountSection==="bookings"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Calendar size={18}/><h2>Bookings</h2></div></div><div className="berry-booking-tabs">{[["upcoming","Upcoming"],["pending","Pending payment"],["past","Past"],["cancelled","Cancelled"]].map(([key,label])=><button key={key} className={"cf-btn cf-tab "+(myTab===key?"active":"")} onClick={()=>setMyTab(key)}>{label}</button>)}</div>
+        {myTab==="pending"&&<ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)}/>}
+        {myTab==="upcoming"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:upcomingBookings.map(b=>{const locked=b.hoursUntil<12;return <div key={b.id} className="berry-account-booking"><div><strong>{b.dateLabel} · {b.timeLabel}</strong><span>₱{b.price} · Paid</span></div>{!locked&&!bookingActionsDisabled&&<div><button className="cf-btn" onClick={()=>setRescheduleId(b.id)}>Reschedule</button><button className="cf-btn" onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>}))}
+        {(myTab==="past"||myTab==="cancelled")&&(()=>{const history=myTab==="past"?pastBookings:cancelledBookings;return history.length===0?<p className="berry-empty-small">No {myTab} bookings yet.</p>:history.map(b=><div key={b.id} className="berry-account-booking"><div><strong>{b.dateLabel} · {b.timeLabel}</strong><span>₱{b.price} · {b.status==="converted"?"Converted to balance":b.status==="cancelled"?"Cancelled":"Past booking"}</span></div></div>)})()}
+        <p className="berry-account-policy">Rescheduling or converting to account balance is available up to 12 hours before your booking.</p>
+      </section>}
 
+      {accountSection==="rentals"&&<section className="berry-account-detail"><div className="berry-section-title"><div><CircleDollarSign size={18}/><h2>Paddle rentals</h2></div></div><div className="berry-coming-feature"><strong>Rental history is coming next.</strong><p>The current system does not yet store customer paddle-rental records separately, so this page will stay empty rather than showing invented history.</p></div></section>}
+
+      {accountSection==="wallet"&&<section className="berry-account-detail"><div className="berry-section-title"><div><WalletCards size={18}/><h2>Wallet</h2></div><strong className="berry-detail-balance">₱{Number(profile.balance||0).toFixed(2)}</strong></div><div className="berry-history-scroll">{balanceHistory.length===0?<p className="berry-empty-small">No balance activity yet.</p>:balanceHistory.map(t=><div className="berry-wallet-row" key={t.id}><div><strong>{t.description}</strong><small>{new Date(t.created_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div><span className={Number(t.amount)>0?"credit":"debit"}>{Number(t.amount)>0?"+":""}₱{Number(t.amount).toFixed(2)}</span></div>)}</div></section>}
+
+      {accountSection==="activity"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Activity size={18}/><h2>Activity</h2></div></div><div className="berry-history-scroll">{activityHistory.length===0?<p className="berry-empty-small">No account activity yet.</p>:activityHistory.map((e,i)=><div className="berry-activity-line" key={e.event_type+e.occurred_at+i}><i/><div><strong>{e.event_label}</strong>{e.event_detail&&<span>{e.event_detail}</span>}<small>{new Date(e.occurred_at).toLocaleString("en-PH",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}</small></div></div>)}</div></section>}
+
+      {accountSection==="settings"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Settings size={18}/><h2>Account settings</h2></div></div><div className="berry-settings-grid"><div><h3>Profile</h3><p>{emailVerified?"Your verified email unlocks profile changes.":"Verify your email to unlock profile picture and name changes."}</p>{!emailVerified&&<button className="cf-btn berry-add-funds" disabled={verifyBusy} onClick={sendVerification}>Verify email</button>}</div><NotificationPreferences key={userId+":"+emailVerified} userId={userId} emailVerified={emailVerified} onVerify={sendVerification}/></div></section>}
       {rescheduleId && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(18,16,13,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}>
           <div style={{ width: 360, maxHeight: "80vh", overflowY: "auto", background: COLORS.ivory, borderRadius: 16, padding: 24 }}>
