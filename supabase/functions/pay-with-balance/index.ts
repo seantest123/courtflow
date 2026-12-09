@@ -16,7 +16,7 @@ Deno.serve(async(req)=>{
  if(typeof courtId!=="string"||typeof slotDate!=="string"||!Array.isArray(slots)||slots.length<1||slots.length>3||!slots.every(s=>Number.isInteger(s?.hour))) return reply({error:"Invalid booking request"},400);
  const admin=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
  let adminView=false;
- try{adminView=await requireBookingAccess(admin,courtId,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null);}catch(e:any){return reply({error:e.message},e.status||403);}
+ try{adminView=await requireBookingAccess(admin,courtId,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null,user.id);}catch(e:any){return reply({error:e.message},e.status||403);}
  const {data,error}=await admin.rpc("berry_pay_balance",{p_user:user.id,p_court:courtId,p_date:slotDate,p_hours:slots.map(s=>s.hour),p_admin_view:adminView});
  if(error){console.error("Balance booking failed",error.code);return reply({error:error.code==="23505"?"Slot already booked":error.code==="P0001"?error.message:"Could not complete booking"},400);}
  return reply(data);
