@@ -1789,7 +1789,9 @@ function CustomerApp() {
               Log in
             </button>
           ) : (
-            <div style={{ position: "relative" }}>
+            <div className="berry-header-account">
+              <button className="cf-btn berry-header-bell" aria-label="Notifications" onClick={()=>goToView("account")}><Bell size={19}/><i/></button>
+              <Avatar name={profile.name} avatarUrl={profile.avatar_url} size={32}/>
               <button
                 className="cf-btn"
                 onClick={() => setAccountMenuOpen((v) => !v)}
@@ -2710,17 +2712,17 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
           {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={76}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} emailVerified={emailVerified}/>}
           <div className="berry-account-identity">
             <div className="berry-account-name-row">{editingName ? (<div className="berry-name-edit"><input className="cf-input" value={displayName} maxLength={60} onChange={e=>setDisplayName(e.target.value)}/><button className="cf-btn" onClick={saveDisplayName}>Save</button><button className="cf-btn" onClick={()=>{setDisplayName(profile.name||"");setEditingName(false)}}>Cancel</button></div>) : (<div className="berry-account-name-display"><h1>{profile.name||"My account"}</h1>{emailVerified&&<button className="cf-btn berry-edit-name" onClick={()=>setEditingName(true)}>Edit</button>}</div>)}<ProfileRestrictionStatus restriction={restriction}/></div>
-            <div className="berry-email-line"><span>{profile.email}</span>{emailVerified?<strong className="berry-verified-badge">Verified</strong>:<button className="cf-btn berry-verify-link" disabled={verifyBusy} onClick={sendVerification}>{verifyBusy?"Sending…":"Verify email"}</button>}</div>
-            {verifyNotice&&<small className="berry-verify-notice">{verifyNotice}</small>}
+            <div className="berry-email-line"><span>✉ {profile.email}</span>{emailVerified?<strong className="berry-verified-badge">✓ Verified Email</strong>:<button className="cf-btn berry-verify-link" disabled={verifyBusy} onClick={sendVerification}>{verifyBusy?"Sending…":"Verify email"}</button>}</div>
+            {verifyNotice&&<small className="berry-verify-notice">{verifyNotice}</small>}<div className="berry-member-since">👤 Member since {profile.created_at?formatJoinDate(profile.created_at):"—"}</div>
           </div>
         </div>
-        <div className="berry-vip-progress"><div><strong>VIP Progress</strong><span>Coming soon</span></div><div className="berry-vip-track"><i/></div><small>VIP rewards are being prepared.</small></div>
-        <div className="berry-account-wallet"><span>Account balance</span><strong>₱{Number(profile.balance||0).toFixed(2)}</strong><button className="cf-btn berry-add-funds" onClick={()=>setAccountSection("wallet")}><Plus size={16}/> Add Funds</button></div>
+        <div className="berry-vip-progress"><div><strong>👑 VIP Progress</strong><span>Coming soon</span></div><div className="berry-vip-track"><i/></div><small>🏆 VIP rewards are being prepared.</small></div>
+        <div className="berry-account-wallet"><span>💳 Wallet Balance</span><strong>₱{Number(profile.balance||0).toFixed(2)}</strong><button className="cf-btn berry-add-funds" onClick={()=>setAccountSection("wallet")}><Plus size={16}/> Add Funds</button></div>
         <div className="berry-account-bell-wrap"><button className="cf-btn berry-account-bell" aria-label="Account notifications" aria-expanded={notificationsOpen} onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={20}/>{(activityHistory.length>0||restriction?.suspended_until)&&<i/>}</button>{notificationsOpen&&<div className="berry-notification-popover"><strong>Notifications</strong>{restriction?.suspended_until&&<p>Account access is currently restricted.</p>}{activityHistory.slice(0,3).map((e,i)=><button key={e.event_type+e.occurred_at+i} onClick={()=>{setAccountSection("activity");setNotificationsOpen(false)}}><span>{e.event_label}</span><small>{new Date(e.occurred_at).toLocaleDateString("en-PH",{month:"short",day:"numeric"})}</small></button>)}{!activityHistory.length&&!restriction?.suspended_until&&<p>You're all caught up.</p>}</div>}</div>
       </div>
 
       <nav className="berry-account-nav" aria-label="My account sections">
-        {[["overview","Overview"],["bookings","Bookings"],["rentals","Rentals"],["wallet","Wallet"],["activity","Activity"],["settings","Settings"]].map(([key,label])=><button key={key} className={"cf-btn "+(accountSection===key?"active":"")} aria-pressed={accountSection===key} onClick={()=>setAccountSection(key)}>{label}</button>)}
+        {[["overview","⌂","Overview"],["bookings","▣","Bookings"],["rentals","🏓","Rentals"],["wallet","▤","Wallet"],["activity","⌁","Activity"],["settings","⚙","Settings"]].map(([key,icon,label])=><button key={key} className={"cf-btn "+(accountSection===key?"active":"")} aria-pressed={accountSection===key} onClick={()=>setAccountSection(key)}><span className="berry-nav-icon">{icon}</span>{label}</button>)}
       </nav>
 
       {accountSection==="overview"&&<div className="berry-overview-simple">
