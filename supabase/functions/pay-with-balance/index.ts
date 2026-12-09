@@ -1,73 +1,24 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireBookingAccess } from "../_shared/admin-view.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-admin-authorization, x-client-info, apikey, content-type",
-};
-
-const supabaseAdmin = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
-
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-
-  const authHeader = req.headers.get("Authorization") || "";
-  const supabaseClient = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_ANON_KEY"), {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: { user } } = await supabaseClient.auth.getUser();
-  if (!user) {
-    return new Response(JSON.stringify({ error: "Not authenticated" }), { status: 401, headers: corsHeaders });
-  }
-
-  const { courtId, slotDate, slots, amount, adminView = false } = await req.json();
-
-  try { await requireBookingAccess(supabaseAdmin, courtId, req.headers.get("x-admin-authorization")?.replace(/^Bearer /i, "") || null); }
-  catch (e) { return new Response(JSON.stringify({ error: e.message }), { status: e.status || 403, headers: corsHeaders }); }
-
-  const { data: userRow, error: userErr } = await supabaseAdmin.from("users").select("balance").eq("id", user.id).single();
-  if (userErr || !userRow) {
-    return new Response(JSON.stringify({ error: "Could not load account" }), { status: 500, headers: corsHeaders });
-  }
-  if (Number(userRow.balance) < amount) {
-    return new Response(JSON.stringify({ error: "Insufficient balance" }), { status: 400, headers: corsHeaders });
-  }
-
-  const { data: bookingRow, error: bookingErr } = await supabaseAdmin
-    .from("bookings")
-    .insert({ user_id: user.id, total_amount: amount, payment_method: "balance", payment_status: "paid" })
-    .select()
-    .single();
-  if (bookingErr) {
-    return new Response(JSON.stringify({ error: bookingErr.message }), { status: 500, headers: corsHeaders });
-  }
-
-  const slotRows = slots.map((s) => ({
-    booking_id: bookingRow.id,
-    court_id: courtId,
-    slot_date: slotDate,
-    start_time: `${String(s.hour).padStart(2, "0")}:00:00`,
-    end_time: `${String(s.hour + 1).padStart(2, "0")}:00:00`,
-    price: 300,
-    status: "booked",
-  }));
-  const { error: slotsErr } = await supabaseAdmin.from("booking_slots").insert(slotRows);
-  if (slotsErr) {
-    return new Response(JSON.stringify({ error: slotsErr.message }), { status: 500, headers: corsHeaders });
-  }
-
-  const newBalance = Number(userRow.balance) - amount;
-  await supabaseAdmin.from("users").update({ balance: newBalance }).eq("id", user.id);
-
-  await supabaseAdmin.from("balance_transactions").insert({
-    user_id: user.id,
-    amount: -amount,
-    type: "booking_payment",
-    description: `Booking on ${slotDate}`,
-  });
-
-  return new Response(JSON.stringify({ success: true, bookingId: bookingRow.id, newBalance }), {
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-admin-authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
+const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
+Deno.serve(async(req)=>{
+ if(req.method==="OPTIONS") return new Response(null,{headers});
+ if(req.method!=="POST") return reply({error:"Method not allowed"},405);
+ try {
+ const token=req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
+ if(!token) return reply({error:"Not authenticated"},401);
+ const url=Deno.env.get("SUPABASE_URL")!;
+ const client=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!);
+ const {data:{user},error:authError}=await client.auth.getUser(token);
+ if(authError||!user) return reply({error:"Not authenticated"},401);
+ const {courtId,slotDate,slots}=await req.json();
+ if(typeof courtId!=="string"||typeof slotDate!=="string"||!Array.isArray(slots)||slots.length<1||slots.length>3||!slots.every(s=>Number.isInteger(s?.hour))) return reply({error:"Invalid booking request"},400);
+ const admin=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+ let adminView=false;
+ try{adminView=await requireBookingAccess(admin,courtId,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null);}catch(e:any){return reply({error:e.message},e.status||403);}
+ const {data,error}=await admin.rpc("berry_pay_balance",{p_user:user.id,p_court:courtId,p_date:slotDate,p_hours:slots.map(s=>s.hour),p_admin_view:adminView});
+ if(error){console.error("Balance booking failed",error.code);return reply({error:error.code==="23505"?"Slot already booked":error.code==="P0001"?error.message:"Could not complete booking"},400);}
+ return reply(data);
+ }catch(e){console.error("Balance payment request failed");return reply({error:"Could not complete booking"},400);}
 });
