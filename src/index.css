@@ -399,3 +399,12 @@ button:disabled { cursor: not-allowed; }
 .berry-rentals-coming:after{width:48vw!important;height:22vw!important;left:-22vw!important;bottom:-15vw!important;transform:rotate(22deg)}
 .berry-rentals-photo:after{width:50vw!important;height:13vw!important;right:-9vw!important;bottom:-9vw!important;left:auto!important;top:auto!important;transform:rotate(-8deg)}
 @media(max-width:700px){.berry-rentals-coming{min-height:0!important;padding-bottom:58vw!important}.berry-rentals-coming-copy{width:100%!important;padding:40px 24px 20px!important}.berry-rentals-reference-icon{width:64px;height:60px;margin-bottom:18px}.berry-rentals-coming h1{font-size:clamp(34px,8vw,54px)!important;margin-bottom:18px!important}.berry-rentals-coming p{font-size:17px!important;max-width:100%!important}.berry-rental-coming-pill{font-size:14px!important;padding:12px 16px!important;margin-top:20px!important}.berry-rentals-photo{top:auto!important;height:60vw!important}.berry-rentals-photo:before{background:linear-gradient(#f5eee7,transparent 20%)!important}}
+
+/* Compact launch controls; keep existing hero artwork and typography. */
+.berry-rentals-coming .berry-launch-subscription{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:16px;max-width:100%}
+.berry-rentals-coming .berry-launch-subscription p{font-size:clamp(13px,1vw,16px)!important;line-height:1.45!important;margin:0!important;max-width:100%!important}
+.berry-rentals-coming .berry-launch-subscription .cf-btn{background:#50664d!important;color:#fff!important;border:1px solid #50664d!important;border-radius:8px!important;min-height:40px;padding:9px 15px!important;font-size:14px!important;font-weight:600;white-space:nowrap}
+.berry-rentals-coming .berry-launch-subscription .cf-btn:focus-visible{outline:2px solid #293524;outline-offset:3px}
+.berry-rentals-coming .berry-launch-subscription .cf-btn:disabled{opacity:.65;cursor:wait}
+@media(min-width:701px){.berry-rentals-coming-copy{padding-top:clamp(28px,3.2vw,72px)!important;padding-bottom:clamp(28px,3vw,64px)!important}}
+@media(max-width:700px){.berry-rentals-coming .berry-launch-subscription{align-items:flex-start;flex-direction:column;margin-top:16px}}
