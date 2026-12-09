@@ -1973,7 +1973,7 @@ function CustomerApp() {
           reloadProfile={reloadProfile}
           userId={currentUserId}
           onLoginClick={() => setShowLogin(true)}
-          bookingActionsDisabled={(bookingLocked||courtSettings.status==="maintenance_booking")&&!adminViewAuthorized||bookingRestricted}
+          bookingActionsDisabled={bookingLocked||(courtSettings.status==="maintenance_booking"&&!adminViewAuthorized)||bookingRestricted}
           recoveryVersion={recoveryVersion}
           adminViewAuthorized={adminViewAuthorized}
           adminViewToken={adminViewToken}
@@ -3090,6 +3090,28 @@ function AdminView({ courtId }) {
   const [courtSaved, setCourtSaved] = useState(false);
   const [maintenanceSaving, setMaintenanceSaving] = useState(false);
   const [maintenanceSaved, setMaintenanceSaved] = useState(false);
+  const [testAccounts,setTestAccounts]=useState([]);
+  const [testEmail,setTestEmail]=useState("");
+  const [testAccountError,setTestAccountError]=useState("");
+  const [testAccountBusy,setTestAccountBusy]=useState(false);
+  async function loadTestAccounts(){
+    const {data,error}=await supabaseAdmin.from("berry_admin_view_test_accounts").select("email").order("email");
+    if(error){setTestAccountError(error.message);return;}
+    setTestAccounts(data||[]);
+  }
+  useEffect(()=>{loadTestAccounts();},[]);
+  async function changeTestAccount(email,remove=false){
+    if(testAccountBusy)return;
+    const normalized=email.trim().toLowerCase();
+    if(!normalized.includes("@")||normalized.length>254){setTestAccountError("Enter a valid email address.");return;}
+    setTestAccountBusy(true);setTestAccountError("");
+    try{
+      const table=supabaseAdmin.from("berry_admin_view_test_accounts");
+      const {error}=await (remove?table.delete().eq("email",normalized):table.insert({email:normalized}));
+      if(error){setTestAccountError(error.message);return;}
+      setTestEmail("");await loadTestAccounts();
+    }finally{setTestAccountBusy(false);}
+  }
 
   useEffect(() => {
     loadStats();
@@ -3556,7 +3578,16 @@ function AdminView({ courtId }) {
                 {maintenanceSaving ? "Saving maintenance mode…" : maintenanceSaved ? "✓ Maintenance mode saved" : "Changes are saved immediately when you select a mode."}
               </p>
             </div>
-
+            <div style={{background:"#fff",border:`1px solid ${COLORS.border}`,borderRadius:10,padding:16,maxWidth:640}}>
+              <h3 style={{margin:"0 0 8px",fontSize:14}}>Authorized test accounts</h3>
+              <p style={{fontSize:12,color:COLORS.muted}}>Manage approved customer emails for Admin View. Login enforcement is pending deployment.</p>
+              {testAccounts.map(account=><div key={account.email} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"10px 0",borderBottom:`1px solid ${COLORS.border}`}}><span style={{overflowWrap:"anywhere"}}>{account.email}</span><button className="cf-btn" disabled={testAccountBusy} onClick={()=>changeTestAccount(account.email,true)}>Remove</button></div>)}
+              <form onSubmit={e=>{e.preventDefault();changeTestAccount(testEmail);}} style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:12}}>
+                <input type="email" required value={testEmail} onChange={e=>setTestEmail(e.target.value)} placeholder="Test account email" style={{flex:1,minWidth:160,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8}}/>
+                <button className="cf-btn" disabled={testAccountBusy} style={{background:COLORS.pine,color:"#fff",padding:"8px 14px",borderRadius:8}}>Add test account</button>
+              </form>
+              {testAccountError&&<p role="alert" style={{fontSize:12,color:"#b91c1c"}}>{testAccountError}</p>}
+            </div>
             </>}
 {settingsPage==="closures"&&<><h3 style={{margin:"24px 0 12px"}}>Scheduled closures</h3>{closures.length===0&&<p style={{color:COLORS.muted}}>No scheduled closures.</p>}
             {closures.map((c) => {
