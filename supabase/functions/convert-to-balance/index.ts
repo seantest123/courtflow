@@ -17,7 +17,7 @@ Deno.serve(async(req)=>{
  const admin=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
  const {data:slot}=await admin.from("booking_slots").select("court_id").eq("id",slotId).maybeSingle();
  if(!slot?.court_id)return reply({error:"Invalid reservation"},400);
- try{await requireBookingAccess(admin,slot.court_id,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null);}catch(e:any){return reply({error:e.message},e.status||403);}
+ try{await requireBookingAccess(admin,slot.court_id,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null,user.id);}catch(e:any){return reply({error:e.message},e.status||403);}
  const {data,error}=await admin.rpc("berry_convert_balance",{p_user:user.id,p_slot:slotId});
  if(error){console.error("Conversion failed",error.code);return reply({error:error.code==="P0001"?error.message:"Could not convert booking"},400);}
  return reply(data);
