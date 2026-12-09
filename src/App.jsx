@@ -3088,6 +3088,8 @@ function AdminView({ courtId }) {
   const [courtStatus, setCourtStatus] = useState("active");
   const [savingCourt, setSavingCourt] = useState(false);
   const [courtSaved, setCourtSaved] = useState(false);
+  const [maintenanceSaving, setMaintenanceSaving] = useState(false);
+  const [maintenanceSaved, setMaintenanceSaved] = useState(false);
 
   useEffect(() => {
     loadStats();
@@ -3144,12 +3146,23 @@ function AdminView({ courtId }) {
   }
 
   async function setMaintenanceMode(mode) {
-    const { error } = await supabaseAdmin.from("courts").update({ status: mode }).eq("id", courtId);
+    if (!courtId || maintenanceSaving) return;
+    setMaintenanceSaving(true);
+    setMaintenanceSaved(false);
+    const { data, error } = await supabaseAdmin.from("courts").update({ status: mode }).eq("id", courtId).select("status").single();
+    setMaintenanceSaving(false);
     if (error) {
       alert(error.message);
       return;
     }
+    if (data?.status !== mode) {
+      alert("Maintenance mode could not be verified.");
+      await loadCourtSettings();
+      return;
+    }
     setCourtStatus(mode);
+    setMaintenanceSaved(true);
+    setTimeout(() => setMaintenanceSaved(false), 2500);
   }
 
   async function loadStats() {
@@ -3539,6 +3552,9 @@ function AdminView({ courtId }) {
                   </span>
                 </label>
               ))}
+              <p style={{ fontSize: 12, margin: "12px 0 0", color: maintenanceSaved ? COLORS.pine : COLORS.muted, fontWeight: maintenanceSaved ? 600 : 400 }}>
+                {maintenanceSaving ? "Saving maintenance mode…" : maintenanceSaved ? "✓ Maintenance mode saved" : "Changes are saved immediately when you select a mode."}
+              </p>
             </div>
 
             </>}
