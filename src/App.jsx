@@ -739,6 +739,7 @@ function CustomerApp() {
   const restrictionMessage=!restrictionReady?"Checking booking access. If this persists, refresh the page.":restriction.banned?"Your account is not permitted to make new reservations. Please contact the court for assistance.":"Your booking access is temporarily suspended until "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila"})+". Please contact the court for assistance.";
   const [profile, setProfile] = useState({ name: "", email: "", phone: "", balance: 0 });
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [headerNotificationsOpen, setHeaderNotificationsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [courtId, setCourtId] = useState(null);
@@ -1790,7 +1791,7 @@ function CustomerApp() {
             </button>
           ) : (
             <div className="berry-header-account">
-              <button className="cf-btn berry-header-bell" aria-label="Notifications" onClick={()=>goToView("account")}><Bell size={19}/><i/></button>
+              <div className="berry-header-notifications"><button className="cf-btn berry-header-bell" aria-label="Notifications" aria-expanded={headerNotificationsOpen} onClick={()=>setHeaderNotificationsOpen(v=>!v)}><Bell size={19}/><i/></button>{headerNotificationsOpen&&<div className="berry-header-notification-popover"><strong>Notifications</strong><p>Open My Account to view your latest booking, wallet and account activity.</p><button className="cf-btn" onClick={()=>{goToView("account");setHeaderNotificationsOpen(false)}}>View account activity</button></div>}</div>
               <Avatar name={profile.name} avatarUrl={profile.avatar_url} size={32}/>
               <button
                 className="cf-btn"
@@ -2561,7 +2562,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   const [activityHistory, setActivityHistory] = useState([]);
   const [emailVerified,setEmailVerified]=useState(false),[verifyBusy,setVerifyBusy]=useState(false),[verifyNotice,setVerifyNotice]=useState("");
   const [editingName,setEditingName]=useState(false),[displayName,setDisplayName]=useState(profile.name||"");
-  const [accountSection,setAccountSection]=useState("overview"),[notificationsOpen,setNotificationsOpen]=useState(false);
+  const [accountSection,setAccountSection]=useState("bookings"),[notificationsOpen,setNotificationsOpen]=useState(false);
   const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > Date.now());
   const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= Date.now()).reverse();
   const cancelledBookings = bookings.filter((b) => b.status === "cancelled" || b.status === "converted").reverse();
@@ -2706,7 +2707,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   </div>;
 
   return (
-    <div className="berry-account-page" style={{ padding: "40px 32px", maxWidth: 1180, margin: "0 auto" }}>
+    <div className="berry-account-page" style={{ padding: "36px 28px", width: "100%", maxWidth: 1480, margin: "0 auto" }}>
       <div className="berry-account-top">
         <div className="berry-account-profile">
           {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={76}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} emailVerified={emailVerified}/>}
@@ -2722,20 +2723,13 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
       </div>
 
       <nav className="berry-account-nav" aria-label="My account sections">
-        {[["overview","⌂","Overview"],["bookings","▣","Bookings"],["rentals","🏓","Rentals"],["wallet","▤","Wallet"],["activity","⌁","Activity"],["settings","⚙","Settings"]].map(([key,icon,label])=><button key={key} className={"cf-btn "+(accountSection===key?"active":"")} aria-pressed={accountSection===key} onClick={()=>setAccountSection(key)}><span className="berry-nav-icon">{icon}</span>{label}</button>)}
+        {[["bookings","▣","Bookings"],["rentals","🏓","Rentals"],["wallet","▤","Wallet"],["activity","⌁","Activity"],["settings","⚙","Settings"]].map(([key,icon,label])=><button key={key} className={"cf-btn "+(accountSection===key?"active":"")} aria-pressed={accountSection===key} onClick={()=>setAccountSection(key)}><span className="berry-nav-icon">{icon}</span>{label}</button>)}
       </nav>
 
-      {accountSection==="overview"&&<div className="berry-overview-simple">
-        <section className="berry-next-booking"><div className="berry-section-title"><div><Calendar size={18}/><h2>Next booking</h2></div><button className="cf-btn" onClick={()=>setAccountSection("bookings")}>View all</button></div>
-          {upcomingBookings.length===0?<div className="berry-empty-overview"><p>No upcoming booking.</p></div>:(()=>{const b=upcomingBookings[0],locked=b.hoursUntil<12;return <div className="berry-next-booking-body"><div><small>{b.dateLabel}</small><strong>{b.timeLabel}</strong><span>Court 1 · ₱{b.price} · Confirmed</span></div>{locked?<span className="berry-booking-lock"><Lock size={13}/> Locked — under 12h notice</span>:bookingActionsDisabled?<span className="berry-booking-lock">Actions unavailable during maintenance</span>:<div className="berry-next-actions"><button className="cf-btn" onClick={()=>setRescheduleId(b.id)}>Reschedule</button><button className="cf-btn primary" onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>})()}
-        </section>
-        {(restriction?.suspended_until||restriction?.balance_frozen)&&<aside className="berry-needs-attention"><div className="berry-section-title"><div><Bell size={18}/><h2>Needs attention</h2></div></div>{restriction?.suspended_until&&<p>Your booking access is currently restricted.</p>}{restriction?.balance_frozen&&<p>Your account balance is currently frozen.</p>}</aside>}
-      </div>}
-
-      {accountSection==="bookings"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Calendar size={18}/><h2>Bookings</h2></div></div><div className="berry-booking-tabs">{[["upcoming","Upcoming"],["pending","Pending payment"],["past","Past"],["cancelled","Cancelled"]].map(([key,label])=><button key={key} className={"cf-btn cf-tab "+(myTab===key?"active":"")} onClick={()=>setMyTab(key)}>{label}</button>)}</div>
+      {accountSection==="bookings"&&<section className="berry-account-detail berry-bookings-panel"><div className="berry-section-title"><div><Calendar size={18}/><h2>Bookings</h2></div></div><div className="berry-booking-tabs">{[["upcoming","Upcoming"],["pending","Pending payment"],["past","Past"],["cancelled","Cancelled"]].map(([key,label])=><button key={key} className={"cf-btn cf-tab "+(myTab===key?"active":"")} onClick={()=>setMyTab(key)}>{label}</button>)}</div>
         {myTab==="pending"&&<ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)}/>}
-        {myTab==="upcoming"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:upcomingBookings.map(b=>{const locked=b.hoursUntil<12;return <div key={b.id} className="berry-account-booking"><div><strong>{b.dateLabel} · {b.timeLabel}</strong><span>₱{b.price} · Paid</span></div>{!locked&&!bookingActionsDisabled&&<div><button className="cf-btn" onClick={()=>setRescheduleId(b.id)}>Reschedule</button><button className="cf-btn" onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>}))}
-        {(myTab==="past"||myTab==="cancelled")&&(()=>{const history=myTab==="past"?pastBookings:cancelledBookings;return history.length===0?<p className="berry-empty-small">No {myTab} bookings yet.</p>:history.map(b=><div key={b.id} className="berry-account-booking"><div><strong>{b.dateLabel} · {b.timeLabel}</strong><span>₱{b.price} · {b.status==="converted"?"Converted to balance":b.status==="cancelled"?"Cancelled":"Past booking"}</span></div></div>)})()}
+        {myTab==="upcoming"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:upcomingBookings.map(b=>{const locked=b.hoursUntil<12;return <div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price} · Paid</small></div>{!locked&&!bookingActionsDisabled&&<div><button className="cf-btn" onClick={()=>setRescheduleId(b.id)}>Reschedule</button><button className="cf-btn" onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>}))}
+        {(myTab==="past"||myTab==="cancelled")&&(()=>{const history=myTab==="past"?pastBookings:cancelledBookings;return history.length===0?<p className="berry-empty-small">No {myTab} bookings yet.</p>:history.map(b=><div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price}</small></div><span className={"berry-booking-status "+(b.status==="converted"?"converted":b.status==="cancelled"?"cancelled":"completed")}>{b.status==="converted"?"Converted to balance":b.status==="cancelled"?"Cancelled":"Completed"}</span></div>)})()}
         <p className="berry-account-policy">Rescheduling or converting to account balance is available up to 12 hours before your booking.</p>
       </section>}
 
