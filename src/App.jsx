@@ -1847,7 +1847,9 @@ function CustomerApp() {
         </div>
       </div>
 
-      {effectiveView === "rentals" && <PaddleRentalsPage onBook={()=>scrollToSection("booking")} />}\n\n      {effectiveView === "home" && (
+      {effectiveView === "rentals" && <PaddleRentalsPage onBook={()=>scrollToSection("booking")} />}
+
+      {effectiveView === "home" && (
         <>
           <section id="home-top" className="cf-hero">
             <div className="cf-hero-court" aria-hidden="true">
@@ -3516,7 +3518,8 @@ function AdminView({ courtId }) {
           </div>
         )}
 
-        {adminTab === "events" && <AdminEvents courtId={courtId} />}\n        {adminTab === "rentals" && <PaddleRentalAdmin />}
+        {adminTab === "events" && <AdminEvents courtId={courtId} />}
+        {adminTab === "rentals" && <PaddleRentalAdmin />}
         {adminTab === "reports" && <RevenueReports courtId={courtId} />}
         {adminTab === "customers" && <CustomerDirectory customers={customers} search={customerSearch} setSearch={setCustomerSearch} saveNote={saveCustomerNote} savingNoteId={savingNoteId} onChanged={loadCustomers} />}
 
