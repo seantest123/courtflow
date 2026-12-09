@@ -669,7 +669,6 @@ function ManualPaymentHistory(){
       <strong>{r.status==="expired"?"Payment deadline expired":r.status==="rejected"?"Payment not verified":"Reservation cancelled"}</strong>
       <p style={{fontSize:13}}>{new Date(r.slot_date+"T12:00:00+08:00").toLocaleDateString("en-PH",{dateStyle:"medium",timeZone:"Asia/Manila"})} · {r.hours.map(h=>(h%12||12)+":00 "+(h<12?"AM":"PM")).join(", ")} · ₱{Number(r.amount).toFixed(2)}</p>
       <p style={{fontSize:12,color:COLORS.muted}}>Reservation reference: {r.id}</p>
-      <p style={{fontSize:13,color:COLORS.muted}}>This reservation is not confirmed. If you transferred money, contact court staff with your reference before paying again.</p>
     </article>)}
   </details>;
 }
