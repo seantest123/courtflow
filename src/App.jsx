@@ -427,7 +427,7 @@ function Avatar({ name, avatarUrl, size = 44 }) {
 // "avatars" Supabase Storage bucket, then writes the public URL onto the
 // user's own row so it's picked up everywhere profile.avatar_url is read
 // (account page, admin customer cards).
-function AvatarUploader({ name, avatarUrl, userId, onUploaded }) {
+function AvatarUploader({ name, avatarUrl, userId, onUploaded, emailVerified=false }) {
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef(null);
   const size = 84;
@@ -472,9 +472,10 @@ function AvatarUploader({ name, avatarUrl, userId, onUploaded }) {
       <button
         type="button"
         className="cf-btn"
-        onClick={() => inputRef.current?.click()}
-        disabled={uploading}
-        aria-label="Change profile picture"
+        onClick={() => emailVerified&&inputRef.current?.click()}
+        disabled={uploading||!emailVerified}
+        aria-label={emailVerified?"Change profile picture":"Verify your email to change profile picture"}
+        title={emailVerified?"Change profile picture":"Verify your email to unlock profile picture changes"}
         style={{
           position: "absolute", bottom: -2, right: -2, width: 30, height: 30, borderRadius: "50%",
           background: COLORS.onyx, color: COLORS.gold, display: "flex", alignItems: "center", justifyContent: "center",
@@ -2542,11 +2543,11 @@ function ProfileRestrictionStatus({restriction}){
  return <div style={{position:"relative",display:"inline-flex",alignItems:"center",gap:6,marginTop:4}} onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)}><span style={{fontSize:12,fontWeight:600,padding:"4px 9px",borderRadius:20,background:restriction.banned?"#fbe5e3":"#fff1db",color:restriction.banned?"#983b35":"#805024"}}>{label}</span><button type="button" aria-label="Account restriction details" aria-expanded={open} onFocus={()=>setOpen(true)} onBlur={e=>{if(!e.currentTarget.parentElement.contains(e.relatedTarget))setOpen(false);}} onClick={()=>setOpen(true)} onKeyDown={e=>{if(e.key==="Escape")setOpen(false)}} style={{width:19,height:19,borderRadius:"50%",border:"1px solid #a68c67",background:"transparent",color:"#805024",fontSize:12,cursor:"pointer"}}>i</button>{open&&<div role="group" aria-label="Restriction details" onBlur={e=>{if(!e.currentTarget.parentElement.contains(e.relatedTarget))setOpen(false);}} style={{position:"absolute",top:"100%",left:0,zIndex:30,width:"min(280px, 65vw)",padding:14,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:10,boxShadow:"0 8px 24px #0002",fontSize:13,lineHeight:1.5,color:COLORS.onyx}}><strong>{label}</strong><p style={{margin:"6px 0"}}>{restriction.banned?"Your booking access is restricted until reinstated by an administrator.":suspended?"Your booking access resumes on "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila",dateStyle:"long",timeStyle:"short"})+" (Philippine time).":"Your account balance is temporarily unavailable for payment."}</p>{restriction.balance_frozen&&(suspended||restriction.banned)&&<p>Your account balance is also frozen.</p>}<p style={{margin:0}}>If you believe this restriction was applied in error, you may submit a dispute through our <a href="#restriction-dispute-form" style={{color:COLORS.pine,textDecoration:"underline",fontWeight:600}} onClick={e=>{e.preventDefault();window.dispatchEvent(new Event("berry:open-dispute-form"));setOpen(false);}}>form</a>.</p></div>}</div>;
 }
 
-function NotificationPreferences({userId}) {
+function NotificationPreferences({userId,emailVerified=false,onVerify}) {
  const [enabled,setEnabled]=useState(null),[saved,setSaved]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  useEffect(()=>{let active=true;setEnabled(null);setSaved(null);setNotice("");supabase.from("berry_notification_preferences").select("booking_reminders").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(!active)return;if(error){setNotice("Unable to load preferences. Refresh to try again.");return;}const value=data?.booking_reminders===true;setEnabled(value);setSaved(value);});return()=>{active=false;};},[userId]);
  async function save(){if(busy||enabled===null)return;setBusy(true);setNotice("");try{const {data,error}=await supabase.from("berry_notification_preferences").upsert({user_id:userId,booking_reminders:enabled}).select("booking_reminders").single();if(error||data?.booking_reminders!==enabled)throw Error("Save failed");setSaved(enabled);setNotice("Preferences saved.");}catch{setNotice("Could not save preferences. Please try again.");}finally{setBusy(false);}}
- return <section className="berry-notification-compact"><div><h3>Email notifications</h3><p>Booking reminder · about 1 hour before</p></div><label className="berry-notification-toggle"><input type="checkbox" checked={enabled===true} disabled={busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}}/><span>{enabled?"On":"Off"}</span></label>{enabled!==saved&&<button className="cf-btn" disabled={busy||enabled===null} onClick={save}>{busy?"Saving…":"Save"}</button>}{notice&&<small role="status">{notice}</small>}</section>;
+ return <section className="berry-notification-compact"><div><h3>Email notifications</h3><p>{emailVerified?"Booking reminder · about 1 hour before":"Verify email to unlock reminders"}</p></div><label className="berry-notification-toggle"><input type="checkbox" checked={emailVerified&&enabled===true} disabled={!emailVerified||busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}}/><span>{enabled?"On":"Off"}</span></label>{!emailVerified&&<button className="cf-btn berry-verify-small" onClick={onVerify}>Verify</button>}{emailVerified&&enabled!==saved&&<button className="cf-btn" disabled={busy||enabled===null} onClick={save}>{busy?"Saving…":"Save"}</button>}{notice&&<small role="status">{notice}</small>}</section>;
 }
 
 function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false }) {
@@ -2556,6 +2557,8 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   const actionLock=useRef(false);
   const [balanceHistory, setBalanceHistory] = useState([]);
   const [activityHistory, setActivityHistory] = useState([]);
+  const [emailVerified,setEmailVerified]=useState(false),[verifyBusy,setVerifyBusy]=useState(false),[verifyNotice,setVerifyNotice]=useState("");
+  const [editingName,setEditingName]=useState(false),[displayName,setDisplayName]=useState(profile.name||"");
   const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > Date.now());
   const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= Date.now()).reverse();
   const cancelledBookings = bookings.filter((b) => b.status === "cancelled" || b.status === "converted").reverse();
@@ -2563,6 +2566,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   useEffect(() => {
     loadBalanceHistory();
     supabase.rpc("berry_my_activity_history").then(({data,error})=>{if(!error)setActivityHistory(data||[]);});
+    supabase.rpc("berry_my_email_verified").then(({data,error})=>{if(!error)setEmailVerified(data===true);});
   }, []);
 
   async function loadBalanceHistory() {
@@ -2576,6 +2580,10 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
     }
     setBalanceHistory(data || []);
   }
+
+  async function sendVerification(){if(verifyBusy)return;setVerifyBusy(true);setVerifyNotice("");try{const {data:sessionData}=await supabase.auth.getSession();const token=sessionData.session?.access_token;const res=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/berry-verify-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`}});const data=await res.json();if(!res.ok)throw Error(data?.error||"Could not send verification email.");if(data?.verified){setEmailVerified(true);setVerifyNotice("Email already verified.");}else setVerifyNotice("Verification email sent. Check your inbox.");}catch(e){setVerifyNotice(e.message||"Could not send verification email.");}finally{setVerifyBusy(false);}}
+  async function saveDisplayName(){const value=displayName.trim();if(!emailVerified||value.length<2)return;const {error}=await supabase.from("users").update({name:value}).eq("id",userId);if(error){setVerifyNotice(error.message);return;}setEditingName(false);await reloadProfile();}
+  useEffect(()=>{const p=new URLSearchParams(window.location.search);if(p.get("email_verify")==="success"){setEmailVerified(true);setVerifyNotice("Email verified. Account features are now unlocked.");p.delete("email_verify");history.replaceState(null,"",window.location.pathname+(p.toString()?"?"+p.toString():"")+window.location.hash);}else if(p.has("email_verify")){setVerifyNotice("That verification link is invalid or expired. Request a new one.");}},[]);
 
   useEffect(() => {
     if (!rescheduleId || !courtId) return;
@@ -2697,8 +2705,8 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   return (
     <div className="berry-account-page" style={{ padding: "40px 32px", maxWidth: 1180, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
-        {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={84}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} />}
-        <div style={{minWidth:0}}><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx,margin:0 }}>{profile.name||"My account"}</h1><ProfileRestrictionStatus restriction={restriction}/></div><p style={{fontSize:13,color:COLORS.muted,margin:"4px 0",overflowWrap:"anywhere"}}>{profile.email}</p></div>
+        {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={84}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} emailVerified={emailVerified} />}
+        <div style={{minWidth:0,flex:1}}><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>{editingName?<div className="berry-name-edit"><input className="cf-input" value={displayName} maxLength={60} onChange={e=>setDisplayName(e.target.value)}/><button className="cf-btn" onClick={saveDisplayName}>Save</button><button className="cf-btn" onClick={()=>{setDisplayName(profile.name||"");setEditingName(false)}}>Cancel</button></div>:<><h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx,margin:0 }}>{profile.name||"My account"}</h1>{emailVerified&&<button className="cf-btn berry-edit-name" onClick={()=>setEditingName(true)}>Edit name</button>}</>}<ProfileRestrictionStatus restriction={restriction}/></div><div className="berry-email-line"><span>{profile.email}</span>{emailVerified?<strong className="berry-verified-badge">Verified</strong>:<button className="cf-btn berry-verify-link" disabled={verifyBusy} onClick={sendVerification}>{verifyBusy?"Sending…":"Verify email"}</button>}</div>{verifyNotice&&<small className="berry-verify-notice">{verifyNotice}</small>}</div>
       </div>
 
       <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>{restriction?.balance_frozen?"Balance frozen":restriction?.banned||new Date(restriction?.suspended_until)>new Date()?"Booking access restricted":"Available for eligible bookings"}</span></div>
@@ -2786,7 +2794,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
       )}</div>
 
       <section className="berry-side-history"><h3>Activity history</h3><div className="berry-history-scroll">{activityHistory.length===0?<p className="berry-empty-small">No account activity yet.</p>:activityHistory.map((e,i)=><div className="berry-history-row" key={e.event_type+e.occurred_at+i}><div><strong>{e.event_label}</strong>{e.event_detail&&<span>{e.event_detail}</span>}<small>{new Date(e.occurred_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div></div>)}</div></section>
-      <NotificationPreferences key={userId} userId={userId}/></aside></div>
+      <NotificationPreferences key={userId+":"+emailVerified} userId={userId} emailVerified={emailVerified} onVerify={sendVerification}/></aside></div>
 
       {rescheduleId && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(18,16,13,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}>
