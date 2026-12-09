@@ -298,3 +298,12 @@ button:disabled { cursor: not-allowed; }
   .berry-active-head,.berry-active-meta{display:grid;gap:8px}
   .berry-active-amount{font-size:16px}
 }
+
+/* Customer account desktop layout */
+.berry-account-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,.8fr);gap:28px;align-items:start;margin-top:26px}
+.berry-account-main,.berry-account-side{min-width:0}
+.berry-account-side{position:sticky;top:92px}
+.berry-account-side .berry-account-section{margin-top:18px!important;padding:16px!important}
+.berry-account-side .berry-account-section h3{font-size:15px;margin:0 0 4px!important}
+.berry-account-side .berry-account-section>p{font-size:12px!important;margin-bottom:12px!important}
+@media(max-width:900px){.berry-account-grid{grid-template-columns:1fr;gap:24px}.berry-account-side{position:static}}
