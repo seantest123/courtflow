@@ -34,6 +34,7 @@ begin
  join auth.users u on u.id=s.user_id
  join public.berry_email_verifications v on v.user_id=u.id
  where v.verified_at is not null and lower(v.email)=lower(u.email) and not coalesce(u.is_anonymous,false)
+ and not exists (select 1 from public.berry_admin_view_test_accounts t where lower(t.email)=lower(u.email))
  on conflict do nothing;
  get diagnostics n=row_count;
  return n;
