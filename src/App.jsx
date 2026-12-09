@@ -2700,14 +2700,15 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
       </div>
 
       <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>{restriction?.balance_frozen?"Balance frozen":restriction?.banned||new Date(restriction?.suspended_until)>new Date()?"Booking access restricted":"Available for eligible bookings"}</span></div>
-      <section className="berry-account-section"><h3>Active reservations &amp; payments</h3><ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)} /></section>
-      <ManualPaymentHistory key={userId} />
       <h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
       <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${COLORS.border}`, marginBottom: 16 }}>
         <button className={`cf-btn cf-tab ${myTab === "upcoming" ? "active" : ""}`} aria-pressed={myTab==="upcoming"} onClick={() => setMyTab("upcoming")}>Upcoming</button>
+        <button className={`cf-btn cf-tab ${myTab === "pending" ? "active" : ""}`} aria-pressed={myTab==="pending"} onClick={() => setMyTab("pending")}>Pending payment</button>
         <button className={`cf-btn cf-tab ${myTab === "past" ? "active" : ""}`} aria-pressed={myTab==="past"} onClick={() => setMyTab("past")}>Past</button>
         <button className={`cf-btn cf-tab ${myTab === "cancelled" ? "active" : ""}`} aria-pressed={myTab==="cancelled"} onClick={() => setMyTab("cancelled")}>Cancelled</button>
       </div>
+
+      {myTab === "pending" && <section className="berry-account-section berry-pending-payments"><ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)} /></section>}
 
       {myTab === "upcoming" &&
         (upcomingBookings.length === 0 ? (
