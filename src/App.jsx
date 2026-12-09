@@ -3025,6 +3025,41 @@ function StudioModal({title,busy=false,onClose,children,wide=false}){
   </dialog>;
 }
 
+function PaddleLaunchCampaignAdmin({settings}){
+ const [status,setStatus]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const lock=useRef(false);
+ async function load(){
+  try{
+   const campaign=await supabaseAdmin.from("berry_paddle_launch_campaign").select("confirmed_at").eq("id",1).maybeSingle();
+   if(campaign.error)throw campaign.error;
+   const states=["queued","sending","sent","skipped","review"];
+   const counts=await Promise.all(states.map(state=>supabaseAdmin.from("berry_paddle_launch_delivery").select("user_id",{count:"exact",head:true}).eq("status",state)));
+   if(counts.some(c=>c.error))throw Error("Delivery status unavailable");
+   setStatus({campaign:campaign.data,counts:Object.fromEntries(states.map((state,i)=>[state,counts[i].count||0]))});
+  }catch{setStatus(null);setNotice("Launch notification status is unavailable.");}
+ }
+ useEffect(()=>{load();},[]);
+ const ready=!!settings?.public_enabled&&!!settings?.booking_addon_enabled;
+ async function confirmLaunch(){
+  if(lock.current||!ready||!status||status.campaign)return;
+  if(!window.confirm("Confirm the official paddle rental launch? This queues a one-time announcement to eligible subscribers. This action cannot be repeated."))return;
+  lock.current=true;setBusy(true);setNotice("");
+  try{
+   const {data,error}=await supabaseAdmin.rpc("berry_confirm_paddle_launch");
+   if(error)throw error;
+   setNotice(data+" announcement(s) queued. Delivery depends on the configured email worker.");
+  }catch{setNotice("Launch could not be confirmed. Refresh the status before trying again.");}
+  finally{await load();setBusy(false);lock.current=false;}
+ }
+ return <section className="berry-rental-admin-catalog">
+  <div className="berry-rental-catalog-head"><div><h3>Launch announcement</h3><p>One-time email to eligible subscribers</p></div><button type="button" className="cf-btn" disabled={busy} onClick={load}>Refresh status</button></div>
+  <p>{status?.campaign?"Launch confirmed.":!ready?"Publish the catalog and enable rental checkout before confirming the announcement.":"Ready for administrator confirmation."}</p>
+  {status&&<div style={{display:"flex",flexWrap:"wrap",gap:16,margin:"12px 0"}}>{[["queued","Queued"],["sending","Sending"],["sent","Sent"],["skipped","Skipped"],["review","Needs review"]].map(([key,label])=><div key={key}><small>{label}</small><div><strong>{status.counts[key]}</strong></div></div>)}</div>}
+  <button type="button" className="cf-btn" disabled={busy||!ready||!status||!!status.campaign} onClick={confirmLaunch}>{busy?"Confirming…":status?.campaign?"Launch already confirmed":"Confirm launch announcement"}</button>
+  {notice&&<p role="status">{notice}</p>}
+ </section>;
+}
+
 function PaddleLaunchSubscribersAdmin(){
  const [result,setResult]=useState({count:null,rows:[],error:""}),[busy,setBusy]=useState(false);
  async function load(){
@@ -3044,7 +3079,7 @@ function PaddleLaunchSubscribersAdmin(){
  return <section className="berry-rental-admin-catalog">
   <div className="berry-rental-catalog-head"><div><h3>Launch subscribers</h3><p>{result.count===null?"Account-based launch notifications":result.count+" subscribed customers"}</p></div><button type="button" className="cf-btn" disabled={busy} onClick={load}>{busy?"Loading…":"Refresh"}</button></div>
   {result.error?<p role="alert">{result.error}</p>:result.count===0?<div className="berry-rental-empty">No subscribers yet.</div>:result.rows.length>0?<div style={{overflowX:"auto"}}><table style={{width:"100%",textAlign:"left",borderCollapse:"collapse"}}><thead><tr><th>Customer</th><th>Account email</th><th>Subscribed</th></tr></thead><tbody>{result.rows.map(r=><tr key={r.user_id}><td style={{padding:"10px 8px"}}>{r.profile?.name||"Customer"}</td><td style={{padding:"10px 8px"}}>{r.profile?.email||"Unavailable"}</td><td style={{padding:"10px 8px"}}>{new Date(r.subscribed_at).toLocaleDateString("en-PH",{timeZone:"Asia/Manila"})}</td></tr>)}</tbody></table>{result.count>50&&<p>Showing the latest 50 subscribers.</p>}</div>:null}
-  <p>Launch emails are not enabled yet. Publishing the catalog does not send emails.</p>
+  <p>Publishing the catalog alone does not send launch emails.</p>
  </section>;
 }
 
@@ -3061,6 +3096,7 @@ function PaddleRentalAdmin(){
  return <section className="berry-rental-admin"><div className="berry-hub-heading"><div><h2>Paddle Rentals</h2><p>Build the catalog privately. Publish only when equipment and pricing are ready.</p></div><button className="cf-btn berry-rental-add" onClick={add}>+ Add paddle</button></div>
  <div className="berry-rental-admin-metrics"><div><small>Customer catalog</small><strong>{settings?.public_enabled?"Live":"Coming Soon"}</strong><button className="cf-btn" disabled={busy||!settings} onClick={()=>toggle("public_enabled",!settings.public_enabled)}>{settings?.public_enabled?"Hide catalog":"Publish catalog"}</button></div><div><small>Booking add-ons</small><strong>{settings?.booking_addon_enabled?"Enabled":"Disabled"}</strong><span>Locked until checkout integration</span></div><div><small>Prepared paddles</small><strong>{rows.length}</strong><span>{rows.filter(r=>r.active).length} marked active</span></div></div>
  <PaddleLaunchSubscribersAdmin/>
+ <PaddleLaunchCampaignAdmin settings={settings}/>
  <section className="berry-rental-admin-catalog"><div className="berry-rental-catalog-head"><div><h3>Rental catalog</h3><p>Product photos, pricing and inventory</p></div></div>{rows.length===0?<div className="berry-rental-empty"><strong>No paddles prepared yet</strong><p>Add the actual rental paddles here. Nothing is public until you publish the catalog.</p><button className="cf-btn" onClick={add}>Add first paddle</button></div>:<div className="berry-rental-admin-grid">{rows.map(r=><article key={r.id}>{r.image_url?<img src={r.image_url} alt=""/>:<div className="berry-rental-admin-placeholder">Photo</div>}<div><small>{r.brand||"No brand"}</small><h3>{r.name}</h3><p>₱{Number(r.price).toFixed(0)}/{r.pricing_unit} · Qty {r.quantity}</p><span className={r.active?"is-active":""}>{r.active?"Active":"Hidden"}</span></div><button className="cf-btn" onClick={()=>edit(r)}>Edit</button></article>)}</div>}</section>
  {modalOpen&&<div className="berry-rental-modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setModalOpen(false)}}><div className="berry-rental-modal" role="dialog" aria-modal="true" aria-label={editing?"Edit paddle":"Add paddle"}><div className="berry-rental-modal-head"><div><small>RENTAL CATALOG</small><h2>{editing?"Edit paddle":"Add paddle"}</h2></div><button type="button" className="cf-btn" onClick={()=>!busy&&setModalOpen(false)} aria-label="Close">×</button></div><form onSubmit={save}><div className="berry-rental-form-grid">{[["name","Paddle name"],["brand","Brand"],["model","Model"],["image_url","Product image URL"],["skill_level","Skill level"],["play_style","Play styles"],["face_material","Face material"],["core","Core"],["weight","Weight"],["shape","Shape"]].map(([k,l])=><label key={k} className="cf-label">{l}<input className="cf-input" required={k==="name"} placeholder={k==="play_style"?"Control, Power, All-court":""} value={form[k]||""} onChange={e=>setForm(v=>({...v,[k]:e.target.value}))}/></label>)}</div><label className="cf-label">Description<textarea className="cf-input" value={form.description||""} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/></label><div className="berry-rental-form-grid berry-rental-form-three"><label className="cf-label">Rental price<input className="cf-input" type="number" min="0" step=".01" value={form.price} onChange={e=>setForm(v=>({...v,price:e.target.value}))}/></label><label className="cf-label">Price unit<select className="cf-input" value={form.pricing_unit} onChange={e=>setForm(v=>({...v,pricing_unit:e.target.value}))}><option value="hour">Per hour</option><option value="booking">Per booking</option><option value="session">Per session</option><option value="day">Per day</option></select></label><label className="cf-label">Quantity<input className="cf-input" type="number" min="0" value={form.quantity} onChange={e=>setForm(v=>({...v,quantity:e.target.value}))}/></label></div><div className="berry-rental-form-grid"><label className="cf-label">Damage / replacement fee<input className="cf-input" type="number" min="0" step=".01" value={form.damage_fee} onChange={e=>setForm(v=>({...v,damage_fee:e.target.value}))}/></label><label className="cf-label">Rental instructions<input className="cf-input" value={form.rental_instructions||""} onChange={e=>setForm(v=>({...v,rental_instructions:e.target.value}))}/></label></div><label className="berry-rental-active-check"><input type="checkbox" checked={!!form.active} onChange={e=>setForm(v=>({...v,active:e.target.checked}))}/><span><strong>Active paddle</strong><small>Show this paddle when the customer catalog is eventually published.</small></span></label><div className="berry-rental-modal-actions"><button type="button" className="cf-btn" onClick={()=>!busy&&setModalOpen(false)}>Cancel</button><button className="cf-btn" disabled={busy||!form.name.trim()}>{busy?"Saving…":editing?"Save changes":"Add paddle"}</button></div></form></div></div>}</section>;
 }
