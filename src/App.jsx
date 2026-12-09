@@ -1052,11 +1052,28 @@ function CustomerApp() {
     setForgotSent(true);
   }
 
+  async function approvedTestEmail(email) {
+    if(courtSettings.status!=="maintenance_booking")return true;
+    if(!adminViewAuthorized)return false;
+    const {data,error}=await supabaseAdmin.from("berry_admin_view_test_accounts").select("email").eq("email",String(email||"").trim().toLowerCase()).maybeSingle();
+    return !error&&!!data;
+  }
+  useEffect(()=>{
+    if(courtSettings.status!=="maintenance_booking"||!adminViewAuthorized||!currentUserId)return;
+    let active=true;
+    async function verify(){
+      const {data,error}=await supabase.auth.getUser();
+      const allowed=!error&&data?.user?.email_confirmed_at&&await approvedTestEmail(data.user.email);
+      if(active&&!allowed){await supabase.auth.signOut({scope:"local"});setLoggedIn(false);setCurrentUserId(null);setView("home");setPanelOpen(false);setAuthError("This customer account is not approved for Admin View.");}
+    }
+    verify();window.addEventListener("focus",verify);const timer=setInterval(verify,15000);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",verify);};
+  },[courtSettings.status,adminViewAuthorized,currentUserId]);
   async function handleLoginSubmit(e) {
     e.preventDefault();
     setAuthError("");
     setAuthLoading(true);
-
+    if(!(await approvedTestEmail(authEmail))){setAuthLoading(false);setAuthError("This customer account is not approved for Admin View.");return;}
     if (authMode === "login") {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: authEmail,
@@ -1066,6 +1083,9 @@ function CustomerApp() {
         setAuthLoading(false);
         setAuthError(error.message);
         return;
+      }
+      if(courtSettings.status==="maintenance_booking"&&(!data.user?.email_confirmed_at||!(await approvedTestEmail(data.user.email)))){
+        await supabase.auth.signOut({scope:"local"});setAuthLoading(false);setAuthError("This customer account is not approved for Admin View.");return;
       }
       const { data: profileData } = await supabase
         .from("users")
@@ -1148,6 +1168,7 @@ function CustomerApp() {
       return;
     }
 
+    if(!(await approvedTestEmail(memberEmail))){setMemberError("This email is not approved for Admin View.");return;}
     setMemberLoading(true);
     const fullName = `${memberFirstName} ${memberLastName}`.trim();
     const { data, error } = await supabase.auth.signUp({
