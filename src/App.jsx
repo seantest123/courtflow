@@ -1252,7 +1252,7 @@ function CustomerApp() {
       try{
         const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice},headers:adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}});
         if(error||data?.success!==true)throw new Error("Reservation uncertain");
-        setAutoOpenManual(true);setPanelOpen(false);setSelected([]);setHoldDeadline(null);setPayment(null);setRecoveryVersion(v=>v+1);
+        setAutoOpenManual(true);setPanelOpen(false);setView("account");setSelected([]);setHoldDeadline(null);setPayment(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
       }catch{setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Close this panel and check your active reservations before retrying.");}
       finally{manualLock.current=false;setManualStarting(false);}
@@ -1832,7 +1832,7 @@ function CustomerApp() {
         </div>
       </div>
 
-      {loggedIn && currentUserId && effectiveView !== "account" && <ActiveReservations key={currentUserId+":"+recoveryVersion} autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)} />}
+      {loggedIn && currentUserId && effectiveView !== "account" && !autoOpenManual && <ActiveReservations key={currentUserId+":"+recoveryVersion} onAvailabilityChanged={()=>loadAvailability(selectedDate)} />}
 
       {effectiveView === "home" && (
         <>
@@ -1998,6 +1998,7 @@ function CustomerApp() {
           recoveryVersion={recoveryVersion}
           adminViewAuthorized={adminViewAuthorized}
           adminViewToken={adminViewToken}
+          autoOpenManual={autoOpenManual}
         />
         </div>
       )}
@@ -2548,7 +2549,7 @@ function NotificationPreferences({userId}) {
  return <section className="berry-account-section" style={{marginTop:24,padding:20,border:"1px solid "+COLORS.border,borderRadius:12,background:"#fff"}}><h3 style={{marginBottom:6}}>Email notifications</h3><p style={{fontSize:13,color:COLORS.muted,marginBottom:18}}>Choose the optional updates you receive.</p><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,padding:"14px 0",borderTop:"1px solid "+COLORS.border}}><span><strong style={{fontSize:14}}>Booking reminders</strong><span style={{display:"block",fontSize:12,color:COLORS.muted,marginTop:4}}>Receive an email approximately one hour before your court booking.</span></span><input type="checkbox" checked={enabled===true} disabled={busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}} style={{width:20,height:20,accentColor:"#343D38",flexShrink:0}}/></label><p style={{fontSize:12,color:COLORS.muted,padding:"14px 0",borderTop:"1px solid "+COLORS.border}}>Essential booking, payment and account notices are separate from optional reminders.</p><button className="cf-btn" disabled={busy||enabled===null||enabled===saved} onClick={save} style={{padding:"10px 16px",borderRadius:8,background:"#343D38",color:"#fff",opacity:busy||enabled===null||enabled===saved?0.5:1}}>{busy?"Saving…":"Save preferences"}</button>{notice&&<p role="status" style={{fontSize:12,marginTop:10}}>{notice}</p>}</section>;
 }
 
-function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken }) {
+function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false }) {
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
   const [rescheduleBookedHours, setRescheduleBookedHours] = useState([]);
   const [rescheduleReady,setRescheduleReady]=useState(false);
@@ -2699,7 +2700,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
       </div>
 
       <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>{restriction?.balance_frozen?"Balance frozen":restriction?.banned||new Date(restriction?.suspended_until)>new Date()?"Booking access restricted":"Available for eligible bookings"}</span></div>
-      <section className="berry-account-section"><h3>Active reservations &amp; payments</h3><ActiveReservations key={userId+":"+recoveryVersion} showEmpty onAvailabilityChanged={()=>loadAvailability(selectedDate)} /></section>
+      <section className="berry-account-section"><h3>Active reservations &amp; payments</h3><ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)} /></section>
       <ManualPaymentHistory key={userId} />
       <h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
       <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${COLORS.border}`, marginBottom: 16 }}>
