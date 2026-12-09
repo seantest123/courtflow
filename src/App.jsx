@@ -805,6 +805,7 @@ function CustomerApp() {
   const [manualStarting,setManualStarting]=useState(false);
   const [recoveryVersion,setRecoveryVersion]=useState(0);
   const [autoOpenManual,setAutoOpenManual]=useState(false);
+  const [checkoutManualPaymentId,setCheckoutManualPaymentId]=useState(null);
   const manualLock=useRef(false);
   useEffect(()=>{
     let active=true;
@@ -1252,7 +1253,7 @@ function CustomerApp() {
       try{
         const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice},headers:adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}});
         if(error||data?.success!==true)throw new Error("Reservation uncertain");
-        setAutoOpenManual(true);setPanelOpen(false);setView("account");setSelected([]);setHoldDeadline(null);setPayment(null);setRecoveryVersion(v=>v+1);
+        setCheckoutManualPaymentId(data.reservation?.id||data.paymentId||null);setAutoOpenManual(false);setStep("manual");setPanelOpen(true);setHoldDeadline(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
       }catch{setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Close this panel and check your active reservations before retrying.");}
       finally{manualLock.current=false;setManualStarting(false);}
@@ -2008,6 +2009,7 @@ function CustomerApp() {
             <span style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx }}>
               {step === "details" && "Details and payment"}
               {step === "qr" && "Scan to pay"}
+              {step === "manual" && "GCash payment"}
               {step === "confirm" && "Confirmed"}
             </span>
             {step !== "confirm" && step !== "qr" && (
@@ -2141,6 +2143,10 @@ function CustomerApp() {
                   {manualStarting?"Reserving...":customerMode==="manual_approval"?`Reserve & pay ₱${totalPrice.toFixed(2)}`:`Pay ₱${totalPrice}`}
                 </button>
               </div>
+            )}
+
+            {step === "manual" && checkoutManualPaymentId && (
+              <ManualPaymentResume paymentId={checkoutManualPaymentId} autoOpen onCancelled={()=>{setCheckoutManualPaymentId(null);setPanelOpen(false);setStep("details");setSelected([]);setPayment(null);setRecoveryVersion(v=>v+1);loadAvailability(selectedDate);}} />
             )}
 
             {step === "qr" && qrInfo && (
