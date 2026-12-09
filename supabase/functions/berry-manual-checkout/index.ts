@@ -33,7 +33,8 @@ Deno.serve(async req=>{
  if(!uuid(b.courtId)||!uuid(b.channelId)||typeof b.slotDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(b.slotDate)||!Array.isArray(b.hours)||b.hours.length<1||b.hours.length>3||new Set(b.hours).size!==b.hours.length||!b.hours.every((h:unknown)=>typeof h==="number"&&Number.isInteger(h)&&h>=0&&h<=22))return reply(400,{error:"Invalid schedule or payment method"});
  const expected=b.expectedAmount===undefined?b.hours.length*300:b.expectedAmount;
  if(typeof expected!=="number"||!Number.isFinite(expected)||expected<=0||expected>1800)return reply(400,{error:"Invalid quoted amount"});
- let adminView=false; try{adminView=await requireBookingAccess(db,b.courtId,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null);}catch(e:any){return reply(e.status||403,{error:e.message});}\n const result=await db.rpc("berry_start_manual_payment_quoted",{p_user:user.id,p_court:b.courtId,p_date:b.slotDate,p_hours:b.hours,p_channel:b.channelId,p_expected:expected,p_admin_view:adminView});
+ let adminView=false; try{adminView=await requireBookingAccess(db,b.courtId,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null);}catch(e:any){return reply(e.status||403,{error:e.message});}
+ const result=await db.rpc("berry_start_manual_payment_quoted",{p_user:user.id,p_court:b.courtId,p_date:b.slotDate,p_hours:b.hours,p_channel:b.channelId,p_expected:expected,p_admin_view:adminView});
  if(result.error){if(["23505","P0001","22007","22008"].includes(result.error.code))return reply(409,{error:"Schedule or payment method unavailable, or you already have an active reservation. Check your reservations before retrying."});return reply(500,{error:"Reservation could not be confirmed. Check your reservations before retrying."});}
  id=result.data;
  }else if(b.action==="list"){
