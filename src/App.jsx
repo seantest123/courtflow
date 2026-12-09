@@ -2546,7 +2546,7 @@ function NotificationPreferences({userId}) {
  const [enabled,setEnabled]=useState(null),[saved,setSaved]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  useEffect(()=>{let active=true;setEnabled(null);setSaved(null);setNotice("");supabase.from("berry_notification_preferences").select("booking_reminders").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(!active)return;if(error){setNotice("Unable to load preferences. Refresh to try again.");return;}const value=data?.booking_reminders===true;setEnabled(value);setSaved(value);});return()=>{active=false;};},[userId]);
  async function save(){if(busy||enabled===null)return;setBusy(true);setNotice("");try{const {data,error}=await supabase.from("berry_notification_preferences").upsert({user_id:userId,booking_reminders:enabled}).select("booking_reminders").single();if(error||data?.booking_reminders!==enabled)throw Error("Save failed");setSaved(enabled);setNotice("Preferences saved.");}catch{setNotice("Could not save preferences. Please try again.");}finally{setBusy(false);}}
- return <section className="berry-account-section" style={{marginTop:24,padding:20,border:"1px solid "+COLORS.border,borderRadius:12,background:"#fff"}}><h3 style={{marginBottom:6}}>Email notifications</h3><p style={{fontSize:13,color:COLORS.muted,marginBottom:18}}>Choose the optional updates you receive.</p><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,padding:"14px 0",borderTop:"1px solid "+COLORS.border}}><span><strong style={{fontSize:14}}>Booking reminders</strong><span style={{display:"block",fontSize:12,color:COLORS.muted,marginTop:4}}>Receive an email approximately one hour before your court booking.</span></span><input type="checkbox" checked={enabled===true} disabled={busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}} style={{width:20,height:20,accentColor:"#343D38",flexShrink:0}}/></label><p style={{fontSize:12,color:COLORS.muted,padding:"14px 0",borderTop:"1px solid "+COLORS.border}}>Essential booking, payment and account notices are separate from optional reminders.</p><button className="cf-btn" disabled={busy||enabled===null||enabled===saved} onClick={save} style={{padding:"10px 16px",borderRadius:8,background:"#343D38",color:"#fff",opacity:busy||enabled===null||enabled===saved?0.5:1}}>{busy?"Saving…":"Save preferences"}</button>{notice&&<p role="status" style={{fontSize:12,marginTop:10}}>{notice}</p>}</section>;
+ return <section className="berry-notification-compact"><div><h3>Email notifications</h3><p>Booking reminder · about 1 hour before</p></div><label className="berry-notification-toggle"><input type="checkbox" checked={enabled===true} disabled={busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}}/><span>{enabled?"On":"Off"}</span></label>{enabled!==saved&&<button className="cf-btn" disabled={busy||enabled===null} onClick={save}>{busy?"Saving…":"Save"}</button>}{notice&&<small role="status">{notice}</small>}</section>;
 }
 
 function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false }) {
@@ -2555,12 +2555,14 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   const [rescheduleReady,setRescheduleReady]=useState(false);
   const actionLock=useRef(false);
   const [balanceHistory, setBalanceHistory] = useState([]);
+  const [activityHistory, setActivityHistory] = useState([]);
   const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > Date.now());
   const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= Date.now()).reverse();
   const cancelledBookings = bookings.filter((b) => b.status === "cancelled" || b.status === "converted").reverse();
 
   useEffect(() => {
     loadBalanceHistory();
+    supabase.rpc("berry_my_activity_history").then(({data,error})=>{if(!error)setActivityHistory(data||[]);});
   }, []);
 
   async function loadBalanceHistory() {
@@ -2761,6 +2763,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
       </p>
 
       </section><aside className="berry-account-side"><h3 style={{ fontSize: 18, color: COLORS.onyx, margin: "0 0 16px" }}>Balance history</h3>
+      <div className="berry-history-scroll">
       {balanceHistory.length === 0 ? (
         <p style={{ fontSize: 13, color: COLORS.muted }}>No balance activity yet.</p>
       ) : (
@@ -2780,8 +2783,9 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
             </div>
           );
         })
-      )}
+      )}</div>
 
+      <section className="berry-side-history"><h3>Activity history</h3><div className="berry-history-scroll">{activityHistory.length===0?<p className="berry-empty-small">No account activity yet.</p>:activityHistory.map((e,i)=><div className="berry-history-row" key={e.event_type+e.occurred_at+i}><div><strong>{e.event_label}</strong>{e.event_detail&&<span>{e.event_detail}</span>}<small>{new Date(e.occurred_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div></div>)}</div></section>
       <NotificationPreferences key={userId} userId={userId}/></aside></div>
 
       {rescheduleId && (
