@@ -709,16 +709,15 @@ function ActiveReservations({showEmpty=false,onAvailabilityChanged,autoOpen=fals
     {rows.map(row=>{
       const seconds=Math.max(0,Math.ceil((Date.parse(row.expiresAt)-clock-offset)/1000));
       const awaiting=row.status==="awaiting_payment";
-      return <article key={row.groupId} style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,marginBottom:12,overflowWrap:"anywhere"}}>
-        <strong style={{color:COLORS.onyx}}>{row.status==="awaiting_verification"?"Awaiting payment verification":row.status==="payment_processing"?"Payment processing":awaiting?(seconds?"Unfinished reservation":"Checking expired reservation"):row.status}</strong>
-        <p style={{fontSize:12,color:COLORS.muted}}>Reservation ID: {row.groupId}</p>
-        <p>{new Date(row.date+"T12:00:00+08:00").toLocaleDateString("en-PH",{dateStyle:"full",timeZone:"Asia/Manila"})}</p>
-        <p>Court 1 · Covered Court</p>
-        <p>{row.slots.map(t=>hour(t)+" – "+hour(String(Number(t.split(":")[0])+1)+":00")).join(", ")}</p>
-        {row.amount!=null&&<p>Amount: ₱{Number(row.amount).toFixed(2)}</p>}
-        {awaiting&&<p>Time remaining: <strong style={{fontVariantNumeric:"tabular-nums"}}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong></p>}
+      return <article key={row.groupId} className="berry-active-reservation">
+        <div className="berry-active-head">
+          <div><strong>{row.status==="awaiting_verification"?"Awaiting payment verification":row.status==="payment_processing"?"Payment processing":awaiting?(seconds?"Unfinished reservation":"Checking expired reservation"):row.status}</strong><span>{new Date(row.date+"T12:00:00+08:00").toLocaleDateString("en-PH",{dateStyle:"medium",timeZone:"Asia/Manila"})} · Court 1</span></div>
+          {row.amount!=null&&<strong className="berry-active-amount">₱{Number(row.amount).toFixed(2)}</strong>}
+        </div>
+        <div className="berry-active-meta"><span>{row.slots.map(t=>hour(t)+" – "+hour(String(Number(t.split(":")[0])+1)+":00")).join(", ")}</span>{awaiting&&<span>Pay within <strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong></span>}</div>
+        <details className="berry-active-reference"><summary>Reservation reference</summary><span>{row.groupId}</span></details>
         {awaiting&&seconds>0&&row.manualPaymentId&&!error&&<ManualPaymentResume key={row.manualPaymentId} paymentId={row.manualPaymentId} autoOpen={autoOpen} onCancelled={()=>{setRows(prev=>prev.filter(r=>r.groupId!==row.groupId));onAvailabilityChanged?.();}} />}
-        <p style={{fontSize:13,color:COLORS.muted}}>{row.status==="awaiting_verification"?"Your slots remain reserved while staff verify your payment.":row.status==="payment_processing"?"Please do not pay again while your payment is being checked.":"Your original reservation deadline is unchanged."}</p>
+        <p className="berry-active-note">{row.status==="awaiting_verification"?"Your slots remain reserved while staff verify your payment.":row.status==="payment_processing"?"Please do not pay again while your payment is being checked.":"The original payment deadline stays the same."}</p>
       </article>;
     })}
   </section>;
