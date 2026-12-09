@@ -1832,8 +1832,6 @@ function CustomerApp() {
         </div>
       </div>
 
-      {loggedIn && currentUserId && effectiveView !== "account" && !autoOpenManual && <ActiveReservations key={currentUserId+":"+recoveryVersion} onAvailabilityChanged={()=>loadAvailability(selectedDate)} />}
-
       {effectiveView === "home" && (
         <>
           <section id="home-top" className="cf-hero">
