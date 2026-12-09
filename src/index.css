@@ -307,3 +307,21 @@ button:disabled { cursor: not-allowed; }
 .berry-account-side .berry-account-section h3{font-size:15px;margin:0 0 4px!important}
 .berry-account-side .berry-account-section>p{font-size:12px!important;margin-bottom:12px!important}
 @media(max-width:900px){.berry-account-grid{grid-template-columns:1fr;gap:24px}.berry-account-side{position:static}}
+
+/* Compact account-side history */
+.berry-history-scroll{max-height:285px;overflow-y:auto;padding-right:4px;scrollbar-gutter:stable}
+.berry-account-side>.berry-history-scroll>div,.berry-history-row{min-height:54px}
+.berry-side-history{margin-top:22px;padding-top:18px;border-top:1px solid var(--brand-border)}
+.berry-side-history h3{font-size:18px;margin:0 0 12px}
+.berry-history-row{padding:10px 2px;border-bottom:1px solid #edf1ec}
+.berry-history-row:last-child{border-bottom:0}
+.berry-history-row>div{display:grid;gap:2px}
+.berry-history-row strong{font-size:13px}
+.berry-history-row span,.berry-history-row small,.berry-empty-small{font-size:11px;color:#6e7772}
+.berry-notification-compact{margin-top:22px;padding:14px 0 0;border-top:1px solid var(--brand-border);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.berry-notification-compact h3{font-size:14px;margin:0 0 3px}
+.berry-notification-compact p{font-size:11px;color:#6e7772;margin:0}
+.berry-notification-toggle{display:flex;align-items:center;gap:6px;font-size:11px;cursor:pointer}
+.berry-notification-toggle input{width:18px;height:18px;accent-color:#343d38}
+.berry-notification-compact button{grid-column:2;padding:6px 12px;border-radius:7px;background:#343d38;color:#fff;font-size:11px}
+.berry-notification-compact small{grid-column:1/-1;font-size:10px;color:#6e7772}
