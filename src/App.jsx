@@ -2693,14 +2693,14 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   </div>;
 
   return (
-    <div className="berry-account-page" style={{ padding: "40px 32px", maxWidth: 820, margin: "0 auto" }}>
+    <div className="berry-account-page" style={{ padding: "40px 32px", maxWidth: 1180, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
         {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={84}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} />}
         <div style={{minWidth:0}}><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx,margin:0 }}>{profile.name||"My account"}</h1><ProfileRestrictionStatus restriction={restriction}/></div><p style={{fontSize:13,color:COLORS.muted,margin:"4px 0",overflowWrap:"anywhere"}}>{profile.email}</p></div>
       </div>
 
       <div className="berry-account-balance"><div><small>Account balance</small><strong>₱{Number(profile.balance||0).toFixed(2)}</strong></div><span>{restriction?.balance_frozen?"Balance frozen":restriction?.banned||new Date(restriction?.suspended_until)>new Date()?"Booking access restricted":"Available for eligible bookings"}</span></div>
-      <h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
+      <div className="berry-account-grid"><section className="berry-account-main"><h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
       <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${COLORS.border}`, marginBottom: 16 }}>
         <button className={`cf-btn cf-tab ${myTab === "upcoming" ? "active" : ""}`} aria-pressed={myTab==="upcoming"} onClick={() => setMyTab("upcoming")}>Upcoming</button>
         <button className={`cf-btn cf-tab ${myTab === "pending" ? "active" : ""}`} aria-pressed={myTab==="pending"} onClick={() => setMyTab("pending")}>Pending payment</button>
@@ -2760,7 +2760,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
         Rescheduling or converting to account balance is available up to 12 hours before your booking. After that, bookings are final and non-refundable.
       </p>
 
-      <h3 style={{ fontSize: 18, color: COLORS.onyx, margin: "32px 0 16px" }}>Balance history</h3>
+      </section><aside className="berry-account-side"><h3 style={{ fontSize: 18, color: COLORS.onyx, margin: "0 0 16px" }}>Balance history</h3>
       {balanceHistory.length === 0 ? (
         <p style={{ fontSize: 13, color: COLORS.muted }}>No balance activity yet.</p>
       ) : (
@@ -2782,7 +2782,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
         })
       )}
 
-      <NotificationPreferences key={userId} userId={userId}/>
+      <NotificationPreferences key={userId} userId={userId}/></aside></div>
 
       {rescheduleId && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(18,16,13,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}>
