@@ -408,3 +408,23 @@ button:disabled { cursor: not-allowed; }
 .berry-rentals-coming .berry-launch-subscription .cf-btn:disabled{opacity:.65;cursor:wait}
 @media(min-width:701px){.berry-rentals-coming-copy{padding-top:clamp(28px,3.2vw,72px)!important;padding-bottom:clamp(28px,3vw,64px)!important}}
 @media(max-width:700px){.berry-rentals-coming .berry-launch-subscription{align-items:flex-start;flex-direction:column;margin-top:16px}}
+
+/* Premium editorial rental launch — existing Strawberry Sage tokens. */
+.berry-rental-editorial{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;min-height:100svh;padding:calc(var(--nav-h) + 36px) clamp(24px,7vw,120px) 48px;background:var(--brand-cream);color:var(--brand-ink);overflow:hidden}
+.berry-editorial-copy{position:relative;z-index:2;max-width:690px;padding-right:clamp(0px,2vw,32px)}
+.berry-editorial-kicker{display:inline-block;background:var(--brand-secondary);color:var(--brand-ink);border-radius:999px;padding:9px 18px;font-size:12px;font-weight:600;letter-spacing:.08em;margin-bottom:22px}
+.berry-editorial-copy h1{font-family:var(--font-display);font-size:clamp(40px,5.2vw,88px);font-weight:600;line-height:1.06;letter-spacing:-.045em;margin:0 0 26px;color:var(--brand-ink)}
+.berry-editorial-copy h1 em{font-weight:500;color:var(--brand-primary);font-style:italic}
+.berry-editorial-intro{font-size:clamp(16px,1.4vw,23px);line-height:1.55;max-width:580px;margin-bottom:28px}
+.berry-editorial-art{position:absolute;inset:var(--nav-h) 0 0 48%;margin:0;z-index:0;overflow:hidden;background:#f5eee7}
+.berry-editorial-art img{width:100%;height:100%;object-fit:cover;object-position:right center;display:block}
+.berry-editorial-art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--brand-cream),transparent 22%);pointer-events:none}
+.berry-rental-editorial .berry-launch-subscription{background:var(--brand-secondary);border:1px solid var(--brand-border);border-radius:20px;padding:clamp(18px,2vw,28px);max-width:570px;box-shadow:var(--shadow-sm)}
+.berry-editorial-notify-heading{display:flex;align-items:center;gap:12px;font-size:clamp(17px,1.5vw,23px);color:var(--brand-ink);margin-bottom:12px}
+.berry-editorial-notify-heading svg{flex-shrink:0;color:var(--brand-accent)}
+.berry-editorial-notify-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.berry-editorial-notify-actions p{font-size:14px;line-height:1.5;flex:1 1 190px;margin:0}
+.berry-editorial-notify-actions .cf-btn{background:var(--brand-primary)!important;color:white!important;border:0!important;border-radius:10px!important;padding:12px 18px!important;min-height:44px;font-size:14px!important;font-weight:600;white-space:nowrap}
+.berry-editorial-notify-actions .cf-btn:focus-visible{outline:2px solid var(--brand-ink);outline-offset:3px}
+.berry-editorial-notify-actions .cf-btn:disabled{opacity:.65}
+@media(max-width:800px){.berry-rental-editorial{display:flex;flex-direction:column;align-items:stretch;padding:var(--nav-h) 0 0;min-height:100svh}.berry-editorial-copy{padding:32px 24px;max-width:none;order:2}.berry-editorial-art{position:relative;inset:auto;height:clamp(240px,60vw,430px);order:1}.berry-editorial-art:after{background:linear-gradient(0deg,var(--brand-cream),transparent 18%)}.berry-editorial-copy h1{font-size:clamp(38px,8vw,60px)}}
