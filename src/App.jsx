@@ -749,13 +749,13 @@ function PaddleLaunchSubscription({userId,onLogin,onAccount}) {
     }catch{setState(prev=>prev.owner===userId?{...prev,error:"Could not update your subscription. Please try again."}:prev);}
     finally{setBusy(false);}
   }
-  return <div className="berry-launch-subscription" aria-live="polite">
+  return <div className="berry-launch-subscription" aria-live="polite"><div className="berry-editorial-notify-heading"><Bell size={22} aria-hidden="true"/><strong>Get notified when we launch!</strong></div><div className="berry-editorial-notify-actions">
     {!userId?<><p>Get an email when paddle rentals launch.</p><button type="button" className="cf-btn" onClick={onLogin}>Log in to get notified</button></>:
       state.owner!==userId||!state.ready?<p>{state.owner===userId&&state.error?state.error:"Checking notification status…"}</p>:
       state.subscribed?<><p>You're on the list!</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>Unsubscribe</button></>:
       !state.verified?<><p>Verify your email to get launch updates.</p><button type="button" className="cf-btn" onClick={onAccount}>Verify email</button></>:
       <><p>Get a one-time email when paddle rentals launch.</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>{busy?"Saving…":"Notify me"}</button></>}
-    {userId&&state.ready&&state.error&&<p role="alert">{state.error}</p>}
+    {userId&&state.ready&&state.error&&<p role="alert">{state.error}</p>}</div>
   </div>;
 }
 
@@ -763,9 +763,14 @@ function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized}
   const [settings,setSettings]=useState(null);
   const [paddles,setPaddles]=useState([]);
   useEffect(()=>{let active=true;(async()=>{const {data:s}=await supabase.from("berry_paddle_rental_settings").select("*").eq("id",1).single();if(!active)return;setSettings(s||{public_enabled:false});if(s?.public_enabled){const {data}=await supabase.from("berry_paddles").select("*").eq("active",true).order("sort_order").order("name");if(active)setPaddles(data||[]);}})();return()=>{active=false};},[]);
-  if(!settings||!settings.public_enabled)return <main className="berry-rentals-coming">
-    <section className="berry-rentals-coming-copy"><div className="berry-rentals-reference-icon" aria-hidden="true"/><span className="berry-rentals-kicker">THE BERRY SMASH · EQUIPMENT</span><div className="berry-rentals-rule"/><h1><span>Paddle Rentals —</span><em>Coming Soon</em></h1><p>{settings?.coming_soon_message||"You’ll soon be able to add paddles to your court booking, making it easier to gear up and play without bringing your own."}</p><div className="berry-rental-coming-pill"><Calendar size={18}/> Add a paddle when you book</div>{!adminViewAuthorized&&<PaddleLaunchSubscription userId={userId} onLogin={onLogin} onAccount={onAccount}/>}</section>
-    <figure className="berry-rentals-photo"><img src="/paddle-rentals-coming.webp" alt="Sage and cream pickleball paddles"/></figure>
+  if(!settings||!settings.public_enabled)return <main className="berry-rental-editorial">
+    <section className="berry-editorial-copy">
+      <span className="berry-editorial-kicker">PADDLE RENTALS</span>
+      <h1>Paddle Rentals<br/><em>Coming Soon</em></h1>
+      <p className="berry-editorial-intro">{settings?.coming_soon_message||"You’ll soon be able to add paddles to your court booking, making it easier to gear up and play without bringing your own."}</p>
+      {!adminViewAuthorized&&<PaddleLaunchSubscription userId={userId} onLogin={onLogin} onAccount={onAccount}/>}
+    </section>
+    <figure className="berry-editorial-art"><img src="/paddle-rentals-coming.webp" alt="Sage and cream pickleball paddles with a pickleball"/></figure>
   </main>;
   return <main className="berry-rentals-live"><header><span className="berry-rentals-kicker">THE BERRY SMASH · EQUIPMENT</span><h1>Paddle Rentals</h1><p>Choose a game-ready paddle and add it to an eligible court booking.</p></header><div className="berry-rental-live-grid"><section><div className="berry-rental-filter"><strong>Available paddles</strong><span>{paddles.length} prepared</span></div><div className="berry-paddle-grid">{paddles.map(p=><article key={p.id} className="berry-paddle-card">{p.image_url?<img src={p.image_url} alt={p.name}/>:<div className="berry-paddle-placeholder">Add product photo</div>}<div className="berry-paddle-card-body"><small>{p.brand||"The Berry Smash"}</small><h2>{p.name}</h2><p>{p.description||"Game-ready rental paddle."}</p><div className="berry-paddle-tags">{(p.play_style||[]).map(t=><span key={t}>{t}</span>)}</div><strong>₱{Number(p.price).toFixed(0)} / {p.pricing_unit}</strong><div className="berry-paddle-stock">{p.quantity} available</div><button className="cf-btn" disabled>+ Add to Booking</button></div></article>)}</div></section><aside className="berry-rental-summary"><h2>Rental summary</h2><p>Select your court schedule first. Paddle checkout will appear here when rental add-ons are enabled.</p><button className="cf-btn" onClick={onBook}>Book a Court</button></aside></div></main>;
 }
