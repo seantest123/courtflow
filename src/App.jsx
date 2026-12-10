@@ -765,7 +765,7 @@ function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized}
   useEffect(()=>{let active=true;(async()=>{const {data:s}=await supabase.from("berry_paddle_rental_settings").select("*").eq("id",1).single();if(!active)return;setSettings(s||{public_enabled:false});if(s?.public_enabled){const {data}=await supabase.from("berry_paddles").select("*").eq("active",true).order("sort_order").order("name");if(active)setPaddles(data||[]);}})();return()=>{active=false};},[]);
   if(!settings||!settings.public_enabled)return <main className="berry-rental-editorial">
     <section className="berry-editorial-copy">
-      <span className="berry-editorial-kicker" style={{background:"transparent",padding:0,display:"inline-flex",alignItems:"center",gap:"clamp(14px,2vw,32px)"}}><span>The Berry Smash</span><span aria-hidden="true" style={{fontSize:"20px",lineHeight:1}}>•</span><span>Equipments</span></span>
+      <span className="berry-editorial-kicker" style={{background:"transparent",padding:0,display:"inline-flex",alignItems:"center",gap:"clamp(14px,2vw,32px)"}}><span>THE BERRY SMASH</span><span aria-hidden="true" style={{fontSize:"20px",lineHeight:1}}>•</span><span>EQUIPMENTS</span></span>
       <h1>Paddle Rentals<br/><em>Coming Soon</em></h1>
       <p className="berry-editorial-intro">{settings?.coming_soon_message||"You’ll soon be able to add paddles to your court booking, making it easier to gear up and play without bringing your own."}</p>
       {!adminViewAuthorized&&<PaddleLaunchSubscription userId={userId} onLogin={onLogin} onAccount={onAccount}/>}
