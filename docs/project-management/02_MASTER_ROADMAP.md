@@ -1,5 +1,5 @@
 # Master Development Roadmap v2.0
-Approved sequential execution. Existing work receives credit after evidence review. Status: Not started, In progress, Blocked, Awaiting verification, Completed, Deferred. Tasks 1.1–1.2 completed; task 1.3 active; remaining tasks await formal review. Task-specific acceptance criteria must be established before execution; phase gates below are mandatory.
+Approved sequential execution. Existing work receives credit after evidence review. Status: Not started, In progress, Blocked, Awaiting verification, Completed, Deferred. Tasks 1.1–1.3 completed; task 1.4 active; remaining tasks await formal review. Task-specific acceptance criteria must be established before execution; phase gates below are mandatory.
 
 ## Phase 1 — Business requirements and scope
 Phase gate: Fixed agreed delivery scope.
@@ -8,8 +8,8 @@ Phase gate: Fixed agreed delivery scope.
 |---|---|---|
 | 1.1 | Confirm business objectives | Completed |
 | 1.2 | Define customer capabilities | Completed |
-| 1.3 | Define administrator capabilities | In progress |
-| 1.4 | Finalize booking and cancellation policies | Awaiting verification |
+| 1.3 | Define administrator capabilities | Completed |
+| 1.4 | Finalize booking and cancellation policies | In progress |
 | 1.5 | Finalize payment and account balance policies | Awaiting verification |
 | 1.6 | Confirm turnover deliverables | Awaiting verification |
 | 1.7 | Establish feature freeze and future development backlog | Awaiting verification |
