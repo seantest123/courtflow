@@ -1,0 +1,118 @@
+# Master Development Roadmap v2.0
+Approved sequential execution. Existing work receives credit after evidence review. Status: Not started, In progress, Blocked, Awaiting verification, Completed, Deferred. All tasks below await formal review except 1.1, active. Task-specific acceptance criteria must be established before execution; phase gates below are mandatory.
+
+## Phase 1 — Business requirements and scope
+Phase gate: Fixed agreed delivery scope.
+
+| ID | Task | Status |
+|---|---|---|
+| 1.1 | Confirm business objectives | In progress |
+| 1.2 | Define customer capabilities | Awaiting verification |
+| 1.3 | Define administrator capabilities | Awaiting verification |
+| 1.4 | Finalize booking and cancellation policies | Awaiting verification |
+| 1.5 | Finalize payment and account balance policies | Awaiting verification |
+| 1.6 | Confirm turnover deliverables | Awaiting verification |
+| 1.7 | Establish feature freeze and future development backlog | Awaiting verification |
+
+## Phase 2 — Backend and business logic
+Phase gate: Required rules enforced server-side.
+
+| ID | Task | Status |
+|---|---|---|
+| 2.1 | Database structure and data integrity | Awaiting verification |
+| 2.2 | Customer authentication and account security | Awaiting verification |
+| 2.3 | Administrator authentication and authorization | Awaiting verification |
+| 2.4 | Court availability and booking engine | Awaiting verification |
+| 2.5 | Booking conflict and double-booking prevention | Awaiting verification |
+| 2.6 | Pricing and operating hours logic | Awaiting verification |
+| 2.7 | Automatic payment and booking confirmation | Awaiting verification |
+| 2.8 | Account balance and transaction integrity | Awaiting verification |
+| 2.9 | Rescheduling and cancellation rules | Awaiting verification |
+| 2.10 | Customer restrictions and account management | Awaiting verification |
+| 2.11 | Maintenance modes and Admin View authorization | Awaiting verification |
+| 2.12 | Email automation and scheduled jobs | Awaiting verification |
+| 2.13 | Paddle Rentals subscription and notification backend | Awaiting verification |
+| 2.14 | Backend security and error handling | Awaiting verification |
+
+## Phase 3 — Functional implementation
+Phase gate: Agreed workflows usable end to end.
+
+| ID | Task | Status |
+|---|---|---|
+| 3.1 | Customer registration and account management | Awaiting verification |
+| 3.2 | Customer booking experience | Awaiting verification |
+| 3.3 | Checkout and payment experience | Awaiting verification |
+| 3.4 | Customer booking management | Awaiting verification |
+| 3.5 | Customer account balance | Awaiting verification |
+| 3.6 | Admin dashboard operations | Awaiting verification |
+| 3.7 | Manual and walk-in bookings | Awaiting verification |
+| 3.8 | Customer management and restrictions | Awaiting verification |
+| 3.9 | Court, schedule and pricing management | Awaiting verification |
+| 3.10 | Financial and booking records | Awaiting verification |
+| 3.11 | Maintenance mode controls | Awaiting verification |
+| 3.12 | Admin View and test accounts | Awaiting verification |
+| 3.13 | Paddle Rentals Coming Soon and subscriptions | Awaiting verification |
+| 3.14 | Functional error messages and feedback | Awaiting verification |
+
+## Phase 4 — UI/UX and visual design
+Phase gate: Consistent professional Strawberry Sage design.
+
+| ID | Task | Status |
+|---|---|---|
+| 4.1 | Brand identity and design system | Awaiting verification |
+| 4.2 | Customer website layout | Awaiting verification |
+| 4.3 | Booking and checkout design | Awaiting verification |
+| 4.4 | Customer account interface | Awaiting verification |
+| 4.5 | Admin dashboard design | Awaiting verification |
+| 4.6 | Buttons, forms and input consistency | Awaiting verification |
+| 4.7 | Tables, dialogs and notifications | Awaiting verification |
+| 4.8 | Email template design | Awaiting verification |
+| 4.9 | Mobile, tablet and desktop responsiveness | Awaiting verification |
+| 4.10 | Accessibility and visual consistency | Awaiting verification |
+
+## Phase 5 — Quality assurance and testing
+Phase gate: Required workflows pass; no critical or high-risk issues.
+
+| ID | Task | Status |
+|---|---|---|
+| 5.1 | Customer journey testing | Awaiting verification |
+| 5.2 | Administrator journey testing | Awaiting verification |
+| 5.3 | Successful and failed payment testing | Awaiting verification |
+| 5.4 | Booking conflict and concurrency testing | Awaiting verification |
+| 5.5 | Account balance and financial testing | Awaiting verification |
+| 5.6 | Email delivery and automation testing | Awaiting verification |
+| 5.7 | Maintenance mode testing | Awaiting verification |
+| 5.8 | Security and authorization testing | Awaiting verification |
+| 5.9 | Device and browser compatibility | Awaiting verification |
+| 5.10 | Performance and reliability testing | Awaiting verification |
+| 5.11 | Regression testing | Awaiting verification |
+| 5.12 | Client acceptance testing | Awaiting verification |
+
+## Phase 6 — Production readiness and deployment
+Phase gate: Safe live operation with explicit deployment approval.
+
+| ID | Task | Status |
+|---|---|---|
+| 6.1 | Production environment configuration | Awaiting verification |
+| 6.2 | Domain and SSL verification | Awaiting verification |
+| 6.3 | Live payment configuration | Awaiting verification |
+| 6.4 | Production email configuration | Awaiting verification |
+| 6.5 | Database backup and recovery | Awaiting verification |
+| 6.6 | Credentials and access security | Awaiting verification |
+| 6.7 | Monitoring and error logging | Awaiting verification |
+| 6.8 | Temporary testing resource cleanup | Awaiting verification |
+| 6.9 | Production deployment approval | Awaiting verification |
+| 6.10 | Post-deployment verification | Awaiting verification |
+
+## Phase 7 — Client turnover
+Phase gate: Client can operate independently and understands support scope.
+
+| ID | Task | Status |
+|---|---|---|
+| 7.1 | Client account and ownership verification | Awaiting verification |
+| 7.2 | Administrator operating manual | Awaiting verification |
+| 7.3 | Technical documentation | Awaiting verification |
+| 7.4 | Client training and demonstration | Awaiting verification |
+| 7.5 | Maintenance and support responsibilities | Awaiting verification |
+| 7.6 | Final deliverables checklist | Awaiting verification |
+| 7.7 | Formal acceptance and turnover | Awaiting verification |
