@@ -7,3 +7,6 @@ Updated governance documents to reflect user-confirmed semi-automated GCash work
 
 ## 2026-12-11 — Task 1.1 completed
 User approved ten business objectives; read-only database and source evidence reviewed. Roadmap and checkpoint advanced to 1.2. Documentation-only changes; no application/database changes or production deployment. Runtime testing remains pending.
+
+## 2026-12-11 — Task 1.2 completed
+Customer scope approved; acceptance criteria recorded in decision log. Roadmap/checkpoint advanced to 1.3. Documentation only; no application/database changes or production deployment.
