@@ -16,3 +16,6 @@ Administrator scope approved; acceptance criteria recorded. Roadmap/checkpoint a
 
 ## 2026-12-11 — Task 1.4 completed
 Booking/cancellation policies approved; acceptance criteria recorded. Roadmap/checkpoint advanced to 1.5. Documentation only; no application/database changes or production deployment.
+
+## 2026-12-11 — Task 1.5 completed
+Payment/balance policies and existing feedback form as payment issue reporting channel approved. Source deadline and no-repeat-payment guidance inspected. Roadmap/checkpoint advanced to 1.6. Documentation only; no application/database changes or production deployment.
