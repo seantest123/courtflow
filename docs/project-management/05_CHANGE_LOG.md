@@ -13,3 +13,6 @@ Customer scope approved; acceptance criteria recorded in decision log. Roadmap/c
 
 ## 2026-12-11 — Task 1.3 completed
 Administrator scope approved; acceptance criteria recorded. Roadmap/checkpoint advanced to 1.4. Documentation only; no application/database changes or production deployment.
+
+## 2026-12-11 — Task 1.4 completed
+Booking/cancellation policies approved; acceptance criteria recorded. Roadmap/checkpoint advanced to 1.5. Documentation only; no application/database changes or production deployment.
