@@ -25,7 +25,7 @@ Phase gate: Required rules enforced server-side.
 | 2.4 | Court availability and booking engine | Awaiting verification |
 | 2.5 | Booking conflict and double-booking prevention | Awaiting verification |
 | 2.6 | Pricing and operating hours logic | Awaiting verification |
-| 2.7 | Automatic payment and booking confirmation | Awaiting verification |
+| 2.7 | Semi-automated GCash payment verification and admin booking confirmation | Awaiting verification |
 | 2.8 | Account balance and transaction integrity | Awaiting verification |
 | 2.9 | Rescheduling and cancellation rules | Awaiting verification |
 | 2.10 | Customer restrictions and account management | Awaiting verification |
@@ -95,7 +95,7 @@ Phase gate: Safe live operation with explicit deployment approval.
 |---|---|---|
 | 6.1 | Production environment configuration | Awaiting verification |
 | 6.2 | Domain and SSL verification | Awaiting verification |
-| 6.3 | Live payment configuration | Awaiting verification |
+| 6.3 | Live manual GCash payment configuration | Awaiting verification |
 | 6.4 | Production email configuration | Awaiting verification |
 | 6.5 | Database backup and recovery | Awaiting verification |
 | 6.6 | Credentials and access security | Awaiting verification |
