@@ -3854,16 +3854,32 @@ function AdminApp() {
   useEffect(() => {
     let active = true;
 
-    checkAdmin()
-      .then((isAdmin) => {
-        if (active) setAuthorized(isAdmin);
-      })
-      .finally(() => {
-        if (active) setChecking(false);
-      });
-
+    let generation = 0;
+    async function refreshAdmin() {
+      const request = ++generation;
+      try {
+        const isAdmin = await checkAdmin();
+        if (active && request === generation) setAuthorized(isAdmin);
+      } catch {
+        if (active && request === generation) setAuthorized(false);
+      } finally {
+        if (active && request === generation) setChecking(false);
+      }
+    }
+    const { data: listener } = supabaseAdmin.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        generation++;
+        if (active) { setAuthorized(false); setChecking(false); }
+      }
+    });
+    refreshAdmin();
+    window.addEventListener("focus", refreshAdmin);
+    const timer = setInterval(refreshAdmin, 30000);
     return () => {
       active = false;
+      listener.subscription.unsubscribe();
+      window.removeEventListener("focus", refreshAdmin);
+      clearInterval(timer);
     };
   }, []);
 
