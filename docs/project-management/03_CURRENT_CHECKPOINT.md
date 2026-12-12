@@ -50,3 +50,7 @@ All 51 public and 2 berry_private application function definitions archived and 
 
 ### Resume development — 2026-12-12
 User explicitly requested resuming development due to approaching turnover and no terminal access. Defer remaining full data backup/restore rehearsal, Edge Function archive and Vercel rollback verification to 6.5. Existing recovery artifacts retained. No destructive operations; require targeted reversal and compatibility verification for changes. Resume 2.1 Issue 5, preserving legacy frontend dependencies. Full data recovery remains unverified.
+
+
+### 2026-12-12 — Task 2.1 Issue 5
+User approved narrow shared database migration restrict_table_administrative_privileges; applied successfully. Rollback-only pretest showed zero ordinary CRUD privilege changes for anon/authenticated/service_role across 28 public tables. Postcheck zero effective TRUNCATE/TRIGGER/REFERENCES table privileges for anon/authenticated; anonymous courts, closures, booking_slots and settings reads succeeded. SQL and reversal committed under supabase/pending and supabase/recovery. Preserve legacy booking reads; broader anonymous CRUD review remains pending, full workflow QA pending. Next: finish 2.1 foreign key and migration baseline audit, then 2.2. No frontend deployment or data deletion.
