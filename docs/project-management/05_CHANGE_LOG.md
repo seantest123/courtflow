@@ -69,3 +69,7 @@ Read-only export committed and read-back verified under supabase/recovery/schema
 
 ### Recovery function archive and deployment check
 All 51 public and 2 berry_private application function definitions archived and read-back verified. Worker verifier references Vault by name, no embedded secret value observed. Screening is not comprehensive. Vercel returned three READY production-target deployments from feature/admin-studio, all isRollbackCandidate=false; actual alias and safe recovery target not verified. No promotion or rollback. Prioritize secure manual data export and isolated restore over exhaustive inventory; Edge Function archive pending. Issue 5 paused.
+
+
+### 2026-12-12 — Task 2.1 Issue 5
+User approved narrow shared database migration restrict_table_administrative_privileges; applied successfully. Rollback-only pretest showed zero ordinary CRUD privilege changes for anon/authenticated/service_role across 28 public tables. Postcheck zero effective TRUNCATE/TRIGGER/REFERENCES table privileges for anon/authenticated; anonymous courts, closures, booking_slots and settings reads succeeded. SQL and reversal committed under supabase/pending and supabase/recovery. Preserve legacy booking reads; broader anonymous CRUD review remains pending, full workflow QA pending. Next: finish 2.1 foreign key and migration baseline audit, then 2.2. No frontend deployment or data deletion.
