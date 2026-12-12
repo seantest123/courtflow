@@ -120,6 +120,28 @@ function todayStr() {
   return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 }
 
+// Court hours and booking deadlines always use Philippine time.
+function slotIsFuture(dateStr,hour,now=Date.now()) {
+  return Number.isInteger(hour)&&hour>=0&&hour<=22&&Date.parse(dateStr+"T"+String(hour).padStart(2,"0")+":00:00+08:00")>now;
+}
+function calendarClosure(rows,courtId,dateStr) {
+  const dayName=dayOfWeekName(dateStr).toLowerCase();
+  const matching=rows.filter(r=>(!r.court_id||r.court_id===courtId)&&(
+    (r.type==="recurring_weekly"&&String(r.day_of_week||"").toLowerCase()===dayName)||
+    (r.start_date&&r.start_date<=dateStr&&dateStr<=(r.end_date||r.start_date))));
+  if(!matching.length)return null;
+  const full=matching.find(r=>r.type!=="partial_time"||!r.start_time||!r.end_time);
+  if(full)return {fullDay:true,reason:full.reason,partialHours:new Set()};
+  const partialHours=new Set(),hourReasons={};
+  const seconds=t=>{const [h,m,s]=t.split(":").map(Number);return h*3600+m*60+(s||0);};
+  for(const r of matching)for(let h=0;h<=22;h++){
+    if(h*3600<seconds(r.end_time)&&(h+1)*3600>seconds(r.start_time)){
+      partialHours.add(h);hourReasons[h]=[hourReasons[h],r.reason||"Closed"].filter(Boolean).join(" / ");
+    }
+  }
+  return {fullDay:false,partialHours,hourReasons,reason:matching.map(r=>r.reason||"Closed").join("; ")};
+}
+
 function formatDateLabel(dateStr) {
   const d = new Date(`${dateStr}T00:00:00`);
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -861,6 +883,12 @@ function CustomerApp() {
   const [memberSuccess, setMemberSuccess] = useState(false);
 
   const [selectedDate, setSelectedDate] = useState(todayStr());
+  const selectedDateRef=useRef(selectedDate);
+  const availabilityRequest=useRef(0);
+  const [availabilityState,setAvailabilityState]=useState({key:"",status:"loading"});
+  const availabilityKey=JSON.stringify([courtId,selectedDate,currentUserId]);
+  const availabilityReady=!!courtId&&availabilityState.key===availabilityKey&&availabilityState.status==="ready";
+  const availabilityFailed=availabilityState.key===availabilityKey&&availabilityState.status==="error";
   const [bookedHours, setBookedHours] = useState([]);
   const [dayClosure, setDayClosure] = useState(null);
   const [myHours, setMyHours] = useState([]);
@@ -888,7 +916,7 @@ function CustomerApp() {
     refresh();window.addEventListener("focus",refresh);const timer=setInterval(refresh,30000);
     return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[]);
-  useEffect(()=>{if(maxBookingDate&&selectedDate>maxBookingDate){setSelectedDate(todayStr());setSelected([]);}},[maxBookingDate,selectedDate]);
+  useEffect(()=>{if(maxBookingDate&&(selectedDate>maxBookingDate||selectedDate<todayStr()))chooseBookingDate(todayStr());},[maxBookingDate,selectedDate]);
   const [manualMethods,setManualMethods]=useState([]);
   const [modeError,setModeError]=useState(false);
   const [manualStarting,setManualStarting]=useState(false);
@@ -960,7 +988,7 @@ function CustomerApp() {
     supabase
       .from("courts")
       .select("*")
-      .limit(1)
+      .eq("name","Court 1")
       .single()
       .then(({ data, error }) => {
         if (data) {
@@ -1028,52 +1056,53 @@ function CustomerApp() {
   }, [selectedDate, courtId, currentUserId]);
 
   async function loadAvailability(dateStr) {
-    const { data, error } = await supabase
-      .rpc("berry_calendar_availability", { p_court: courtId, p_date: dateStr });
-
-    if (error) {
-      console.error("Could not load availability:", error.message);
-      return;
-    }
-    const all = [];
-    const mine = [];
-    data.forEach((r) => {
-      const hour = parseInt(r.start_time.slice(0, 2), 10);
-      all.push(hour);
-      if (r.is_mine) mine.push(hour);
-    });
-    setBookedHours(all);
-    setMyHours(mine);
-
-    const dayName = dayOfWeekName(dateStr);
-    const { data: closureRows, error: closureErr } = await supabase
-      .from("closures")
-      .select("type, start_time, end_time, reason")
-      .or(`start_date.eq.${dateStr},day_of_week.eq.${dayName}`);
-
-    if (closureErr) {
-      console.error("Could not load closures:", closureErr.message);
-      setDayClosure(null);
-    } else if (!closureRows || closureRows.length === 0) {
-      setDayClosure(null);
-    } else {
-      const fullDayRow = closureRows.find((c) => c.type !== "partial_time");
-      if (fullDayRow) {
-        setDayClosure({ fullDay: true, reason: fullDayRow.reason, partialHours: new Set() });
-      } else {
-        const partialHours = new Set();
-        const hourReasons = {};
-        const reasons = [];
-        closureRows.forEach((c) => {
-          const startH = parseInt(c.start_time.slice(0, 2), 10);
-          const endH = parseInt(c.end_time.slice(0, 2), 10);
-          for (let h = startH; h < endH; h++) {partialHours.add(h);hourReasons[h]=hourReasons[h]?hourReasons[h]+" / "+c.reason:c.reason;}
-          reasons.push(c.reason);
-        });
-        setDayClosure({ fullDay: false, reason: reasons.join("; "), partialHours, hourReasons });
-      }
+    const identity=sessionIdentity.current;
+    if(!courtId||dateStr!==selectedDateRef.current||identity.id!==currentUserId)return;
+    const request=++availabilityRequest.current;
+    const key=JSON.stringify([courtId,dateStr,currentUserId]);
+    const current=()=>availabilityRequest.current===request&&selectedDateRef.current===dateStr&&sessionIdentity.current===identity;
+    try{
+      const [slots,closures]=await Promise.all([
+        supabase.rpc("berry_calendar_availability",{p_court:courtId,p_date:dateStr}),
+        supabase.from("closures").select("court_id,type,start_date,end_date,day_of_week,start_time,end_time,reason")
+          .or(`type.eq.recurring_weekly,and(start_date.lte.${dateStr},end_date.gte.${dateStr}),and(start_date.eq.${dateStr},end_date.is.null)`)
+      ]);
+      if(!current())return;
+      if(slots.error||closures.error||!Array.isArray(slots.data)||!Array.isArray(closures.data))throw Error("Availability unavailable");
+      const all=slots.data.map(r=>Number(r.start_time.slice(0,2)));
+      const mine=slots.data.filter(r=>r.is_mine).map(r=>Number(r.start_time.slice(0,2)));
+      const closure=calendarClosure(closures.data,courtId,dateStr);
+      setBookedHours(all);setMyHours(mine);setDayClosure(closure);
+      setAvailabilityState({key,status:"ready"});
+    }catch{
+      if(current()){setBookedHours([]);setMyHours([]);setDayClosure(null);setAvailabilityState({key,status:"error"});}
     }
   }
+
+  function chooseBookingDate(dateStr){
+    if(dateStr===selectedDateRef.current||manualLock.current)return;
+    if(!maxBookingDate||dateStr<todayStr()||dateStr>maxBookingDate)return;
+    selectedDateRef.current=dateStr;
+    ++availabilityRequest.current;
+    setAvailabilityState({key:"",status:"loading"});
+    setBookedHours([]);setMyHours([]);setDayClosure(null);
+    resetSelection();
+    setSelectedDate(dateStr);
+  }
+
+  function slotCanBeSelected(slot){
+    return availabilityReady&&!!maxBookingDate&&selectedDate>=todayStr()&&selectedDate<=maxBookingDate&&
+      (courtSettings.status==="active"||(courtSettings.status==="maintenance_booking"&&adminViewAuthorized))&&
+      slotIsFuture(selectedDate,slot.hour)&&slot.hour>=openingHour(courtSettings.hours_start)&&
+      slot.hour<Number(courtSettings.hours_end.slice(0,2))&&
+      !bookedHours.includes(slot.hour)&&!dayClosure?.fullDay&&!dayClosure?.partialHours?.has(slot.hour);
+  }
+
+  const selectionValid=selected.length>=1&&selected.length<=3&&selected.every(slotCanBeSelected);
+  useEffect(()=>{
+    if(!availabilityReady||step!=="details"||manualLock.current)return;
+    setSelected(prev=>{const next=prev.filter(slotCanBeSelected);return next.length===prev.length?prev:next;});
+  },[availabilityState,selectedDate,courtSettings.hours_start,courtSettings.hours_end,courtSettings.status,adminViewAuthorized,maxBookingDate,step]);
 
   useEffect(() => {
     if (!holdActive) return;
@@ -1096,14 +1125,7 @@ function CustomerApp() {
   }
 
   function toggleSlot(slot) {
-    if(bookingRestricted||!maxBookingDate||selectedDate>maxBookingDate)return;
-    if (dayClosure?.fullDay) return;
-    if (dayClosure?.partialHours?.has(slot.hour)) return;
-    if (selectedDate < todayStr()) return;
-    if (bookedHours.includes(slot.hour)) return;
-    const isTodaySel = selectedDate === todayStr();
-    const currentHour = new Date().getHours();
-    if (isTodaySel && slot.hour <= currentHour) return;
+    if(bookingRestricted||!slotCanBeSelected(slot))return;
     setSelected((prev) => {
       const exists = prev.find((s) => s.id === slot.id);
       if (exists) return prev.filter((s) => s.id !== slot.id);
@@ -1113,8 +1135,7 @@ function CustomerApp() {
   }
 
   function handleBookNow() {
-    if(bookingRestricted||!maxBookingDate||selectedDate>maxBookingDate)return;
-    if (selected.length === 0) return;
+    if(bookingRestricted||!selectionValid)return;
     if (!loggedIn) {
       setShowLogin(true);
       return;
@@ -1379,6 +1400,7 @@ function CustomerApp() {
     if(!stillCurrent())return;
     setBookingError("");
     if(bookingRestricted){setBookingError(restrictionMessage);return;}
+    if(!selectionValid){setBookingError("Availability changed or could not be confirmed. Check your selected hours before continuing.");return;}
     if(payment==="balance"&&restriction?.balance_frozen){setBookingError("Your account balance is currently frozen. Please contact the court.");return;}
 
     if (!currentUserId || !courtId) {
@@ -1509,7 +1531,7 @@ function CustomerApp() {
     setBookingError("Could not start payment. Please try again.");
   }
 
-  const canSubmitDetails = !bookingRestricted && !(payment==="balance"&&restriction?.balance_frozen) && name && email && phone && payment && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
+  const canSubmitDetails = selectionValid && !bookingRestricted && !(payment==="balance"&&restriction?.balance_frozen) && name && email && phone && payment && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
 
   const startHour = openingHour(courtSettings.hours_start || "06:00:00");
   const endHour = parseInt((courtSettings.hours_end || "23:00:00").slice(0, 2), 10);
@@ -2101,7 +2123,10 @@ function CustomerApp() {
                 restrictionMessage={restrictionMessage}
                 balanceFrozen={restrictionReady&&restriction.balance_frozen}
                 selectedDate={selectedDate}
-                setSelectedDate={setSelectedDate}
+                setSelectedDate={chooseBookingDate}
+                availabilityReady={availabilityReady}
+                availabilityFailed={availabilityFailed}
+                selectionValid={selectionValid}
                 maxBookingDate={maxBookingDate}
                 isToday={isToday}
                 bySection={bySection}
@@ -2543,18 +2568,17 @@ function CustomerApp() {
   );
 }
 
-function HomeView({ maxBookingDate, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, adminViewAuthorized, startHour, endHour }) {
+function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selectionValid, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, adminViewAuthorized, startHour, endHour }) {
   const [showMonth, setShowMonth] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(selectedDate);
   const { weeks, monthLabel } = useMemo(() => getMonthMatrix(calendarViewDate), [calendarViewDate]);
-  const currentHour = new Date().getHours();
   const isPastDate = selectedDate < todayStr();
 
   function cellStatus(slot) {
-    if (dayClosure?.fullDay) return "unavailable";
+    if (!availabilityReady||dayClosure?.fullDay) return "unavailable";
     if (dayClosure?.partialHours?.has(slot.hour)) return "unavailable";
     if (isPastDate || !maxBookingDate || selectedDate>maxBookingDate) return "unavailable";
-    if (isToday && slot.hour <= currentHour) return "unavailable";
+    if (!slotIsFuture(selectedDate,slot.hour)) return "unavailable";
     if (myHours.includes(slot.hour)) return "mine";
     if (bookedHours.includes(slot.hour)) return "booked";
     if (selected.some((s) => s.id === slot.id)) return "selected";
@@ -2661,7 +2685,7 @@ function HomeView({ maxBookingDate, bookingRestricted, restrictionLabel, restric
         </div>
       )}
 
-      <div className="berry-court-heading"><div><h3>Court availability</h3>{!bookingRestricted&&<p>Select an available hourly slot.</p>}</div></div>
+      <div className="berry-court-heading"><div><h3>Court availability</h3>{!bookingRestricted&&<p>{availabilityReady?"Select an available hourly slot.":availabilityFailed?"Unable to confirm availability. Retrying automatically.":"Checking availability…"}</p>}</div></div>
       {bookingRestricted&&<div role="status" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:12,padding:"20px 16px",margin:"16px 0 20px",borderRadius:10,background:"#f0f3f2",color:COLORS.onyx,textAlign:"center"}}><Lock size={17}/><div><strong style={{fontSize:14}}>{restrictionLabel}</strong><div style={{fontSize:12,marginTop:6,color:COLORS.muted}}>View your account for details.</div></div></div>}
       <div className="berry-matrix-scroll" style={bookingRestricted?{filter:"grayscale(1)",opacity:0.55}:undefined} tabIndex={0} aria-label="Court availability timetable">
         <table className="berry-matrix">
@@ -2689,7 +2713,7 @@ function HomeView({ maxBookingDate, bookingRestricted, restrictionLabel, restric
       </div>
       <p>{selected.length} / 3 hours selected</p>
       <div className="berry-total"><span>Estimated total</span><strong>₱{basePrice}</strong></div>
-      <button type="button" className="berry-continue" disabled={bookingRestricted||!selected.length} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
+      <button type="button" className="berry-continue" disabled={bookingRestricted||!selectionValid} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
       <small>Final amount may vary depending on payment method.</small>
     </aside>}
     </div>
