@@ -209,3 +209,7 @@ Frontend quoted walk-in and explicit activation flag 3f80c0e7a3625cabf759e9bf6b5
 
 ### Task 2.6 — approved shared database activation
 Owner explicitly approved four staged database updates with rate locked. Applied migration locked_configurable_pricing_and_operating_hours successfully to uxmhsigqahdsgianqlof. Postcheck rate 300, rate_editing_enabled false, hours 10–17, three validated guards and two quoted RPCs installed. No frontend promotion or automated payment activation. Next verify legacy compatibility and deploy compatible balance endpoint after recovery preparation; frontend build/browser verification remains blocked by Vercel quota. Keep variable rate locked until production compatibility and explicit rollout approval. Task 2.6 remains open.
+
+
+### Task 2.6 — balance endpoint activation
+Legacy and current validators returned 900 for three nonconsecutive slots after migration. Owner approved shared pay-with-balance replacement. Preflight deployed v21 entrypoint matched recovery source and helper matched staged helper. Deployed v22 ACTIVE, source and helper readback exact, verify_jwt false unchanged (function authenticates bearer token). No frontend promotion or rate unlock. Runtime HTTP/authenticated booking QA outstanding; Vercel quota remains blocker. Next verify endpoint runtime and development build, then assess 2.6 exit with rate unlock deferred to approved production rollout.
