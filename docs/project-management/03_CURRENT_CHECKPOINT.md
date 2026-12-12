@@ -146,3 +146,7 @@ Audit found hardcoded 300 in both validators, both balance functions, multi walk
 
 ### Task 2.6 — walk-in pricing verified
 Existing courts RLS permits public reads and admin-only updates. Refined staged migration to retain legacy automated whole-peso rounding while balance/manual rental base retains cents; commit 8588210cf71519291c9b4bd62acfd60051156f5a readback verified. Initial test harness SQL dollar quoting failed, corrected and rollback test passed: rate 350.50, two-hour walk-in total and slot sum 701; rate changed to 400, prior total and slot sum unchanged, new one-hour quote 400. No persistent changes. Next balance and manual quote snapshot tests, role-based rate update test, compatible frontend integration and activation gate. No actual rate change authorized.
+
+
+### Task 2.6 — balance, manual quote and rate authorization tests
+Staged migration rollback tests passed: rate 350.50, two nonconsecutive balance hours total/slot sum 701, temporary balance 2000→1299, ledger debit -701; manual quote at 350.50 plus configured fee retained amount and rental_amount after rate changed to 400. Authenticated ordinary customer update affected zero courts, admin update affected one, negative rate rejected. No persistent changes or real payments. Next inspect frontend pricing reads and stale quote behavior, operating hours validation and legacy compatibility; activation requires explicit shared DB approval, keep live rate 300 until compatible production rollout. Manual settlement and browser QA remain outstanding.
