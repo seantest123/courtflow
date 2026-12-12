@@ -154,3 +154,7 @@ Staged migration rollback tests passed: rate 350.50, two nonconsecutive balance 
 
 ### Task 2.6 — compatible pricing display integration
 src/App.jsx commit c12ddbd816c4cc86029739bd186bf59dd72c1df2 readback verified. Customer court load and admin court settings load select full existing court row to support optional hourly_rate before migration; default 300 fallback. Customer base total rounded to cents, checkout rate and court information dynamic, walk-in estimate dynamic. No rate editing enabled yet; stale quote/refresh and operating hours checks remain. Vercel lookup by commit returned no deployment yet, build/browser verification outstanding. No production or database changes. Next verify deployment and finish safe rate editing/activation sequencing.
+
+
+### Task 2.6 — admin rate editor committed
+src/App.jsx commit 9adb74d3df711df594d4c67b8e4fde48eec2b00a readback verified. Settings > Operating hours includes rate editor, positive two-decimal validation, confirmation, optimistic compare against saved rate, response verification and disabled state when column absent. Build/browser verification pending. Shared DB activation not performed; enabling column enables preview editor, so keep actual rate 300 until compatible production rollout. Next verify build and stale quote safeguards before activation approval. No production changes.
