@@ -9,6 +9,8 @@ import { supabase, supabaseAdmin } from "./supabaseClient";
 // Brand + status colors now live as CSS custom properties in index.css
 // (:root) so the palette can be themed from one place. Keys/shape unchanged
 // so nothing that reads COLORS.xxx / STATUS.xxx elsewhere needs to change.
+const MIN_NEW_PASSWORD_LENGTH = 8;
+const NEW_PASSWORD_ERROR = `Password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters.`;
 const COLORS = {
   onyx: "var(--brand-ink)",
   ivory: "var(--brand-cream)",
@@ -1172,6 +1174,11 @@ function CustomerApp() {
         setPanelOpen(true);
       }
     } else {
+      if (authPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+        setAuthLoading(false);
+        setAuthError(NEW_PASSWORD_ERROR);
+        return;
+      }
       const { data, error } = await supabase.auth.signUp({
         email: authEmail,
         password: authPassword,
@@ -1232,8 +1239,8 @@ function CustomerApp() {
       setMemberError("Passwords do not match.");
       return;
     }
-    if (memberPassword.length < 6) {
-      setMemberError("Password must be at least 6 characters.");
+    if (memberPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+      setMemberError(NEW_PASSWORD_ERROR);
       return;
     }
 
@@ -4089,8 +4096,8 @@ function ResetPassword() {
   async function handleReset(e) {
     e.preventDefault();
     setError("");
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < MIN_NEW_PASSWORD_LENGTH) {
+      setError(NEW_PASSWORD_ERROR);
       return;
     }
     if (password !== confirmPassword) {
