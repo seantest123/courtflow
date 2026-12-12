@@ -881,7 +881,9 @@ function CustomerApp() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [courtId, setCourtId] = useState(null);
-  const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: "active", hourly_rate: 300 });
+  const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: null, hourly_rate: 300 });
+  const customerCourtRequest=useRef(0);
+  const [customerCourtError,setCustomerCourtError]=useState(false);
   const [bookingError, setBookingError] = useState("");
   const [qrInfo, setQrInfo] = useState(null);
   const [showLogin, setShowLogin] = useState(false);
@@ -1018,20 +1020,24 @@ function CustomerApp() {
     return()=>{clearInterval(timer);window.removeEventListener("focus",refresh);};
   }, [currentUserId]);
 
-  useEffect(() => {
-    supabase
-      .from("courts")
-      .select("*")
-      .eq("name","Court 1")
-      .single()
-      .then(({ data, error }) => {
-        if (data) {
-          setCourtId(data.id);
-          setCourtSettings({ hours_start: data.hours_start, hours_end: data.hours_end, status: data.status, hourly_rate: Number(data.hourly_rate ?? 300) });
-        }
-        if (error) console.error("Could not load court:", error.message);
-      });
-  }, []);
+  async function refreshCustomerCourt(){
+    const request=++customerCourtRequest.current;
+    try{
+      const {data,error}=await supabase.from("courts").select("id,hours_start,hours_end,status,hourly_rate").eq("name","Court 1").single();
+      if(request!==customerCourtRequest.current)return false;
+      if(error||!data?.id||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start?.slice(0,5),data.hours_end?.slice(0,5))||!validWalletAmount(data.hourly_rate)||Number(data.hourly_rate)<=0)throw Error("Court unavailable");
+      setCourtId(data.id);
+      setCourtSettings(previous=>previous.status===data.status&&previous.hours_start===data.hours_start&&previous.hours_end===data.hours_end&&previous.hourly_rate===Number(data.hourly_rate)?previous:{hours_start:data.hours_start,hours_end:data.hours_end,status:data.status,hourly_rate:Number(data.hourly_rate)});
+      setCustomerCourtError(false);return true;
+    }catch{if(request===customerCourtRequest.current){setCourtSettings(previous=>({...previous,status:null}));setCustomerCourtError(true);}return false;}
+  }
+  useEffect(()=>{
+    refreshCustomerCourt();
+    const refresh=()=>{if(document.visibilityState==="visible")refreshCustomerCourt();};
+    const timer=setInterval(refresh,15000);
+    window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
+    return()=>{++customerCourtRequest.current;clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
+  },[]);
 
   useEffect(() => {
     if (!currentUserId) {
@@ -1492,9 +1498,8 @@ function CustomerApp() {
         result = await res.json();
         if(!stillCurrent())return;
         if(res.status===400&&result.error==="Payment price changed"){
-          const {data:latest}=await supabase.from("courts").select("*").eq("id",courtId).single();
+          await refreshCustomerCourt();
           if(!stillCurrent())return;
-          if(latest)setCourtSettings({hours_start:latest.hours_start,hours_end:latest.hours_end,status:latest.status,hourly_rate:Number(latest.hourly_rate??300)});
           setBookingError("The hourly rate has changed. Review the updated total before trying again.");
           return;
         }
@@ -1595,6 +1600,9 @@ function CustomerApp() {
   const bookingLocked = courtSettings.status === "maintenance_login_only";
   const effectiveView = bookingLocked && loggedIn ? "account" : view;
 
+  if(!validMaintenanceMode(courtSettings.status)){
+    return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",background:COLORS.ivory,padding:24,textAlign:"center"}}><div><h1 style={{fontSize:24,color:COLORS.onyx}}>{customerCourtError?"Court status unavailable":"Checking court status…"}</h1>{customerCourtError&&<><p role="alert">We could not verify whether the website is open. Please try again.</p><button className="cf-btn" onClick={refreshCustomerCourt}>Retry</button></>}</div></main>;
+  }
   if (courtSettings.status === "maintenance_login_only" && !loggedIn) {
     return (
       <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
@@ -3377,6 +3385,8 @@ function walkInChoices(snapshot,courtId,date,today,now=Date.now()){
 function walkInDurations(hours,start){
   return [1,2,3].filter(n=>Array.from({length:n},(_,i)=>start+i).every(h=>hours.includes(h)));
 }
+const MAINTENANCE_MODES=Object.freeze({active:"Off",maintenance_booking:"Admin View",maintenance_full:"Full Maintenance",maintenance_login_only:"Login Only"});
+function validMaintenanceMode(mode){return typeof mode==="string"&&Object.prototype.hasOwnProperty.call(MAINTENANCE_MODES,mode);}
 function validCourtHours(start,end){
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(start)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(end)&&start<end&&end<="23:00"&&openingHour(start)<Number(end.slice(0,2));
 }
@@ -3514,11 +3524,12 @@ function AdminView({ courtId }) {
 
   const [courtHoursStart, setCourtHoursStart] = useState("06:00");
   const [courtHoursEnd, setCourtHoursEnd] = useState("23:00");
-  const [courtStatus, setCourtStatus] = useState("active");
+  const [courtStatus, setCourtStatus] = useState(null);
   const [savingCourt, setSavingCourt] = useState(false);
   const [courtSaved, setCourtSaved] = useState(false);
   const [maintenanceSaving, setMaintenanceSaving] = useState(false);
-  const [maintenanceSaved, setMaintenanceSaved] = useState(false);
+  const [maintenanceNotice,setMaintenanceNotice]=useState("");
+  const [draftMaintenance,setDraftMaintenance]=useState(null);
   const [testAccounts,setTestAccounts]=useState([]);
   const [testEmail,setTestEmail]=useState("");
   const [testAccountError,setTestAccountError]=useState("");
@@ -3558,8 +3569,8 @@ function AdminView({ courtId }) {
     try{
       const {data,error}=await supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,rate_editing_enabled").eq("id",courtId).single();
       if(request!==courtRequest.current)return false;
-      if(error||!data||!validCourtHours(data.hours_start.slice(0,5),data.hours_end.slice(0,5))||!validWalletAmount(data.hourly_rate)||Number(data.hourly_rate)<=0)throw Error("Court settings unavailable");
-      setCourtHoursStart(data.hours_start.slice(0,5));setCourtHoursEnd(data.hours_end.slice(0,5));setCourtStatus(data.status);
+      if(error||!data||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start.slice(0,5),data.hours_end.slice(0,5))||!validWalletAmount(data.hourly_rate)||Number(data.hourly_rate)<=0)throw Error("Court settings unavailable");
+      setCourtHoursStart(data.hours_start.slice(0,5));setCourtHoursEnd(data.hours_end.slice(0,5));setCourtStatus(data.status);setDraftMaintenance(data.status);
       setSavedHourlyRate(Number(data.hourly_rate));setDraftHourlyRate(String(data.hourly_rate));setRateSupported(data.rate_editing_enabled===true);
       setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);setCourtReady(true);return true;
     }catch{if(request===courtRequest.current){setCourtLoadError(true);setRateSupported(false);}return false;}
@@ -3633,23 +3644,15 @@ function AdminView({ courtId }) {
   }
 
   async function setMaintenanceMode(mode) {
-    if (!courtId || maintenanceSaving) return;
-    setMaintenanceSaving(true);
-    setMaintenanceSaved(false);
-    const { data, error } = await supabaseAdmin.from("courts").update({ status: mode }).eq("id", courtId).select("status").single();
-    setMaintenanceSaving(false);
-    if (error) {
-      alert(error.message);
-      return;
-    }
-    if (data?.status !== mode) {
-      alert("Maintenance mode could not be verified.");
-      await loadCourtSettings();
-      return;
-    }
-    setCourtStatus(mode);
-    setMaintenanceSaved(true);
-    setTimeout(() => setMaintenanceSaved(false), 2500);
+    if(!courtId||!courtReady||courtWriteLock.current||!validMaintenanceMode(courtStatus)||!validMaintenanceMode(mode)||mode===courtStatus)return;
+    if(!window.confirm("Change website access from "+MAINTENANCE_MODES[courtStatus]+" to "+MAINTENANCE_MODES[mode]+"? This affects customers on the live website. Existing bookings and payment records are retained."))return;
+    courtWriteLock.current=true;setMaintenanceSaving(true);setMaintenanceNotice("");
+    try{
+      const {data,error}=await supabaseAdmin.from("courts").update({status:mode}).eq("id",courtId).eq("status",courtStatus).select("status").maybeSingle();
+      if(error||data?.status!==mode)throw Error("Mode change uncertain");
+      setCourtStatus(mode);setDraftMaintenance(mode);setMaintenanceNotice("Maintenance mode saved.");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);
+    }catch{setMaintenanceNotice("Mode change could not be confirmed. Review the refreshed setting before trying again.");await loadCourtSettings();}
+    finally{courtWriteLock.current=false;setMaintenanceSaving(false);}
   }
 
   async function loadStats() {
@@ -3948,7 +3951,7 @@ function AdminView({ courtId }) {
         {adminTab === "settings" && (
           <div className="berry-settings"><header><h2 style={{fontSize:26,margin:"0 0 6px"}}>Settings</h2><p style={{color:COLORS.muted,margin:"0 0 24px"}}>Manage how your court operates.</p></header>
 {!settingsPage?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:16}}>
-{[["booking","Booking preferences","Choose how customers reserve your court.",Calendar,bookingMode==="automatic"?"Automatic booking":bookingMode==="manual_approval"?"Manual payment verification":bookingMode==="admin_only"?"Admin-only booking":"View settings"],["payments","Payment methods","Choose where customers send payments.",CreditCard,"Manage payments"],["hours","Operating hours","Set opening and closing times.",Clock,courtReady?courtHoursStart+" – "+courtHoursEnd:"Unavailable"],["closures","Scheduled closures","Plan private events, tournaments and other closures.",Calendar,closureState==="ready"?closures.length+" scheduled":"Unavailable"],["maintenance","Maintenance mode","Temporarily limit access to the website.",Lock,courtStatus==="active"?"Off":"Active"]].map(([id,name,description,Icon,status])=><button key={id} type="button" className="cf-btn" onClick={()=>{setSettingsPage(id);if(id==="hours")loadCourtSettings();if(id==="closures")loadClosures();}} style={{display:"flex",flexDirection:"column",alignItems:"stretch",textAlign:"left",gap:12,padding:22,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,minHeight:170,color:COLORS.onyx}}><span style={{display:"grid",placeItems:"center",width:44,height:44,borderRadius:10,background:COLORS.pineLight,color:COLORS.pine}}><Icon size={23}/></span><strong style={{fontSize:17}}>{name}</strong><span style={{fontSize:14,color:COLORS.muted,flex:1}}>{description}</span><span style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid "+COLORS.border,paddingTop:12,fontSize:13}}>{status}<ChevronRight size={16}/></span></button>)}</div>:<button type="button" className="cf-btn" onClick={()=>setSettingsPage(null)} style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",border:"1px solid "+COLORS.border,borderRadius:8,background:"#fff"}}><ChevronLeft size={16}/> All settings</button>}
+{[["booking","Booking preferences","Choose how customers reserve your court.",Calendar,bookingMode==="automatic"?"Automatic booking":bookingMode==="manual_approval"?"Manual payment verification":bookingMode==="admin_only"?"Admin-only booking":"View settings"],["payments","Payment methods","Choose where customers send payments.",CreditCard,"Manage payments"],["hours","Operating hours","Set opening and closing times.",Clock,courtReady?courtHoursStart+" – "+courtHoursEnd:"Unavailable"],["closures","Scheduled closures","Plan private events, tournaments and other closures.",Calendar,closureState==="ready"?closures.length+" scheduled":"Unavailable"],["maintenance","Maintenance mode","Temporarily limit access to the website.",Lock,courtReady?MAINTENANCE_MODES[courtStatus]:"Unavailable"]].map(([id,name,description,Icon,status])=><button key={id} type="button" className="cf-btn" onClick={()=>{setSettingsPage(id);if(id==="hours"||id==="maintenance")loadCourtSettings();if(id==="maintenance")setMaintenanceNotice("");if(id==="closures")loadClosures();}} style={{display:"flex",flexDirection:"column",alignItems:"stretch",textAlign:"left",gap:12,padding:22,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,minHeight:170,color:COLORS.onyx}}><span style={{display:"grid",placeItems:"center",width:44,height:44,borderRadius:10,background:COLORS.pineLight,color:COLORS.pine}}><Icon size={23}/></span><strong style={{fontSize:17}}>{name}</strong><span style={{fontSize:14,color:COLORS.muted,flex:1}}>{description}</span><span style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid "+COLORS.border,paddingTop:12,fontSize:13}}>{status}<ChevronRight size={16}/></span></button>)}</div>:<button type="button" className="cf-btn" onClick={()=>setSettingsPage(null)} style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",border:"1px solid "+COLORS.border,borderRadius:8,background:"#fff"}}><ChevronLeft size={16}/> All settings</button>}
 {settingsPage==="booking"&&<><section style={{background:COLORS.card,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:20,marginBottom:24,maxWidth:760}}><h2 style={{fontSize:20,color:COLORS.onyx,margin:"0 0 8px"}}>Advance booking</h2><p style={{fontSize:13,color:COLORS.muted}}>Choose how far ahead customers can reserve. Existing reservations stay unchanged.</p><label style={{display:"block",marginTop:16,fontSize:13}}>Booking window<select disabled={savedMonths===null||bookingModeError||windowSaving} value={draftMonths} onChange={e=>setDraftMonths(Number(e.target.value))} style={{display:"block",marginTop:8,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8,width:"100%",maxWidth:260}}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} {n===1?"month":"months"}</option>)}</select></label><p style={{fontSize:13,color:COLORS.muted,margin:"12px 0"}}>Bookable through {formatJoinDate(addMonths(todayStr(),draftMonths)+"T00:00:00")}</p><button className="cf-btn" disabled={savedMonths===null||bookingModeError||windowSaving||draftMonths===savedMonths} onClick={saveBookingWindow} style={{background: COLORS.pine, color: "#fff",padding:"10px 14px",borderRadius:8}}>{windowSaving?"Saving…":"Save booking window"}</button>{windowMessage&&<p role="status">{windowMessage}</p>}</section><section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 760 }}>
               <h2 style={{ fontSize: 20, color: COLORS.onyx, margin: "0 0 8px" }}>Booking mode</h2>
               <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Manage how customers reserve your court.</p>
@@ -4009,16 +4012,16 @@ function AdminView({ courtId }) {
                   key={opt.value}
                   style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderTop: i === 0 ? "none" : `1px solid ${COLORS.border}`, cursor: "pointer" }}
                 >
-                  <input type="radio" name="maintenanceMode" checked={courtStatus === opt.value} onChange={() => setMaintenanceMode(opt.value)} style={{ marginTop: 2 }} />
+                  <input type="radio" name="maintenanceMode" checked={courtReady&&draftMaintenance===opt.value} disabled={!courtReady||maintenanceSaving||savingCourt||rateSaving} onChange={() => setDraftMaintenance(opt.value)} style={{ marginTop: 2 }} />
                   <span>
-                    <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, margin: "0 0 2px" }}>{opt.label}</p>
+                    <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, margin: "0 0 2px" }}>{opt.label}{courtReady&&courtStatus===opt.value?" — Current":""}</p>
                     <p style={{ fontSize: 11, color: COLORS.muted, margin: 0 }}>{opt.desc}</p>
                   </span>
                 </label>
               ))}
-              <p style={{ fontSize: 12, margin: "12px 0 0", color: maintenanceSaved ? COLORS.pine : COLORS.muted, fontWeight: maintenanceSaved ? 600 : 400 }}>
-                {maintenanceSaving ? "Saving maintenance mode…" : maintenanceSaved ? "✓ Maintenance mode saved" : "Changes are saved immediately when you select a mode."}
-              </p>
+              {!courtReady&&<p role="status">{courtLoadError?"Current mode unavailable.":"Loading current mode…"}</p>}
+              <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button className="cf-btn" disabled={!courtReady||maintenanceSaving||savingCourt||rateSaving||draftMaintenance===courtStatus||!validMaintenanceMode(draftMaintenance)} onClick={()=>setMaintenanceMode(draftMaintenance)}>{maintenanceSaving?"Saving…":"Apply maintenance mode"}</button><button className="cf-btn" disabled={maintenanceSaving||savingCourt||rateSaving} onClick={loadCourtSettings}>Refresh current mode</button></div>
+              <p role="status" style={{fontSize:12,color:COLORS.muted}}>{maintenanceNotice||"Selecting a mode does not change website access until you apply and confirm it."}</p>
             </div>
             <div style={{background:"#fff",border:`1px solid ${COLORS.border}`,borderRadius:10,padding:16,maxWidth:640}}>
               <h3 style={{margin:"0 0 8px",fontSize:14}}>Authorized test accounts</h3>
