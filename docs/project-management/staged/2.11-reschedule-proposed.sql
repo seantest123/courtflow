@@ -24,16 +24,16 @@ BEGIN
 END; $function$
 ;
 
-CREATE FUNCTION public.berry_admin_view_reschedule(p_actor uuid,p_admin uuid,p_slot uuid,p_date date,p_start time,p_end time) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path TO '' AS $$
+CREATE FUNCTION public.berry_admin_view_reschedule(p_actor uuid,p_admin uuid,p_email text,p_slot uuid,p_date date,p_start time,p_end time) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path TO '' AS $$
 DECLARE moved uuid;
 BEGIN
- IF current_user <> 'service_role' OR p_actor IS NULL OR p_admin IS NULL OR NOT EXISTS (SELECT 1 FROM public.users WHERE id=p_admin AND is_admin IS TRUE) OR NOT EXISTS (SELECT 1 FROM auth.users u JOIN public.berry_admin_view_test_accounts a ON a.email=lower(trim(u.email)) WHERE u.id=p_actor AND u.email_confirmed_at IS NOT NULL) THEN RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
+ IF current_user <> 'service_role' OR p_actor IS NULL OR p_admin IS NULL OR NOT EXISTS (SELECT 1 FROM public.users WHERE id=p_admin AND is_admin IS TRUE) OR NOT EXISTS (SELECT 1 FROM public.berry_admin_view_test_accounts a WHERE a.email=lower(trim(p_email))) THEN RAISE EXCEPTION 'Forbidden' USING ERRCODE='42501'; END IF;
  PERFORM set_config('berry.reschedule_actor',p_actor::text,true);
  UPDATE public.booking_slots SET slot_date=p_date,start_time=p_start,end_time=p_end WHERE id=p_slot AND status='booked' RETURNING id INTO moved;
  PERFORM set_config('berry.reschedule_actor','',true);
  IF moved IS NULL THEN RAISE EXCEPTION 'Reservation unavailable'; END IF;
  RETURN moved;
 END; $$;
-REVOKE ALL ON FUNCTION public.berry_admin_view_reschedule(uuid,uuid,uuid,date,time,time) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.berry_admin_view_reschedule(uuid,uuid,uuid,date,time,time) TO service_role;
+REVOKE ALL ON FUNCTION public.berry_admin_view_reschedule(uuid,uuid,text,uuid,date,time,time) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.berry_admin_view_reschedule(uuid,uuid,text,uuid,date,time,time) TO service_role;
 COMMIT;
