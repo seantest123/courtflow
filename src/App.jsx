@@ -1350,18 +1350,21 @@ function CustomerApp() {
   }
 
   function pollQrPayment(intentId, slotDate) {
+    const identity=sessionIdentity.current;
     const interval = setInterval(async () => {
+      if(sessionIdentity.current!==identity){clearInterval(interval);return;}
       let result;
       try {
         result = await callFinalize(intentId);
       } catch (err) {
         return;
       }
+      if(sessionIdentity.current!==identity){clearInterval(interval);return;}
       if (result.success === true) {
         clearInterval(interval);
         await loadMyBookings();
         await loadAvailability(slotDate);
-        setStep("confirm");
+        if(sessionIdentity.current===identity)setStep("confirm");
       } else if (result.status === "error" || result.status === "not_found") {
         clearInterval(interval);
         setBookingError(result.error || result.message || "Payment is not confirmed yet. Check My bookings before retrying.");
@@ -1371,6 +1374,9 @@ function CustomerApp() {
   }
 
   async function handleConfirm() {
+    const identity=sessionIdentity.current;
+    const stillCurrent=()=>sessionIdentity.current===identity&&identity.id===currentUserId&&!!identity.id;
+    if(!stillCurrent())return;
     setBookingError("");
     if(bookingRestricted){setBookingError(restrictionMessage);return;}
     if(payment==="balance"&&restriction?.balance_frozen){setBookingError("Your account balance is currently frozen. Please contact the court.");return;}
@@ -1387,10 +1393,11 @@ function CustomerApp() {
       manualLock.current=true;setManualStarting(true);
       try{
         const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice},headers:adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}});
+        if(!stillCurrent())return;
         if(error||data?.success!==true)throw new Error("Reservation uncertain");
         setCheckoutManualPaymentId(data.reservation?.id||data.paymentId||null);setAutoOpenManual(false);setStep("manual");setPanelOpen(true);setHoldDeadline(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
-      }catch{setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Close this panel and check your active reservations before retrying.");}
+      }catch{if(stillCurrent()){setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Close this panel and check your active reservations before retrying.");}}
       finally{manualLock.current=false;setManualStarting(false);}
       return;
     }
@@ -1400,6 +1407,7 @@ function CustomerApp() {
       try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
+      if(!stillCurrent()||sessionData.session?.user.id!==identity.id||!token)return;
       let result;
       try {
         const res = await fetch(
@@ -1416,15 +1424,17 @@ function CustomerApp() {
           }
         );
         result = await res.json();
+        if(!stillCurrent())return;
         if(res.status===400&&result.error==="Payment price changed"){
           const {data:latest}=await supabase.from("courts").select("*").eq("id",courtId).single();
+          if(!stillCurrent())return;
           if(latest)setCourtSettings({hours_start:latest.hours_start,hours_end:latest.hours_end,status:latest.status,hourly_rate:Number(latest.hourly_rate??300)});
           setBookingError("The hourly rate has changed. Review the updated total before trying again.");
           return;
         }
         if(!res.ok||result.success!==true)throw new Error("Balance payment not confirmed");
       } catch (err) {
-        setBookingError("Balance payment could not be confirmed. Check your bookings and balance before retrying.");
+        if(stillCurrent())setBookingError("Balance payment could not be confirmed. Check your bookings and balance before retrying.");
         return;
       }
       if (result.error) {
@@ -1434,7 +1444,7 @@ function CustomerApp() {
       await loadMyBookings();
       await loadAvailability(selectedDate);
       await reloadProfile();
-      setStep("confirm");
+      if(stillCurrent())setStep("confirm");
       return;
       } finally {manualLock.current=false;setManualStarting(false);}
     }
@@ -1452,6 +1462,7 @@ function CustomerApp() {
 
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
+    if(!stillCurrent()||sessionData.session?.user.id!==identity.id)return;
     if (!token) { setBookingError("Please sign in again."); return; }
 
     let result;
@@ -1472,10 +1483,11 @@ function CustomerApp() {
       );
       result = await res.json();
     } catch (err) {
-      setBookingError("Could not reach the payment service. Please try again.");
+      if(stillCurrent())setBookingError("Could not reach the payment service. Please try again.");
       return;
     }
 
+    if(!stillCurrent())return;
     if (result.error || !result.intentId) { setBookingError(result.error || "Payment could not start."); return; }
     sessionStorage.setItem("cf_pending_intent", result.intentId);
     if (result.expiresAt) { setHoldDeadline(Date.parse(result.expiresAt)); setHoldSeconds(Math.max(0, Math.ceil((Date.parse(result.expiresAt)-Date.now())/1000))); }
