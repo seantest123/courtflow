@@ -49,3 +49,7 @@ Rollback tests reproduced partial booked-slot overlap and privileged hold insert
 
 ### 2026-12-12 — Task 2.1 Issue 3 remediation
 User approved activation with full concurrency verification deferred to mandatory tasks 2.5 and 5.4. Preflight found zero invalid slots, invalid holds or active conflicts. Migration hourly_booking_and_reciprocal_hold_guard applied successfully from commits 32274e6fa04b08813140db2479bc3a49daaccb42 and 4f0f49ac6877b9a6527f64fa877b124b0c256fa1. Both hourly constraints validated; both reciprocal triggers enabled. No frontend deployment. Prior rollback tests passed; full concurrent and end-to-end balance/reschedule verification remain outstanding. Issue 3 remediation applied; next Issue 4 status constraints audit. Issue 1 production compatibility gate unchanged.
+
+
+### 2026-12-12 — Task 2.1 Issue 4 status integrity
+User approved activation. Inspected existing records, database functions, development frontend and relevant deployed legacy payment functions. Rollback tests validated existing records and rejected invalid values in bookings, booking_slots and balance_transactions. Migration booking_status_constraints from commit 76e3697b1d23a4849d5b25ca357737bb804fc4f7 applied successfully; all three constraints validated. Existing manual payment and hold constraints retained. No frontend deployment or payment activation. Status transition and end-to-end workflow verification remain in later roadmap tasks. Issue 4 remediation complete; next Issue 5 anonymous database permissions.
