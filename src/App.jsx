@@ -11,6 +11,26 @@ import { supabase, supabaseAdmin } from "./supabaseClient";
 // so nothing that reads COLORS.xxx / STATUS.xxx elsewhere needs to change.
 const MIN_NEW_PASSWORD_LENGTH = 8;
 const NEW_PASSWORD_ERROR = `Password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters.`;
+
+// Only known authentication error codes are mapped to public-facing guidance.
+function authFailureMessage(error,action){
+  const code=error?.code;
+  if(code==="over_request_rate_limit"||code==="over_email_send_rate_limit"||error?.status===429)return "Too many requests. Wait a few minutes before trying again.";
+  if(action==="login"){
+    if(code==="invalid_credentials")return "Incorrect email or password. Check your details or reset your password.";
+    if(code==="email_not_confirmed")return "Confirm your email address before signing in.";
+    return "Unable to sign in. Check your connection and try again.";
+  }
+  if(action==="reset"){
+    if(code==="same_password")return "Choose a password different from your current password.";
+    if(code==="weak_password")return "Choose a stronger password.";
+    if(["session_not_found","session_expired","otp_expired","bad_jwt"].includes(code))return "Your reset session is no longer valid. Request a new password reset link.";
+    return "Password update could not be confirmed. Request a new reset link if needed.";
+  }
+  if(code==="weak_password")return "Choose a stronger password.";
+  if(code==="email_address_invalid")return "Enter a valid email address.";
+  return "Registration could not be confirmed. If you already have an account, sign in or reset your password.";
+}
 const COLORS = {
   onyx: "var(--brand-ink)",
   ivory: "var(--brand-cream)",
@@ -501,7 +521,7 @@ function AvatarUploader({ name, avatarUrl, userId, onUploaded, emailVerified=fal
       if (updateError) throw updateError;
       await onUploaded();
     } catch (err) {
-      alert(err.message || "Could not upload photo. Please try again.");
+      alert("Profile photo change could not be confirmed. Refresh your profile before trying again.");
     } finally {
       setUploading(false);
     }
@@ -1303,7 +1323,7 @@ function CustomerApp() {
       });
       if (error) {
         setAuthLoading(false);
-        setAuthError(error.message);
+        setAuthError(authFailureMessage(error,"login"));
         return;
       }
       if(courtSettings.status==="maintenance_booking"&&(!data.user?.email_confirmed_at||!(await approvedTestEmail(data.user.email)))){
@@ -1348,7 +1368,7 @@ function CustomerApp() {
       });
       setAuthLoading(false);
       if (error) {
-        setAuthError(error.message);
+        setAuthError(authFailureMessage(error,"signup"));
         return;
       }
       if (!data.session || !data.user) {
@@ -1441,7 +1461,7 @@ function CustomerApp() {
     });
     setMemberLoading(false);
     if (error) {
-      setMemberError(error.message);
+      setMemberError(authFailureMessage(error,"signup"));
       return;
     }
 
@@ -1494,7 +1514,7 @@ function CustomerApp() {
         if(sessionIdentity.current===identity)setStep("confirm");
       } else if (result.status === "error" || result.status === "not_found") {
         clearInterval(interval);
-        setBookingError(result.error || result.message || "Payment is not confirmed yet. Check My bookings before retrying.");
+        setBookingError("Payment is not confirmed yet. Check My bookings before retrying. If you already paid, contact the court.");
         setStep("details");
       }
     }, 4000);
@@ -1617,7 +1637,7 @@ function CustomerApp() {
     }
 
     if(!stillCurrent())return;
-    if (result.error || !result.intentId) { setBookingError(result.error || "Payment could not start."); return; }
+    if (result.error || !result.intentId) { setBookingError("Payment could not be confirmed. Check your reservations before trying again."); return; }
     sessionStorage.setItem("cf_pending_intent", result.intentId);
     if (result.expiresAt) { setHoldDeadline(Date.parse(result.expiresAt)); setHoldSeconds(Math.max(0, Math.ceil((Date.parse(result.expiresAt)-Date.now())/1000))); }
     const nextAction = result.nextAction;
@@ -4279,7 +4299,7 @@ function AdminApp() {
         setError("This account does not have admin access.");return;
       }
       setPassword("");setAuthorized(id);
-    }catch(e){setError(e.message||"Unable to sign in.");}
+    }catch{setError("Unable to sign in to the administrator account. Check your credentials and connection.");}
     finally{adminActionLock.current=false;setLoading(false);setChecking(false);}
   }
   async function handleAdminLogout(){
@@ -4509,7 +4529,7 @@ function ResetPassword() {
     setLoading(true);
     try {
       const { error: updateErr } = await supabase.auth.updateUser({ password });
-      if (updateErr) { setError(updateErr.message); return; }
+      if (updateErr) { setError(authFailureMessage(updateErr,"reset")); return; }
       setPassword("");setConfirmPassword("");setDone(true);
     } catch { setError("Unable to update your password. Request a new reset link if necessary."); }
     finally { setLoading(false); }
@@ -4595,23 +4615,19 @@ function FeedbackWidget() {
     try {
       if (images.length) {
         const { data: sessionData } = await supabase.auth.getSession();
-        if (!sessionData?.session) throw new Error("Please log in again to attach images.");
+        if (!sessionData?.session) {setErrorText("Please log in again to attach images, or remove the images to send text feedback.");setStatus("error");return;}
         const form = new FormData();
         form.append("category", category); form.append("message", message.trim()); form.append("email", email.trim());
         images.forEach(file => form.append("images", file));
         const { data, error } = await supabase.functions.invoke("berry-submit-feedback-images", { body: form });
-        if (error || !data?.success) {
-          let detail;
-          try { detail = await error?.context?.json(); } catch {}
-          throw new Error(detail?.error || "Could not upload images. Please try again later.");
-        }
+        if (error || data?.success!==true) throw Error("Submission unconfirmed");
       } else {
         const { error } = await supabase.from("berry_feedback").insert({ category, message: message.trim(), email: email.trim() });
         if (error) throw error;
       }
       setImages([]);
       setMessage(""); setEmail(""); setStatus("sent");
-    } catch (error) { setErrorText(images.length ? error.message : "Could not send feedback. Please try again later."); setStatus("error"); }
+    } catch { setErrorText("Feedback submission could not be confirmed. Your draft is retained. Check your connection before retrying; the original message may have been received."); setStatus("error"); }
     finally { busy.current = false; }
   }
   const field = { width: "100%", boxSizing: "border-box", padding: 10, border: `1px solid ${COLORS.border}`, borderRadius: 8, font: "inherit", minWidth:0, maxWidth:"100%", display:"block", marginTop:5 };
@@ -4662,6 +4678,7 @@ function PaymentSettings() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
+  const settingsLock=useRef(false);
   async function load() {
     setLoading(true); setError(""); setReady(false); setNotice("");
     try {
@@ -4679,8 +4696,8 @@ function PaymentSettings() {
     setNotice(""); setChannels(prev => prev.map(c => c.id === id ? {...c,[key]:value} : c));
   }
   async function save(key,body) {
-    if(busy || !ready) return;
-    setBusy(key); setNotice(""); setError("");
+    if(settingsLock.current || !ready) return;
+    settingsLock.current=true;setBusy(key); setNotice(""); setError("");
     try {
       const {data,error:err} = await supabaseAdmin.functions.invoke("berry-save-payment-settings",{body});
       if(err || data?.success !== true) throw new Error("Save failed");
@@ -4688,13 +4705,19 @@ function PaymentSettings() {
         if(data.fee?.id!==body.id||data.fee?.fee_type!==body.feeType||Number(data.fee?.fee_value)!==body.feeValue)throw new Error("Fee verification failed");
         setChannels(prev=>prev.map(c=>c.id===body.id?{...c,fee_type:data.fee.fee_type,fee_value:data.fee.fee_value}:c));
         setNotice("Processing fee saved and verified: "+(body.feeType==="none"?"No fee":body.feeType==="fixed"?"₱"+body.feeValue.toFixed(2):body.feeValue+"%"));
-      }else setNotice(key === "deadline" ? "Payment time limit saved." : "Payment method saved.");
-    } catch { setError("Save could not be confirmed. Check the details and reload before retrying."); }
-    finally { setBusy(""); }
+      }else if(body.action==="deadline"){
+        if(data.value!==body.minutes)throw Error("Deadline unconfirmed");
+        setNotice("Payment time limit saved.");
+      }else if(body.action==="channel"){
+        if(data.value!==body.id)throw Error("Channel unconfirmed");
+        setNotice("Payment method saved.");
+      }else throw Error("Unknown result");
+    } catch { setReady(false);setExpanded(null);setError("Save could not be confirmed. Reload payment settings and review the stored values before retrying."); }
+    finally { settingsLock.current=false;setBusy(""); }
   }
   async function changeQr(id,action,file) {
-    if(busy || !ready) return false;
-    setBusy("qr:"+id); setNotice(""); setError("");
+    if(settingsLock.current || !ready) return false;
+    settingsLock.current=true;setBusy("qr:"+id); setNotice(""); setError("");
     try {
       const body=new FormData();
       body.append("channelId",id); body.append("action",action);
@@ -4704,8 +4727,8 @@ function PaymentSettings() {
       setChannels(prev=>prev.map(c=>c.id===id?{...c,qr_path:data.qrPath}:c));
       setNotice(action==="remove"?"QR code removed.":"QR code saved.");
       return true;
-    } catch {setError("QR change could not be confirmed. Reload settings before retrying. To remove a QR code, first save an account number or disable the payment method.");return false;}
-    finally {setBusy("");}
+    } catch {setReady(false);setExpanded(null);setError("QR change could not be confirmed. Reload settings before retrying. To remove a QR code, first save an account number or disable the payment method.");return false;}
+    finally {settingsLock.current=false;setBusy("");}
   }
   const panel = {background:"#fff",border:`1px solid ${COLORS.border}`,borderRadius:10,padding:16,marginBottom:16};
   return <div style={{maxWidth:900,width:"100%"}}>
