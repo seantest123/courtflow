@@ -2,8 +2,8 @@
 BEGIN;
 CREATE TABLE public.berry_booking_email_events (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
- booking_id uuid NOT NULL REFERENCES public.bookings(id),
- slot_id uuid REFERENCES public.booking_slots(id),
+ booking_id uuid NOT NULL,
+ slot_id uuid,
  kind text NOT NULL CHECK (kind IN ('rescheduled','cancelled','converted','reminder','confirmation')),
  old_date date, old_start time, old_end time,
  new_date date, new_start time, new_end time,
