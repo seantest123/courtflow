@@ -805,7 +805,7 @@ function CustomerApp() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [courtId, setCourtId] = useState(null);
-  const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: "active" });
+  const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: "active", hourly_rate: 300 });
   const [bookingError, setBookingError] = useState("");
   const [qrInfo, setQrInfo] = useState(null);
   const [showLogin, setShowLogin] = useState(false);
@@ -885,7 +885,7 @@ function CustomerApp() {
     }
     load();return()=>{active=false;};
   },[currentUserId,panelOpen]);
-  const basePrice = selected.length * 300;
+  const basePrice = Math.round(selected.length * Number(courtSettings.hourly_rate ?? 300) * 100) / 100;
   const selectedMethod = payment==="balance"?{id:"balance",feePct:0,isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
   const holdActive = selected.length > 0 && step !== "confirm";
@@ -937,13 +937,13 @@ function CustomerApp() {
   useEffect(() => {
     supabase
       .from("courts")
-      .select("id, hours_start, hours_end, status")
+      .select("*")
       .limit(1)
       .single()
       .then(({ data, error }) => {
         if (data) {
           setCourtId(data.id);
-          setCourtSettings({ hours_start: data.hours_start, hours_end: data.hours_end, status: data.status });
+          setCourtSettings({ hours_start: data.hours_start, hours_end: data.hours_end, status: data.status, hourly_rate: Number(data.hourly_rate ?? 300) });
         }
         if (error) console.error("Could not load court:", error.message);
       });
@@ -2124,7 +2124,7 @@ function CustomerApp() {
                   {selected.map((s) => (
                     <div key={s.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
                       <span>{s.label}</span>
-                      <span>₱300</span>
+                      <span>₱{Number(courtSettings.hourly_rate ?? 300).toFixed(2)}</span>
                     </div>
                   ))}
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.muted, padding: "4px 0" }}>
@@ -2577,7 +2577,7 @@ function HomeView({ maxBookingDate, bookingRestricted, restrictionLabel, restric
       </div>
 
       <p style={{fontSize:12,color:COLORS.muted,marginBottom:8}}>{maxBookingDate?`Book up to ${formatJoinDate(maxBookingDate+"T00:00:00")}`:"Booking window unavailable. Please refresh."}</p>
-      <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 12 }}>{formatHourLabel(startHour)} – {formatHourLabel(endHour)} | ₱300/hour</p>
+      <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 12 }}>{formatHourLabel(startHour)} – {formatHourLabel(endHour)} | ₱{Number(courtSettings.hourly_rate ?? 300).toFixed(2)}/hour</p>
 
       {dayClosure?.fullDay ? <div role="status" style={{padding:"70px 20px",textAlign:"center"}}><Calendar size={36} color={COLORS.muted}/><h2 style={{fontFamily:"var(--font-display)",fontSize:26,color:COLORS.onyx,margin:"18px 0 10px"}}>{closureTitle}</h2><p style={{color:COLORS.muted}}>Court 1 is unavailable on this date. Please choose another date.</p><button className="cf-btn" style={{background:COLORS.onyx,color:"#fff",padding:"12px 20px",borderRadius:8,marginTop:20}} onClick={()=>{setCalendarViewDate(selectedDate);setShowMonth(true);}}>Choose another date</button></div> : <>
       {dayClosure && <div role="status" style={{padding:16,background:"#f0f3f2",borderRadius:10,marginBottom:16}}><strong>Scheduled court activity</strong><p style={{color:COLORS.muted,margin:"6px 0 0"}}>{dayClosure.reason} · Other available hours can still be booked.</p></div>}
@@ -3223,6 +3223,7 @@ function AdminView({ courtId }) {
   const walkInLock=useRef(false);
   const [courtReady,setCourtReady]=useState(false);
   const [savedHours,setSavedHours]=useState(null);
+  const [savedHourlyRate,setSavedHourlyRate]=useState(300);
 
   const [courtHoursStart, setCourtHoursStart] = useState("06:00");
   const [courtHoursEnd, setCourtHoursEnd] = useState("23:00");
@@ -3269,7 +3270,7 @@ function AdminView({ courtId }) {
     if (!courtId) return;
     const { data, error } = await supabaseAdmin
       .from("courts")
-      .select("hours_start, hours_end, status")
+      .select("*")
       .eq("id", courtId)
       .single();
     if (error) {
@@ -3280,6 +3281,7 @@ function AdminView({ courtId }) {
       setCourtHoursStart(data.hours_start.slice(0, 5));
       setCourtHoursEnd(data.hours_end.slice(0, 5));
       setCourtStatus(data.status);
+      setSavedHourlyRate(Number(data.hourly_rate ?? 300));
       setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);
       setCourtReady(true);
     }
@@ -3573,7 +3575,7 @@ function AdminView({ courtId }) {
                 <select className="cf-input" style={{ marginBottom: 12 }} value={walkInDuration} onChange={(e) => setWalkInDuration(Number(e.target.value))}>
                   {[1, 2, 3].filter(n => walkInHour + n <= walkEnd).map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
                 </select>
-                <p style={{ fontSize: 13, marginBottom: 12 }}>End time: {formatHourLabel(walkInHour + walkInDuration)} · Cash total: ₱{300 * walkInDuration}</p>
+                <p style={{ fontSize: 13, marginBottom: 12 }}>End time: {formatHourLabel(walkInHour + walkInDuration)} · Cash total: ₱{(savedHourlyRate * walkInDuration).toFixed(2)}</p>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="cf-btn" onClick={addWalkIn} disabled={walkInSaving||!courtReady||courtStatus!=="active"||!walkInName.trim()||!walkHours.includes(walkInHour)||walkInHour+walkInDuration>walkEnd} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13 }}>
                     {walkInSaving?"Saving…":"Save booking"}
