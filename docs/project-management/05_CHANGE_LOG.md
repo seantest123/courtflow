@@ -57,3 +57,7 @@ User approved activation. Inspected existing records, database functions, develo
 
 ### 2026-12-12 — Recovery prerequisite
 User approved bringing essential Task 6.5 recovery work forward before Task 2.1 Issue 5 permission changes. Created recovery/2026-12-12-pre-permissions from feature/admin-studio. Supabase project healthy; backup availability and restore capability not verified by connector. Next: inspect dashboard database backups and establish secure recovery plan, including schema/data, auth, storage, edge functions and configuration. No database permissions changed. Resume Issue 5 after recovery readiness verified.
+
+
+### Recovery setup — 2026-12-12
+Created and read-back verified four targeted rollback scripts and recovery runbook under supabase/recovery. No rollback executed. Free plan per user; secure manual schema/data export and isolated restore verification pending, along with Edge Function archive and Vercel rollback target. Issue 5 remains paused.
