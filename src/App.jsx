@@ -81,6 +81,12 @@ const PAYMENT_METHODS = [
   { id: "card", label: "Credit / Debit card", feePct: 0.03125, flatFee: 13.39, available: false },
 ];
 
+function validWalletAmount(value) {
+  return (typeof value==="number"||(typeof value==="string"&&value.trim()!==""))&&Number.isFinite(Number(value))&&Number(value)>=0;
+}
+function walletBalanceLabel(value,ready) {
+  return ready&&validWalletAmount(value)?"₱"+Number(value).toFixed(2):"—";
+}
 function computeTotal(basePrice, method) {
   if (!method || method.isBalance) return basePrice;
   if (method.fee_type) {
@@ -837,6 +843,7 @@ function CustomerApp() {
       sessionIdentity.current = { id, generation: sessionIdentity.current.generation + 1 };
       setProfile({ name: "", email: "", phone: "", balance: 0, avatar_url: null, created_at:null });
       setBookings([]);setBookingHistoryState("loading");
+      setProfileState("loading");setBalanceUncertain(false);
       setRestriction(null);
       setRescheduleId(null);
       setMyTab("upcoming");
@@ -865,6 +872,10 @@ function CustomerApp() {
   const bookingRestricted=loggedIn&&(!restrictionReady||restriction.banned||new Date(restriction.suspended_until)>new Date());
   const restrictionMessage=!restrictionReady?"Checking booking access. If this persists, refresh the page.":restriction.banned?"Your account is not permitted to make new reservations. Please contact the court for assistance.":"Your booking access is temporarily suspended until "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila"})+". Please contact the court for assistance.";
   const [profile, setProfile] = useState({ name: "", email: "", phone: "", balance: 0, avatar_url: null, created_at: null });
+  const [profileState,setProfileState]=useState("loading");
+  const profileRequest=useRef(0);
+  const [balanceUncertain,setBalanceUncertain]=useState(false);
+  const balanceReady=profileState==="ready"&&validWalletAmount(profile.balance);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [headerNotificationsOpen, setHeaderNotificationsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -984,14 +995,15 @@ function CustomerApp() {
   async function reloadProfile() {
     const identity = sessionIdentity.current;
     if (!currentUserId || identity.id !== currentUserId) return;
-    const { data, error } = await supabase
-      .from("users")
-      .select("name, email, phone, balance, avatar_url, created_at")
-      .eq("id", currentUserId)
-      .single();
-    if (sessionIdentity.current !== identity) return;
-    if (data) setProfile(data);
-    if (error) console.error("Could not load profile:", error.message);
+    const request=++profileRequest.current;
+    const current=()=>sessionIdentity.current===identity&&profileRequest.current===request;
+    try{
+      const {data,error}=await supabase.from("users").select("name, email, phone, balance, avatar_url, created_at").eq("id",currentUserId).single();
+      if(!current())return;
+      if(error||!data||!validWalletAmount(data.balance))throw Error("Profile unavailable");
+      setProfile(data);setProfileState("ready");
+      return true;
+    }catch{if(current())setProfileState("error");return false;}
   }
 
   useEffect(() => {
@@ -1000,6 +1012,10 @@ function CustomerApp() {
       return;
     }
     reloadProfile();
+    const refresh=()=>{if(document.visibilityState==="visible")reloadProfile();};
+    const timer=setInterval(refresh,30000);
+    window.addEventListener("focus",refresh);
+    return()=>{clearInterval(timer);window.removeEventListener("focus",refresh);};
   }, [currentUserId]);
 
   useEffect(() => {
@@ -1245,7 +1261,6 @@ function CustomerApp() {
       }
       setShowLogin(false);
       if (profileData) {
-        setProfile(profileData);
         setName(profileData.name || "");
         setEmail(profileData.email || "");
         setPhone(profileData.phone || "");
@@ -1425,6 +1440,7 @@ function CustomerApp() {
     if(!stillCurrent()||manualLock.current)return;
     setBookingError("");
     if(!agree1||!agree2||!name.trim()||!email.trim()||!phone.trim()){setBookingError("Complete the booking details and accept the terms before continuing.");return;}
+    if(payment==="balance"&&(!balanceReady||balanceUncertain)){setBookingError("Balance unavailable or previous payment unconfirmed. Reload and review your bookings before paying.");return;}
     if(payment==="balance"&&Number(profile.balance)<basePrice){setBookingError("Insufficient account balance.");return;}
     if(bookingRestricted){setBookingError(restrictionMessage);return;}
     if(!selectionValid){setBookingError("Availability changed or could not be confirmed. Check your selected hours before continuing.");return;}
@@ -1481,19 +1497,17 @@ function CustomerApp() {
           setBookingError("The hourly rate has changed. Review the updated total before trying again.");
           return;
         }
-        if(!res.ok||result.success!==true)throw new Error("Balance payment not confirmed");
+        if(!res.ok||result.success!==true||!result.bookingId)throw new Error("Balance payment not confirmed");
       } catch (err) {
-        if(stillCurrent())setBookingError("Balance payment could not be confirmed. Check your bookings and balance before retrying.");
+        if(stillCurrent()){setBalanceUncertain(true);setBookingError("Balance payment could not be confirmed. Reload the page and check your bookings and balance before retrying.");}
         return;
       }
       if (result.error) {
         setBookingError(result.error);
         return;
       }
-      await loadMyBookings();
-      await loadAvailability(selectedDate);
-      await reloadProfile();
       if(stillCurrent())setStep("confirm");
+      await Promise.allSettled([loadMyBookings(),loadAvailability(selectedDate),reloadProfile()]);
       return;
       } finally {manualLock.current=false;setManualStarting(false);}
     }
@@ -1558,7 +1572,7 @@ function CustomerApp() {
     setBookingError("Could not start payment. Please try again.");
   }
 
-  const paymentEligible=payment==="balance"?restrictionReady&&!restriction?.balance_frozen&&Number(profile.balance)>=basePrice:customerMode==="manual_approval"&&manualMethods.some(m=>m.id===payment);
+  const paymentEligible=payment==="balance"?balanceReady&&!balanceUncertain&&restrictionReady&&!restriction?.balance_frozen&&Number(profile.balance)>=basePrice:customerMode==="manual_approval"&&manualMethods.some(m=>m.id===payment);
   const canSubmitDetails = selectionValid && !bookingRestricted && paymentEligible && name.trim() && email.trim() && phone.trim() && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
   function openPendingPayments(){
     resetSelection();setCheckoutManualPaymentId(null);setMyTab("pending");setAutoOpenManual(false);setRecoveryVersion(v=>v+1);goToView("account");
@@ -1967,7 +1981,7 @@ function CustomerApp() {
           {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu" onKeyDown={e=>{if(e.key==="Escape")setMobileNavOpen(false);}}>
             {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddle Rentals","rentals"],["Blog","blog"],["Membership","membership"]].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);id==="rentals"?goToView("rentals"):scrollToSection(id);}}>{label}</button>)}</>}
             <div className="berry-mobile-account">
-            {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" disabled={logoutBusy} onClick={handleCustomerLogout}>{logoutBusy?"Logging out…":"Log out"}</button><div>Balance: ₱{Number(profile.balance).toFixed(2)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
+            {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" disabled={logoutBusy} onClick={handleCustomerLogout}>{logoutBusy?"Logging out…":"Log out"}</button><div>Balance: {walletBalanceLabel(profile.balance,balanceReady)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
             {logoutError&&<p role="alert" style={{fontSize:12,color:COLORS.danger}}>{logoutError}</p>}
             </div>
           </div>}
@@ -2034,7 +2048,7 @@ function CustomerApp() {
                   </button>
                   {logoutError&&<p role="alert" style={{padding:"0 14px",fontSize:12,color:COLORS.danger}}>{logoutError}</p>}
                   {restrictionReady&&!restriction.banned&&(<div style={{ padding: "10px 14px", borderTop: `1px solid ${COLORS.border}`, fontSize: 12, color: COLORS.muted }}>
-                    Balance: <span style={{ color: COLORS.goldDark, fontWeight: 500 }}>₱{Number(profile.balance).toFixed(2)}</span>
+                    Balance: <span style={{ color: COLORS.goldDark, fontWeight: 500 }}>{walletBalanceLabel(profile.balance,balanceReady)}</span>
                   </div>)}
                 </div>
               )}
@@ -2208,6 +2222,8 @@ function CustomerApp() {
           courtId={courtId}
           daySlots={daySlots}
           profile={profile}
+          balanceReady={balanceReady}
+          balanceUncertain={balanceUncertain}
           reloadProfile={reloadProfile}
           userId={currentUserId}
           onLoginClick={() => setShowLogin(true)}
@@ -2283,8 +2299,8 @@ function CustomerApp() {
                 <p className="cf-label">Payment method</p>
                 <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>{modeError?"Unable to load booking settings. Reopen the booking panel.":customerMode==="manual_approval"?"Transfer payment directly and submit your receipt for verification.":customerMode==="admin_only"?"Contact the court to book.":customerMode==="automatic"?"Online payments are temporarily unavailable. Account balance may still be used.":"Loading payment methods..."}</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-                  {(customerMode==="manual_approval"?[{id:"balance",label:"Account balance",feePct:0,available:restrictionReady&&!restriction.balance_frozen&&profile.balance>=basePrice,isBalance:true},...manualMethods.map(m=>({...m,feePct:0,available:true}))]:customerMode==="automatic"?[
-                    { id: "balance", label: "Account balance", feePct: 0, available: restrictionReady&&!restriction.balance_frozen&&profile.balance >= basePrice, isBalance: true },
+                  {(customerMode==="manual_approval"?[{id:"balance",label:"Account balance",feePct:0,available:balanceReady&&!balanceUncertain&&restrictionReady&&!restriction.balance_frozen&&profile.balance>=basePrice,isBalance:true},...manualMethods.map(m=>({...m,feePct:0,available:true}))]:customerMode==="automatic"?[
+                    { id: "balance", label: "Account balance", feePct: 0, available: balanceReady&&!balanceUncertain&&restrictionReady&&!restriction.balance_frozen&&profile.balance >= basePrice, isBalance: true },
                     ...PAYMENT_METHODS,
                   ]:[]).map((m) => {
                     const isSelected = m.available && payment === m.id;
@@ -2313,11 +2329,11 @@ function CustomerApp() {
                         <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <CreditCard size={14} />
                           {m.label}
-                          {m.isBalance && <span style={{ fontSize: 11, color: COLORS.muted }}>(₱{Number(profile.balance).toFixed(2)} available)</span>}
+                          {m.isBalance && <span style={{ fontSize: 11, color: COLORS.muted }}>({walletBalanceLabel(profile.balance,balanceReady)})</span>}
                         </span>
                         <span style={{ fontSize: 12 }}>
                           {m.isBalance
-                            ? m.available ? `₱${methodTotal}` : !restrictionReady ? "Checking access" : restriction.balance_frozen ? "Balance frozen" : "Insufficient balance"
+                            ? m.available ? `₱${methodTotal}` : balanceUncertain ? "Review previous payment" : !balanceReady ? "Balance unavailable" : !restrictionReady ? "Checking access" : restriction.balance_frozen ? "Balance frozen" : "Insufficient balance"
                             : m.available ? `₱${methodTotal}` : ["qrph", "gcash"].includes(m.id) ? "Unavailable" : "Coming soon"}
                         </span>
                       </button>
@@ -2770,7 +2786,7 @@ function NotificationPreferences({userId,emailVerified=false,onVerify}) {
  return <section className="berry-notification-compact"><div><h3>Email notifications</h3><p>{emailVerified?"Booking reminder · about 1 hour before":"Verify email to unlock reminders"}</p></div><label className="berry-notification-toggle"><input type="checkbox" checked={emailVerified&&enabled===true} disabled={!emailVerified||busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}}/><span>{enabled?"On":"Off"}</span></label>{!emailVerified&&<button className="cf-btn berry-verify-small" onClick={onVerify}>Verify</button>}{emailVerified&&enabled!==saved&&<button className="cf-btn" disabled={busy||enabled===null} onClick={save}>{busy?"Saving…":"Save"}</button>}{notice&&<small role="status">{notice}</small>}</section>;
 }
 
-function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, bookingHistoryState, maxBookingDate, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false }) {
+function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, bookingHistoryState, maxBookingDate, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, balanceReady, balanceUncertain, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false }) {
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
   const [moveAvailability,setMoveAvailability]=useState({key:"",status:"loading",hours:[],closure:null});
   const moveKey=JSON.stringify([rescheduleId,rescheduleDate,courtId,userId]);
@@ -2782,6 +2798,8 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
   const actionLock=useRef(false);
   useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[]);
   const [balanceHistory, setBalanceHistory] = useState([]);
+  const [balanceHistoryState,setBalanceHistoryState]=useState("loading");
+  const ledgerRequest=useRef(0);
   const [activityHistory, setActivityHistory] = useState([]);
   const [emailVerified,setEmailVerified]=useState(false),[verifyBusy,setVerifyBusy]=useState(false),[verifyNotice,setVerifyNotice]=useState("");
   const [editingName,setEditingName]=useState(false),[displayName,setDisplayName]=useState(profile.name||"");
@@ -2801,19 +2819,21 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
     }
     refreshVerification();
     window.addEventListener("focus",refreshVerification);
-    return()=>{active=false;window.removeEventListener("focus",refreshVerification);};
+    const refreshLedger=()=>{if(document.visibilityState==="visible")loadBalanceHistory();};
+    const timer=setInterval(refreshLedger,30000);
+    window.addEventListener("focus",refreshLedger);
+    return()=>{active=false;++ledgerRequest.current;clearInterval(timer);window.removeEventListener("focus",refreshVerification);window.removeEventListener("focus",refreshLedger);};
   }, [userId]);
 
   async function loadBalanceHistory() {
-    const { data, error } = await supabase
-      .from("balance_transactions")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error) {
-      console.error(error.message);
-      return;
-    }
-    setBalanceHistory(data || []);
+    if(!userId)return;
+    const request=++ledgerRequest.current;
+    try{
+      const {data,error}=await supabase.from("balance_transactions").select("id,amount,type,description,created_at").eq("user_id",userId).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100);
+      if(request!==ledgerRequest.current)return;
+      if(error||!Array.isArray(data))throw Error("Ledger unavailable");
+      setBalanceHistory(data);setBalanceHistoryState("ready");
+    }catch{if(request===ledgerRequest.current)setBalanceHistoryState("error");}
   }
 
   async function sendVerification(){if(verifyBusy)return;setVerifyBusy(true);setVerifyNotice("");try{const {data:sessionData}=await supabase.auth.getSession();const token=sessionData.session?.access_token;const res=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/berry-verify-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`}});const data=await res.json();if(!res.ok)throw Error(data?.error||"Could not send verification email.");if(data?.verified){setEmailVerified(true);setVerifyNotice("Email already verified.");}else setVerifyNotice("Verification email sent. Check your inbox.");}catch(e){setVerifyNotice(e.message||"Could not send verification email.");}finally{setVerifyBusy(false);}}
@@ -2952,7 +2972,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
           </div>
         </div>
         <div className="berry-vip-progress"><div><strong>👑 VIP Progress</strong><span>Coming soon</span></div><div className="berry-vip-track"><i/></div><small>🏆 VIP rewards are being prepared.</small></div>
-        <div className="berry-account-wallet"><span>💳 Wallet Balance</span><strong>₱{Number(profile.balance||0).toFixed(2)}</strong><button className="cf-btn berry-add-funds" onClick={()=>setAccountSection("wallet")}><Plus size={16}/> Add Funds</button></div>
+        <div className="berry-account-wallet"><span>💳 Wallet Balance</span><strong>{walletBalanceLabel(profile.balance,balanceReady)}</strong><button className="cf-btn berry-add-funds" onClick={()=>setAccountSection("wallet")}><WalletCards size={16}/> View wallet</button></div>
         <div className="berry-account-bell-wrap"><button className="cf-btn berry-account-bell" aria-label="Account notifications" aria-expanded={notificationsOpen} onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={20}/>{(activityHistory.length>0||restriction?.suspended_until)&&<i/>}</button>{notificationsOpen&&<div className="berry-notification-popover"><strong>Notifications</strong>{restriction?.suspended_until&&<p>Account access is currently restricted.</p>}{activityHistory.slice(0,3).map((e,i)=><button key={e.event_type+e.occurred_at+i} onClick={()=>{setAccountSection("activity");setNotificationsOpen(false)}}><span>{e.event_label}</span><small>{new Date(e.occurred_at).toLocaleDateString("en-PH",{month:"short",day:"numeric"})}</small></button>)}{!activityHistory.length&&!restriction?.suspended_until&&<p>You're all caught up.</p>}</div>}</div>
       </div>
 
@@ -2971,7 +2991,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
 
       {accountSection==="rentals"&&<section className="berry-account-detail"><div className="berry-section-title"><div><CircleDollarSign size={18}/><h2>Paddle rentals</h2></div></div><div className="berry-coming-feature"><strong>Rental history is coming next.</strong><p>The current system does not yet store customer paddle-rental records separately, so this page will stay empty rather than showing invented history.</p></div></section>}
 
-      {accountSection==="wallet"&&<section className="berry-account-detail"><div className="berry-section-title"><div><WalletCards size={18}/><h2>Wallet</h2></div><strong className="berry-detail-balance">₱{Number(profile.balance||0).toFixed(2)}</strong></div><div className="berry-history-scroll">{balanceHistory.length===0?<p className="berry-empty-small">No balance activity yet.</p>:balanceHistory.map(t=><div className="berry-wallet-row" key={t.id}><div><strong>{t.description}</strong><small>{new Date(t.created_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div><span className={Number(t.amount)>0?"credit":"debit"}>{Number(t.amount)>0?"+":""}₱{Number(t.amount).toFixed(2)}</span></div>)}</div></section>}
+      {accountSection==="wallet"&&<section className="berry-account-detail"><div className="berry-section-title"><div><WalletCards size={18}/><h2>Wallet</h2></div><strong className="berry-detail-balance">{walletBalanceLabel(profile.balance,balanceReady)}</strong></div><p style={{fontSize:13,color:COLORS.muted}}>Balance can be used for eligible reservations. Online top-ups are not available.</p>{restriction?.balance_frozen&&<p role="alert">Your balance is frozen and cannot be used for payment.</p>}{balanceUncertain&&<p role="alert">Reload and check your bookings before attempting another balance payment.</p>}{!balanceReady&&<p role="status">Balance unavailable. Refresh to check your current balance.</p>}<button className="cf-btn berry-add-funds" onClick={()=>{reloadProfile();loadBalanceHistory();}}>Refresh wallet</button><p style={{fontSize:12,color:COLORS.muted}}>Latest 100 transactions</p><div className="berry-history-scroll">{balanceHistoryState!=="ready"?<p role="status">{balanceHistoryState==="error"?"Transaction history unavailable. Retry using Refresh wallet.":"Loading transactions…"}</p>:balanceHistory.length===0?<p className="berry-empty-small">No balance activity yet.</p>:balanceHistory.map(t=><div className="berry-wallet-row" key={t.id}><div><strong>{t.description}</strong><small>{new Date(t.created_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div><span className={Number(t.amount)>0?"credit":"debit"}>{Number(t.amount)>0?"+":""}₱{Number(t.amount).toFixed(2)}</span></div>)}</div></section>}
 
       {accountSection==="activity"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Activity size={18}/><h2>Activity</h2></div></div><div className="berry-history-scroll">{activityHistory.length===0?<p className="berry-empty-small">No account activity yet.</p>:activityHistory.map((e,i)=><div className="berry-activity-line" key={e.event_type+e.occurred_at+i}><i/><div><strong>{e.event_label}</strong>{e.event_detail&&<span>{e.event_detail}</span>}<small>{new Date(e.occurred_at).toLocaleString("en-PH",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}</small></div></div>)}</div></section>}
 
