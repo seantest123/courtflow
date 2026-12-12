@@ -1360,6 +1360,12 @@ function CustomerApp() {
           }
         );
         result = await res.json();
+        if(res.status===400&&result.error==="Payment price changed"){
+          const {data:latest}=await supabase.from("courts").select("*").eq("id",courtId).single();
+          if(latest)setCourtSettings({hours_start:latest.hours_start,hours_end:latest.hours_end,status:latest.status,hourly_rate:Number(latest.hourly_rate??300)});
+          setBookingError("The hourly rate has changed. Review the updated total before trying again.");
+          return;
+        }
         if(!res.ok||result.success!==true)throw new Error("Balance payment not confirmed");
       } catch (err) {
         setBookingError("Balance payment could not be confirmed. Check your bookings and balance before retrying.");
