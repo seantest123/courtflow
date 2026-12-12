@@ -786,7 +786,7 @@ function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized}
 }
 
 function CustomerApp() {
-  const [view, setView] = useState("home");
+  const [view, setView] = useState(() => new URLSearchParams(window.location.search).has("email_verify") ? "account" : "home");
   const [panelOpen, setPanelOpen] = useState(false);
   const [step, setStep] = useState("details");
   const [loggedIn, setLoggedIn] = useState(false);
@@ -1167,12 +1167,12 @@ function CustomerApp() {
         .eq("id", data.user.id)
         .single();
       if (sessionIdentity.current !== identity) return;
-      setShowLogin(false);
       setAuthPassword("");
       if (profileError || !profileData) {
-        setBookingError("Your profile could not be loaded. Refresh before booking.");
+        setAuthError("Signed in, but your profile could not be loaded. Refresh before booking.");
         return;
       }
+      setShowLogin(false);
       if (profileData) {
         setProfile(profileData);
         setName(profileData.name || "");
@@ -2704,7 +2704,27 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
 
   async function sendVerification(){if(verifyBusy)return;setVerifyBusy(true);setVerifyNotice("");try{const {data:sessionData}=await supabase.auth.getSession();const token=sessionData.session?.access_token;const res=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/berry-verify-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`}});const data=await res.json();if(!res.ok)throw Error(data?.error||"Could not send verification email.");if(data?.verified){setEmailVerified(true);setVerifyNotice("Email already verified.");}else setVerifyNotice("Verification email sent. Check your inbox.");}catch(e){setVerifyNotice(e.message||"Could not send verification email.");}finally{setVerifyBusy(false);}}
   async function saveDisplayName(){const value=displayName.trim();if(!emailVerified||value.length<2)return;const {data,error}=await supabase.from("users").update({name:value}).eq("id",userId).select("id").maybeSingle();if(error||!data){setVerifyNotice("Display name could not be saved. Check verification and try again.");return;}setEditingName(false);await reloadProfile();}
-  useEffect(()=>{const p=new URLSearchParams(window.location.search);if(p.get("email_verify")==="success"){supabase.rpc("berry_my_email_verified").then(({data,error})=>{const verified=!error&&data===true;setEmailVerified(verified);setVerifyNotice(verified?"Email verified. Account features are now unlocked.":"Email verification could not be confirmed for this account. Please sign in to the correct account and try again.");});p.delete("email_verify");history.replaceState(null,"",window.location.pathname+(p.toString()?"?"+p.toString():"")+window.location.hash);}else if(p.has("email_verify")){setVerifyNotice("That verification link is invalid or expired. Request a new one.");}},[]);
+  useEffect(()=>{
+    if(!userId)return;
+    const p=new URLSearchParams(window.location.search);
+    if(!p.has("email_verify"))return;
+    let active=true;
+    async function finish(){
+      if(p.get("email_verify")==="success"){
+        try {
+          const {data,error}=await supabase.rpc("berry_my_email_verified");
+          if(!active)return;
+          const verified=!error&&data===true;
+          setEmailVerified(verified);
+          setVerifyNotice(verified?"Email verified. Account features are now unlocked.":"Email verification could not be confirmed for this account. Please sign in to the correct account and try again.");
+          if(!verified)return;
+        } catch {if(active)setVerifyNotice("Unable to confirm email verification. Please refresh.");return;}
+      }else setVerifyNotice("That verification link is invalid or expired. Request a new one.");
+      if(active){p.delete("email_verify");history.replaceState(null,"",window.location.pathname+(p.toString()?"?"+p.toString():"")+window.location.hash);}
+    }
+    finish();
+    return()=>{active=false;};
+  },[userId]);
 
   useEffect(() => {
     if (!rescheduleId || !courtId) return;
@@ -4136,6 +4156,7 @@ function ResetPassword() {
 
   async function handleReset(e) {
     e.preventDefault();
+    if(loading)return;
     setError("");
     if (password.length < MIN_NEW_PASSWORD_LENGTH) {
       setError(NEW_PASSWORD_ERROR);
@@ -4146,13 +4167,12 @@ function ResetPassword() {
       return;
     }
     setLoading(true);
-    const { error: updateErr } = await supabase.auth.updateUser({ password });
-    setLoading(false);
-    if (updateErr) {
-      setError(updateErr.message);
-      return;
-    }
-    setDone(true);
+    try {
+      const { error: updateErr } = await supabase.auth.updateUser({ password });
+      if (updateErr) { setError(updateErr.message); return; }
+      setPassword("");setConfirmPassword("");setDone(true);
+    } catch { setError("Unable to update your password. Request a new reset link if necessary."); }
+    finally { setLoading(false); }
   }
 
   return (
