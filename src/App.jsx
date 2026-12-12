@@ -1440,7 +1440,8 @@ function CustomerApp() {
     if(!stillCurrent()||manualLock.current)return;
     setBookingError("");
     if(!agree1||!agree2||!name.trim()||!email.trim()||!phone.trim()){setBookingError("Complete the booking details and accept the terms before continuing.");return;}
-    if(payment==="balance"&&(!balanceReady||balanceUncertain)){setBookingError("Balance unavailable or previous payment unconfirmed. Reload and review your bookings before paying.");return;}
+    if(balanceUncertain){setBookingError("Previous payment unconfirmed. Reload and review your bookings and balance before paying again.");return;}
+    if(payment==="balance"&&!balanceReady){setBookingError("Balance unavailable. Refresh your wallet before paying.");return;}
     if(payment==="balance"&&Number(profile.balance)<basePrice){setBookingError("Insufficient account balance.");return;}
     if(bookingRestricted){setBookingError(restrictionMessage);return;}
     if(!selectionValid){setBookingError("Availability changed or could not be confirmed. Check your selected hours before continuing.");return;}
@@ -1509,7 +1510,7 @@ function CustomerApp() {
       if(stillCurrent())setStep("confirm");
       await Promise.allSettled([loadMyBookings(),loadAvailability(selectedDate),reloadProfile()]);
       return;
-      } finally {manualLock.current=false;setManualStarting(false);}
+      } catch {if(stillCurrent())setBookingError("Unable to check your session. Refresh before continuing.");} finally {manualLock.current=false;setManualStarting(false);}
     }
 
     if (!PAYMENT_METHODS.some((m) => m.id === payment && m.available)) {
@@ -1573,7 +1574,7 @@ function CustomerApp() {
   }
 
   const paymentEligible=payment==="balance"?balanceReady&&!balanceUncertain&&restrictionReady&&!restriction?.balance_frozen&&Number(profile.balance)>=basePrice:customerMode==="manual_approval"&&manualMethods.some(m=>m.id===payment);
-  const canSubmitDetails = selectionValid && !bookingRestricted && paymentEligible && name.trim() && email.trim() && phone.trim() && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
+  const canSubmitDetails = selectionValid && !bookingRestricted && !balanceUncertain && paymentEligible && name.trim() && email.trim() && phone.trim() && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
   function openPendingPayments(){
     resetSelection();setCheckoutManualPaymentId(null);setMyTab("pending");setAutoOpenManual(false);setRecoveryVersion(v=>v+1);goToView("account");
   }
