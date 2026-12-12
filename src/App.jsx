@@ -3224,6 +3224,10 @@ function AdminView({ courtId }) {
   const [courtReady,setCourtReady]=useState(false);
   const [savedHours,setSavedHours]=useState(null);
   const [savedHourlyRate,setSavedHourlyRate]=useState(300);
+  const [draftHourlyRate,setDraftHourlyRate]=useState("300");
+  const [rateSaving,setRateSaving]=useState(false);
+  const [rateMessage,setRateMessage]=useState("");
+  const [rateSupported,setRateSupported]=useState(false);
 
   const [courtHoursStart, setCourtHoursStart] = useState("06:00");
   const [courtHoursEnd, setCourtHoursEnd] = useState("23:00");
@@ -3282,6 +3286,8 @@ function AdminView({ courtId }) {
       setCourtHoursEnd(data.hours_end.slice(0, 5));
       setCourtStatus(data.status);
       setSavedHourlyRate(Number(data.hourly_rate ?? 300));
+      setDraftHourlyRate(String(data.hourly_rate ?? 300));
+      setRateSupported(data.hourly_rate != null);
       setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);
       setCourtReady(true);
     }
@@ -3290,6 +3296,21 @@ function AdminView({ courtId }) {
   const walkEnd=savedHours?Math.min(23,Number(savedHours[1].slice(0,2))):0;
   const walkHours=Array.from({length:Math.max(0,walkEnd-walkStart)},(_,i)=>i+walkStart);
   useEffect(()=>{if(walkInOpen&&walkHours.length){setWalkInHour(h=>walkHours.includes(h)?h:walkHours[0]);setWalkInDuration(1);}},[walkInOpen,walkStart,walkEnd]);
+
+  async function saveHourlyRate() {
+    if (!courtReady || !rateSupported || rateSaving) return;
+    const rate=Number(draftHourlyRate);
+    if (!/^\d+(\.\d{1,2})?$/.test(draftHourlyRate.trim()) || !Number.isFinite(rate) || rate<=0) {setRateMessage("Enter a positive rate with up to two decimal places.");return;}
+    if(rate===savedHourlyRate)return;
+    if(!window.confirm("Change the hourly rate for new bookings to ₱"+rate.toFixed(2)+"? Existing payment quotations and bookings retain their recorded amounts."))return;
+    setRateSaving(true);setRateMessage("");
+    try {
+      const {data,error}=await supabaseAdmin.from("courts").update({hourly_rate:rate}).eq("id",courtId).eq("hourly_rate",savedHourlyRate).select("hourly_rate").single();
+      if(error||Number(data?.hourly_rate)!==rate){setRateMessage("Rate could not be saved. Refresh settings and try again.");return;}
+      setSavedHourlyRate(rate);setDraftHourlyRate(String(rate));setRateMessage("Hourly rate saved.");
+    } catch {setRateMessage("Rate could not be saved. Try again.");}
+    finally {setRateSaving(false);}
+  }
 
   async function saveCourtHours() {
     if(!courtReady||savingCourt)return;
@@ -3682,6 +3703,13 @@ function AdminView({ courtId }) {
             </>}
 {settingsPage==="payments"&&<><h3 style={{marginBottom:16}}>Payment methods</h3><PaymentSettings/></>}
 {settingsPage==="hours"&&<><div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 640 }}>
+              <p className="cf-label">Hourly court rate</p>
+              <label className="cf-label" htmlFor="court-hourly-rate">Rate per hour (PHP)</label>
+              <input id="court-hourly-rate" className="cf-input" type="number" min="0.01" step="0.01" value={draftHourlyRate} onChange={e=>{setDraftHourlyRate(e.target.value);setRateMessage("");}} disabled={!courtReady||!rateSupported||rateSaving} />
+              <p style={{fontSize:12,color:COLORS.muted,marginTop:8}}>Current rate: ₱{savedHourlyRate.toFixed(2)} per hour. New bookings only.</p>
+              {!rateSupported&&<p style={{fontSize:12,color:COLORS.muted}}>Rate editing is unavailable until the pricing database update is enabled.</p>}
+              <button className="cf-btn" style={{height:36,padding:"0 14px",borderRadius:8,background:COLORS.pine,color:"#fff",marginBottom:16}} disabled={!courtReady||!rateSupported||rateSaving||Number(draftHourlyRate)===savedHourlyRate} onClick={saveHourlyRate}>{rateSaving?"Saving…":"Save hourly rate"}</button>
+              {rateMessage&&<p role="status">{rateMessage}</p>}
               <p className="cf-label">Operating hours</p>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
                 <input className="cf-input" type="time" value={courtHoursStart} onChange={(e) => setCourtHoursStart(e.target.value)} />
