@@ -166,3 +166,7 @@ Deployed pay-with-balance ignores existing frontend amount field; GCash already 
 
 ### Task 2.6 — balance endpoint and stale quote UI staged
 Main frontend already sends amount: basePrice. Staged pay-with-balance endpoint validates positive finite amount and calls quoted RPC with expected amount, preserving auth/admin-view checks; pending source eb00e58f64a343c972d9fa10a7ca0b29e830338f, recovery source a8ebeeaec89dbaab803fa6332a9e609595b9e578, shared helper c3b511470ce141f08605bf354b8cce93d28251cb. Frontend f98c562d3336fd03f9f6b347f475b0dd39c517b5 handles stale balance quote by refreshing court settings and requiring review, no automatic retry. All readback verified. No endpoint deployed or DB activated. Next verify build, stale manual/walk-in UX, operating hours and safe rate activation gate. Actual rate remains 300.
+
+
+### Task 2.6 — Vercel deployment quota blocker
+Explicit preview deployment of f98c562d3336fd03f9f6b347f475b0dd39c517b5 to courtflow project prj_EWrIo2JFBUuZnIiP7yb2UrhgF758 in iseany rejected HTTP 402 api-deployments-free-per-day (more than 100), retryAfter 86400 seconds. No deployment created or production change. Retry after quota reset; batch commits/deployments where practical. Continue backend verification without activating rate changes until compatible preview verified.
