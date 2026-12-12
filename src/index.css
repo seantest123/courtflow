@@ -1,23 +1,24 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600&display=swap');
 
 :root {
-  /* Brand palette: sky blue + coral */
-  --brand-primary: #4FA8D8;      /* sky blue */
-  --brand-primary-dark: #2E7EB0;
-  --brand-secondary: #FF6B4A;    /* coral */
-  --brand-secondary-dark: #E85336;
-  --brand-ink: #12100D;          /* onyx */
-  --brand-cream: #F7FAFC;        /* soft off-white */
+  /* Brand palette: Strawberry Sage */
+  --brand-primary: #B94B64;      /* primary */
+  --brand-primary-dark: #B94B64;
+  --brand-secondary: #D8E5D5;    /* CTA */
+  --brand-accent: #52796F;
+  --brand-secondary-dark: #52796F;
+  --brand-ink: #343D38;          /* ink */
+  --brand-cream: #FFF5F4;        /* soft off-white */
   --brand-surface: #FFFFFF;
-  --brand-border: #DCE7EE;
-  --brand-muted: #6E8494;
-  --brand-text: #2B3540;
+  --brand-border: #D8E5D5;
+  --brand-muted: #343D38;
+  --brand-text: #343D38;
 
   /* Status colors — solid fills, paired with white text */
   --status-available: #FFFFFF;
   --status-available-text: #3A362E;
   --status-available-border: #E1DACB;
-  --status-selected: #2F6FED;
+  --status-selected: #B94B64;
   --status-selected-text: #FFFFFF;
   --status-mine: #1C8FB0;
   --status-mine-text: #FFFFFF;
@@ -127,3 +128,303 @@ body {
     --ball-size: 18px;
   }
 }
+ 
+.berry-booking{padding:64px clamp(16px,5vw,64px);background:#FFF5F4;color:#343D38}
+.berry-booking-heading,.berry-booking-layout{max-width:1180px;margin:0 auto}
+.berry-booking-heading{margin-bottom:32px}
+.berry-booking-heading>span,.berry-kicker{font-size:11px;letter-spacing:2px;font-weight:700;color:#52796F}
+.berry-booking-heading h2{font-family:var(--font-display);font-size:clamp(32px,5vw,52px);line-height:1.15;margin:12px 0;color:#B94B64}
+.berry-booking-heading p,.berry-booking-panel p,.berry-summary p{color:#343D38;font-size:14px}
+.berry-booking-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:24px;align-items:start}
+.berry-booking-panel,.berry-summary{background:white;border:1px solid #D8E5D5;border-radius:20px;padding:clamp(16px,3vw,28px)}
+.berry-booking-panel h3,.berry-summary h3{font-family:var(--font-display);font-size:25px;margin:0 0 16px;color:#B94B64}
+.berry-court-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #D8E5D5;padding-top:24px;margin-top:24px}
+.berry-court-heading h3{margin:0 0 4px}
+.berry-court-heading strong{font-size:14px;color:#52796F}
+.berry-slot-section{margin-top:24px}
+.berry-slot-section h4{font-size:12px;text-transform:uppercase;letter-spacing:1.4px;color:#343D38;margin:0 0 12px}
+.berry-slot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.berry-slot{font:inherit;min-height:76px;padding:12px 8px;border:1px solid #D8E5D5;border-radius:12px;background:#FFF5F4;color:#343D38;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.berry-slot strong{font-size:13px;font-weight:600}
+.berry-slot span{font-size:11px;display:flex;align-items:center;gap:4px;color:#343D38}
+.berry-slot:not(:disabled):hover{border-color:#52796F}
+.berry-slot[data-status="selected"]{background:#B94B64;border-color:#B94B64;color:white}
+.berry-slot[data-status="selected"] span{color:#D8E5D5}
+.berry-slot:disabled{cursor:not-allowed;background:#F0F2F1;color:#343D38}
+.berry-slot[data-status="mine"]{background:#D8E5D5;border-color:#52796F}
+.berry-slot[data-status="booked"]{background:#E8E9E6}
+.berry-slot:focus-visible,.berry-continue:focus-visible{outline:3px solid #52796F;outline-offset:3px}
+.berry-future{display:flex;align-items:center;gap:8px;margin-top:24px;padding:14px;border-radius:10px;background:#FFF5F4;color:#343D38;font-size:12px}
+.berry-summary{position:sticky;top:90px}
+.berry-summary h3{margin:10px 0}
+.berry-summary-slots{margin:24px 0;padding:16px 0;border-block:1px solid #D8E5D5;display:grid;gap:10px}
+.berry-summary-slots>div{display:flex;align-items:center;gap:8px;font-size:14px}
+.berry-total{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:24px 0;font-size:13px}
+.berry-total strong{font-size:30px;color:#B94B64}
+.berry-continue{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 10px;border:0;border-radius:12px;background:#D8E5D5;color:#B94B64;font:inherit;font-weight:700;cursor:pointer}
+.berry-continue:disabled{background:#E8ECE9;color:#343D38;cursor:not-allowed}
+.berry-summary small{display:block;color:#343D38;font-size:11px;margin-top:12px;line-height:1.5}
+@media(max-width:800px){.berry-booking-layout{grid-template-columns:1fr}.berry-summary{position:static}.berry-booking{padding-block:40px}}
+@media(max-width:480px){.berry-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.berry-slot strong{font-size:12px}}
+
+
+/* Vertical reservation timetable — scoped to the customer booking panel. */
+.berry-slot-grid{grid-template-columns:1fr;gap:0;border:1px solid #D8E5D5;border-radius:12px;overflow:hidden}
+.berry-slot{min-height:49px;flex-direction:row;justify-content:space-between;text-align:left;padding:8px 14px;gap:10px;border:0;border-bottom:1px solid #E4ECE9;border-radius:0;background:white}
+.berry-slot:last-child{border-bottom:0}
+.berry-slot strong{font-size:13px;font-variant-numeric:tabular-nums}
+.berry-slot .berry-slot-state{min-width:112px;justify-content:center;padding:6px 10px;border-radius:7px;background:#D8E5D5;color:#52796F;font-size:11px;font-weight:600}
+.berry-slot[data-status="selected"] .berry-slot-state{background:#D8E5D5;color:#B94B64}
+.berry-slot:disabled{background:#F8FAF9;color:#343D38}
+.berry-slot:disabled .berry-slot-state{background:#EDF0EE;color:#343D38}
+.berry-slot[data-status="mine"] .berry-slot-state{background:#D8E5D5;color:#B94B64}
+.berry-slot:not(:disabled):not([data-status="selected"]):hover{background:#FFF5F4}
+.berry-slot:focus-visible{outline-offset:-3px}
+@media(max-width:480px){.berry-slot-grid{grid-template-columns:1fr}.berry-slot{padding:8px 10px}.berry-slot strong{font-size:12px}.berry-slot .berry-slot-state{min-width:96px;padding:6px}}
+
+
+/* Multi-court calendar matrix */
+.berry-booking-layout{grid-template-columns:minmax(0,1fr) minmax(250px,300px);max-width:1320px}
+.berry-booking-heading{max-width:1320px}
+.berry-matrix-scroll{overflow-x:auto;margin-top:20px;border:1px solid #D8E5D5;border-radius:12px}
+.berry-matrix{width:100%;min-width:650px;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12px}
+.berry-matrix th,.berry-matrix td{padding:7px 5px;text-align:center;border-bottom:1px solid #E4ECE9}
+.berry-matrix th:first-child{width:145px;text-align:left;padding-left:12px}
+.berry-matrix thead th{background:#B94B64;color:white;padding-block:14px;font-weight:600}
+.berry-matrix thead small{display:block;font-size:10px;color:#D8E5D5;font-weight:400;margin-top:4px}
+.berry-matrix tbody th{font-weight:500;background:white;color:#343D38;white-space:nowrap}
+.berry-matrix .berry-matrix-section th{background:#D8E5D5;color:#52796F;text-transform:uppercase;letter-spacing:1.2px;font-size:10px;padding-block:9px}
+.berry-matrix .berry-inactive{background:#FFF5F4;color:#8B9B98;border-left:1px solid #E4ECE9}
+.berry-matrix-slot{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;min-height:34px;border:1px solid #D8E5D5;border-radius:7px;background:#D8E5D5;color:#52796F;font:inherit;font-size:10px;font-weight:600;cursor:pointer}
+.berry-matrix-slot[data-status="selected"]{background:#B94B64;color:#D8E5D5;border-color:#B94B64}
+.berry-matrix-slot:disabled{background:#EDF0EE;color:#343D38;cursor:not-allowed}
+.berry-matrix-slot[data-status="mine"]{background:#D8E5D5;color:#B94B64}
+.berry-matrix-slot:not(:disabled):hover{border-color:#52796F}
+.berry-matrix-slot:focus-visible{outline:2px solid #52796F;outline-offset:1px}
+@media(max-width:1050px){.berry-booking-layout{grid-template-columns:1fr}.berry-summary{position:static}}
+@media(max-width:650px){.berry-matrix th:first-child{position:sticky;left:0;z-index:1}.berry-matrix .berry-matrix-section th{position:static}}
+
+
+/* Balanced calendar proportions and spacing */
+.berry-booking{padding-inline:clamp(16px,3vw,48px)}
+.berry-booking-heading,.berry-booking-layout{width:100%;max-width:1480px;margin-inline:auto}
+.berry-booking-layout{grid-template-columns:minmax(0,1fr) 300px;gap:28px}
+.berry-booking-panel{min-width:0;padding:24px}
+.berry-summary{padding:24px}
+.berry-matrix{min-width:840px}
+.berry-matrix .berry-time-col{width:190px}
+.berry-matrix .berry-court-col{width:auto}
+.berry-matrix th:first-child{width:auto;padding-left:16px}
+.berry-matrix th,.berry-matrix td{box-sizing:border-box;padding:8px 10px}
+.berry-matrix thead th{padding:16px 10px}
+.berry-matrix tbody th[scope="row"]{padding-right:16px;font-size:12px;font-variant-numeric:tabular-nums;border-right:1px solid #E4ECE9}
+.berry-matrix .berry-matrix-section th{padding:10px 16px}
+.berry-matrix-slot{min-height:36px;padding:5px 4px;font-size:11px;white-space:nowrap}
+.berry-court-heading{margin-top:20px;padding-top:20px}
+.berry-court-heading h3{margin-bottom:5px}
+@media(max-width:1250px){.berry-booking-layout{grid-template-columns:minmax(0,1fr)}.berry-summary{position:static}.berry-booking-panel{padding:20px}}
+@media(max-width:650px){.berry-booking-panel,.berry-summary{padding:14px}.berry-matrix{min-width:780px}.berry-matrix .berry-time-col{width:165px}.berry-matrix th:first-child{padding-left:10px}.berry-matrix th,.berry-matrix td{padding-inline:6px}}
+
+
+/* Shared action baseline. Preserve specialized navigation, calendar and inline action colors. */
+button { font-family: var(--font-body); }
+button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; }
+button:disabled { cursor: not-allowed; }
+.cf-btn:not(.cf-nav-link):not(.cf-tab):not(.cf-cta-pill):not([class*="berry-mobile"]):not([style]) {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px; min-height: 42px; padding: 10px 16px;
+  border: 1px solid var(--brand-border); border-radius: var(--radius-sm);
+  background: var(--brand-surface); color: var(--brand-ink);
+  font-size: 13px; font-weight: 600; line-height: 1.4;
+  cursor: pointer; text-align: center;
+}
+.cf-btn:not(.cf-nav-link):not(.cf-tab):not(.cf-cta-pill):not([class*="berry-mobile"]):not([style]):not(:disabled):hover {
+  background: var(--brand-secondary); border-color: var(--brand-accent);
+}
+.cf-btn:not(.cf-nav-link):not(.cf-tab):not(.cf-cta-pill):not([class*="berry-mobile"]):not([style]):disabled {
+  opacity: .55; cursor: not-allowed;
+}
+
+/* Explicit action roles and selected account tabs. */
+.cf-btn.cf-action-danger { background:#FFF5F4; color:#9D334A; border:1px solid #E5B9C3; }
+.cf-btn.cf-action-danger:not(:disabled):hover { background:#F8E1E5; border-color:#9D334A; }
+.cf-btn.cf-tab { font:600 13px var(--font-body); min-height:42px; padding:10px 16px; border:1px solid var(--brand-border); border-radius:8px; background:white; color:var(--brand-ink); cursor:pointer; }
+.cf-btn.cf-tab.active { background:var(--brand-accent); border-color:var(--brand-accent); color:white; }
+
+/* Manual GCash checkout */
+.berry-manual-payment{display:grid;gap:10px}
+.berry-manual-refresh,.berry-manual-submit{width:100%;background:var(--brand-primary);color:#fff;padding:11px 14px;border-radius:10px}
+.berry-manual-cancel{width:100%;background:#fff;color:#9b3f52;border:1px solid var(--brand-border);padding:10px 14px;border-radius:10px}
+.berry-manual-card{display:grid;gap:14px;border:1px solid var(--brand-border);border-radius:14px;padding:14px;background:#fff}
+.berry-manual-summary{display:grid;gap:5px}
+.berry-manual-summary>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.berry-manual-summary span{font-size:13px;font-weight:600}
+.berry-manual-summary strong{font-size:20px;color:var(--brand-primary);font-variant-numeric:tabular-nums}
+.berry-manual-summary small{font-size:11px;color:#66716b}
+.berry-manual-account{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:#f7faf6;font-size:12px}
+.berry-manual-account strong{font-variant-numeric:tabular-nums}
+.berry-manual-qr{display:flex;justify-content:center;padding:8px;background:var(--brand-cream);border-radius:12px}
+.berry-manual-qr img{display:block;width:min(100%,190px);height:auto;object-fit:contain;mix-blend-mode:multiply}
+.berry-manual-note{font-size:12px!important;line-height:1.45;color:#59635e!important}
+.berry-manual-field{display:grid;gap:6px;font-size:12px;font-weight:600}
+.berry-manual-field>span{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.berry-manual-field small{font-size:10px;font-weight:400;color:#727b76}
+.berry-file-picker{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;min-height:42px;border:1px solid var(--brand-border);border-radius:10px;background:#fff;overflow:hidden;cursor:pointer}
+.berry-file-button{align-self:stretch;display:flex!important;align-items:center!important;justify-content:center!important;padding:0 14px;background:#f0f6ef;color:var(--brand-ink);font-size:12px!important;font-weight:600}
+.berry-file-name{display:block!important;padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px!important;font-weight:400!important;color:#69736d}
+.berry-file-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.berry-file-input:disabled{cursor:not-allowed}
+@media (min-width:1100px){.berry-checkout{width:460px!important}}
+
+/* Active reservation hierarchy */
+.berry-active-reservation{background:#fff;border:1px solid var(--brand-border);border-radius:14px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere}
+.berry-active-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding-bottom:12px;border-bottom:1px solid #edf2ec}
+.berry-active-head>div{display:grid;gap:4px}
+.berry-active-head>div>strong{color:var(--brand-ink);font-size:15px}
+.berry-active-head span{font-size:12px;color:#68736d}
+.berry-active-amount{font-size:18px;color:var(--brand-primary);white-space:nowrap}
+.berry-active-meta{display:flex;justify-content:space-between;gap:16px;padding:12px 0;font-size:13px}
+.berry-active-meta strong{font-variant-numeric:tabular-nums}
+.berry-active-reference{font-size:11px;color:#717a75;margin-bottom:10px}
+.berry-active-reference summary{cursor:pointer}
+.berry-active-reference span{display:block;margin-top:5px;font-family:monospace;font-size:11px}
+.berry-active-note{font-size:12px!important;color:#6b746f!important;margin-top:8px!important}
+@media (min-width:1100px){
+  .berry-checkout{width:min(520px,38vw)!important}
+  .berry-checkout-body{padding:22px 24px!important}
+  .berry-manual-card{padding:16px 18px}
+}
+@media (max-width:600px){
+  .berry-active-head,.berry-active-meta{display:grid;gap:8px}
+  .berry-active-amount{font-size:16px}
+}
+
+/* Customer account desktop layout */
+.berry-account-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,.8fr);gap:28px;align-items:start;margin-top:26px}
+.berry-account-main,.berry-account-side{min-width:0}
+.berry-account-side{position:sticky;top:92px}
+.berry-account-side .berry-account-section{margin-top:18px!important;padding:16px!important}
+.berry-account-side .berry-account-section h3{font-size:15px;margin:0 0 4px!important}
+.berry-account-side .berry-account-section>p{font-size:12px!important;margin-bottom:12px!important}
+@media(max-width:900px){.berry-account-grid{grid-template-columns:1fr;gap:24px}.berry-account-side{position:static}}
+
+/* Compact account-side history */
+.berry-history-scroll{max-height:285px;overflow-y:auto;padding-right:4px;scrollbar-gutter:stable}
+.berry-account-side>.berry-history-scroll>div,.berry-history-row{min-height:54px}
+.berry-side-history{margin-top:22px;padding-top:18px;border-top:1px solid var(--brand-border)}
+.berry-side-history h3{font-size:18px;margin:0 0 12px}
+.berry-history-row{padding:10px 2px;border-bottom:1px solid #edf1ec}
+.berry-history-row:last-child{border-bottom:0}
+.berry-history-row>div{display:grid;gap:2px}
+.berry-history-row strong{font-size:13px}
+.berry-history-row span,.berry-history-row small,.berry-empty-small{font-size:11px;color:#6e7772}
+.berry-notification-compact{margin-top:22px;padding:14px 0 0;border-top:1px solid var(--brand-border);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.berry-notification-compact h3{font-size:14px;margin:0 0 3px}
+.berry-notification-compact p{font-size:11px;color:#6e7772;margin:0}
+.berry-notification-toggle{display:flex;align-items:center;gap:6px;font-size:11px;cursor:pointer}
+.berry-notification-toggle input{width:18px;height:18px;accent-color:#343d38}
+.berry-notification-compact button{grid-column:2;padding:6px 12px;border-radius:7px;background:#343d38;color:#fff;font-size:11px}
+.berry-notification-compact small{grid-column:1/-1;font-size:10px;color:#6e7772}
+
+/* Verified-email account controls */
+.berry-email-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:12px;color:#6e7772}
+.berry-verified-badge{font-size:10px;padding:3px 7px;border-radius:999px;background:#e8f2e7;color:#31543a}
+.berry-verify-link,.berry-edit-name{padding:3px 8px!important;border-radius:6px!important;font-size:10px!important;border:1px solid var(--brand-border)!important;background:#fff!important;color:var(--brand-primary)!important}
+.berry-verify-notice{display:block;margin-top:5px;font-size:10px;color:#6e7772}
+.berry-name-edit{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.berry-name-edit input{width:min(260px,55vw)}
+.berry-name-edit button{padding:7px 10px;border-radius:7px}
+.berry-notification-compact .berry-verify-small{grid-column:2;padding:5px 9px!important}
+
+/* Focused Strawberry Sage customer account */
+.berry-account-top{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(220px,.9fr) minmax(190px,.65fr);align-items:center;gap:24px;background:var(--brand-surface);border:1px solid var(--brand-border);border-radius:18px;padding:22px 58px 22px 22px;box-shadow:0 8px 28px rgba(40,54,47,.06)}
+.berry-account-profile{display:flex;align-items:center;gap:16px;min-width:0}.berry-account-identity{min-width:0}.berry-account-name-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.berry-account-name-row h1{font-family:var(--font-display);font-size:27px;margin:0;color:var(--brand-ink)}
+.berry-vip-progress{border-left:1px solid var(--brand-border);border-right:1px solid var(--brand-border);padding:4px 24px}.berry-vip-progress>div:first-child{display:flex;justify-content:space-between;gap:12px;font-size:12px}.berry-vip-progress>div:first-child span,.berry-vip-progress small{color:var(--brand-muted);font-size:10px}.berry-vip-track{height:7px;background:#e8ece7;border-radius:99px;margin:10px 0 7px;overflow:hidden}.berry-vip-track i{display:block;width:0;height:100%;background:var(--brand-primary);border-radius:inherit}
+.berry-account-wallet{display:grid;gap:3px}.berry-account-wallet>span{font-size:11px;color:var(--brand-muted)}.berry-account-wallet>strong{font-size:26px;color:var(--brand-ink)}.berry-add-funds{margin-top:8px!important;display:inline-flex!important;justify-content:center;align-items:center;gap:6px;background:var(--brand-primary)!important;color:#fff!important;border-radius:9px!important;padding:9px 14px!important}
+.berry-account-bell-wrap{position:absolute;right:17px;top:17px}.berry-account-bell{position:relative;width:34px;height:34px;border:1px solid var(--brand-border)!important;border-radius:50%!important;background:#fff!important;display:grid!important;place-items:center}.berry-account-bell i{position:absolute;right:5px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--brand-secondary);border:1px solid #fff}.berry-notification-popover{position:absolute;right:0;top:42px;width:280px;z-index:20;background:#fff;border:1px solid var(--brand-border);border-radius:12px;padding:12px;box-shadow:0 14px 36px rgba(30,42,36,.14)}.berry-notification-popover>strong{display:block;padding:3px 5px 9px}.berry-notification-popover button{width:100%;display:flex;justify-content:space-between;gap:10px;background:none;border:0;border-top:1px solid #edf0ec;padding:10px 5px;text-align:left;cursor:pointer}.berry-notification-popover button span{font-size:12px}.berry-notification-popover button small,.berry-notification-popover p{font-size:10px;color:var(--brand-muted)}
+.berry-account-nav{display:grid;grid-template-columns:repeat(6,1fr);margin:18px 0 22px;background:#fff;border:1px solid var(--brand-border);border-radius:12px;overflow:hidden}.berry-account-nav button{padding:11px 8px;background:transparent;border-radius:0;color:var(--brand-text);font-size:12px}.berry-account-nav button.active{background:var(--brand-primary);color:#fff}
+.berry-overview-simple{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(250px,.7fr);gap:20px}.berry-next-booking,.berry-needs-attention,.berry-account-detail{background:#fff;border:1px solid var(--brand-border);border-radius:16px;padding:20px}.berry-next-booking{grid-column:1}.berry-next-booking:only-child{grid-column:1/-1;max-width:780px}.berry-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.berry-section-title>div{display:flex;align-items:center;gap:8px}.berry-section-title h2{font-size:17px;margin:0}.berry-section-title>button{font-size:11px;color:var(--brand-primary);background:none}.berry-next-booking-body{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px;border-radius:12px;background:linear-gradient(135deg,#f3f7f1,#fff)}.berry-next-booking-body>div:first-child{display:grid;gap:3px}.berry-next-booking-body small{font-size:11px;color:var(--brand-muted)}.berry-next-booking-body strong{font-size:21px}.berry-next-booking-body span{font-size:11px;color:var(--brand-muted)}.berry-next-actions{display:flex!important;gap:8px!important}.berry-next-actions button{padding:9px 13px;border:1px solid var(--brand-primary);border-radius:8px;background:#fff;color:var(--brand-primary)}.berry-next-actions .primary{background:var(--brand-primary);color:#fff}.berry-booking-lock{display:flex;align-items:center;gap:5px;font-size:11px!important;color:#93551c!important}
+.berry-needs-attention{background:#fffaf3}.berry-needs-attention p{font-size:12px;margin:8px 0;color:var(--brand-text)}
+.berry-booking-tabs{display:flex;gap:8px;border-bottom:1px solid var(--brand-border);margin-bottom:16px;overflow-x:auto}.berry-account-booking{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #edf0ec;padding:13px 2px}.berry-account-booking>div:first-child{display:grid;gap:4px}.berry-account-booking strong{font-size:13px}.berry-account-booking span{font-size:11px;color:var(--brand-muted)}.berry-account-booking>div:last-child{display:flex;gap:7px}.berry-account-booking button{padding:7px 10px;border:1px solid var(--brand-border);border-radius:7px;background:#fff}.berry-account-policy{font-size:10px;color:var(--brand-muted);margin-top:16px}
+.berry-coming-feature{max-width:620px;background:#f6f8f5;border-radius:12px;padding:18px}.berry-coming-feature strong{font-size:14px}.berry-coming-feature p{font-size:12px;color:var(--brand-muted);line-height:1.5;margin:5px 0 0}
+.berry-detail-balance{font-size:20px}.berry-wallet-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #edf0ec}.berry-wallet-row>div{display:grid;gap:2px}.berry-wallet-row strong{font-size:12px}.berry-wallet-row small{font-size:10px;color:var(--brand-muted)}.berry-wallet-row>span{font-size:13px;font-weight:600}.berry-wallet-row .credit{color:#1e7a4f}.berry-wallet-row .debit{color:#a5382e}
+.berry-activity-line{display:grid;grid-template-columns:12px 1fr;gap:9px;padding:9px 0}.berry-activity-line>i{width:8px;height:8px;border-radius:50%;background:var(--brand-primary);margin-top:5px}.berry-activity-line>div{display:grid;gap:2px}.berry-activity-line strong{font-size:12px}.berry-activity-line span,.berry-activity-line small{font-size:10px;color:var(--brand-muted)}
+.berry-settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.berry-settings-grid>div{padding:14px;border-radius:12px;background:#f7f8f6}.berry-settings-grid h3{font-size:14px;margin:0 0 5px}.berry-settings-grid p{font-size:11px;color:var(--brand-muted)}
+@media(max-width:900px){.berry-account-top{grid-template-columns:1fr;padding-right:22px}.berry-vip-progress{border:0;border-top:1px solid var(--brand-border);border-bottom:1px solid var(--brand-border);padding:16px 0}.berry-account-wallet{padding-right:45px}.berry-account-nav{grid-template-columns:repeat(3,1fr)}.berry-overview-simple{grid-template-columns:1fr}.berry-next-booking,.berry-next-booking:only-child{grid-column:auto;max-width:none}.berry-settings-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.berry-account-page{padding:24px 14px!important}.berry-account-profile{align-items:flex-start}.berry-account-name-row h1{font-size:23px}.berry-account-nav{grid-template-columns:repeat(2,1fr)}.berry-next-booking-body{align-items:flex-start;flex-direction:column}.berry-next-actions{width:100%}.berry-next-actions button{flex:1}.berry-account-booking{align-items:flex-start;flex-direction:column}.berry-settings-grid{gap:12px}}
+
+.berry-header-account{position:relative;display:flex;align-items:center;gap:7px}.berry-header-bell{position:relative!important;width:34px;height:34px;padding:0!important;display:grid!important;place-items:center;background:transparent!important;border-radius:50%!important}.berry-header-bell i{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#e64949;border:1px solid #fff}.berry-header-account .cf-avatar{flex:0 0 auto}
+.berry-account-name-display{display:flex;align-items:center;gap:8px}.berry-member-since{margin-top:7px;font-size:11px;color:var(--brand-muted)}.berry-nav-icon{font-size:17px;line-height:1}.berry-account-nav button{display:flex;align-items:center;justify-content:center;gap:8px}
+.berry-email-line{margin-top:4px}.berry-verified-badge{display:inline-flex;align-items:center;gap:4px}.berry-account-top{background:rgba(255,255,255,.96)}.berry-vip-progress strong,.berry-account-wallet>span{letter-spacing:.01em}
+
+/* Account usability refinement */
+.berry-header-notifications{position:relative}.berry-header-notification-popover{position:absolute;right:-70px;top:42px;width:300px;z-index:60;background:#fff;border:1px solid var(--brand-border);border-radius:12px;padding:14px;box-shadow:0 16px 40px rgba(30,42,36,.16)}.berry-header-notification-popover strong{display:block;font-size:13px;margin-bottom:7px}.berry-header-notification-popover p{font-size:11px;line-height:1.45;color:var(--brand-muted);margin:0 0 10px}.berry-header-notification-popover button{width:100%;padding:8px;border-radius:8px;background:var(--brand-primary);color:#fff;font-size:11px}
+.berry-account-page{box-sizing:border-box}.berry-account-nav{grid-template-columns:repeat(5,1fr);width:100%}.berry-account-detail{width:100%}.berry-history-scroll{max-height:590px!important;overflow-y:auto;padding-right:7px;scrollbar-gutter:stable}.berry-bookings-panel{padding:24px}.berry-bookings-panel .berry-section-title{margin-bottom:10px}.berry-booking-tabs{gap:4px;padding:4px;background:#f5f7f4;border:0;border-radius:11px;margin:0 0 20px}.berry-booking-tabs .cf-tab{flex:1;min-width:130px;border:0!important;border-radius:8px!important;padding:10px 14px!important;background:transparent!important;color:var(--brand-muted)!important}.berry-booking-tabs .cf-tab.active{background:#fff!important;color:var(--brand-primary)!important;box-shadow:0 2px 8px rgba(30,42,36,.08)}
+.berry-account-booking{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:14px;padding:15px 14px;margin:9px 0;border:1px solid #e8ece7!important;border-radius:12px;background:#fff}.berry-account-booking:hover{border-color:#cad8cc!important;box-shadow:0 4px 14px rgba(30,42,36,.05)}.berry-booking-date-icon{width:42px;height:42px;border-radius:10px;display:grid!important;place-items:center;background:#edf5ed;color:var(--brand-primary)}.berry-booking-main{display:grid!important;gap:4px!important}.berry-booking-main strong{font-size:14px}.berry-booking-main span{display:flex;align-items:center;gap:5px;font-size:12px!important;color:var(--brand-text)!important}.berry-booking-main small{font-size:10px;color:var(--brand-muted)}.berry-booking-status{font-size:10px!important;font-weight:600;padding:6px 9px;border-radius:99px;white-space:nowrap}.berry-booking-status.cancelled{background:#f8e9e7;color:#9b4b43}.berry-booking-status.converted{background:#fff3dc;color:#8a631e}.berry-booking-status.completed{background:#e8f4ea;color:#287043}.berry-account-booking>div:last-child:not(.berry-booking-main):not(.berry-booking-date-icon){display:flex;gap:8px}.berry-account-booking>div:last-child button{padding:8px 11px!important;border-radius:8px!important}
+@media(max-width:700px){.berry-account-page{padding:24px 14px!important}.berry-account-nav{grid-template-columns:repeat(2,1fr)}.berry-booking-tabs .cf-tab{min-width:120px}.berry-account-booking{grid-template-columns:42px minmax(0,1fr)}.berry-account-booking>div:last-child,.berry-booking-status{grid-column:1/-1}.berry-header-notification-popover{right:-120px;width:min(300px,calc(100vw - 28px))}}
+
+.berry-bookings-scroll{max-height:720px;overflow-y:auto;padding-right:7px;scrollbar-gutter:stable;overscroll-behavior:contain}
+@media(max-width:700px){.berry-bookings-scroll{max-height:760px}}
+
+.berry-rentals-coming{min-height:calc(100vh - var(--nav-h));padding-top:var(--nav-h);display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,1fr);background:linear-gradient(135deg,#fbf8f2 0%,#fffaf6 55%,#edf2e8 100%);overflow:hidden}
+.berry-rentals-coming-copy{align-self:center;padding:clamp(48px,8vw,120px);max-width:760px}.berry-rental-icon{width:74px;height:74px;border-radius:18px;background:#e8eee0;color:var(--brand-primary);display:grid;place-items:center;font-size:44px;margin-bottom:24px}.berry-rentals-coming h1{font-family:var(--font-display);font-size:clamp(46px,6vw,82px);line-height:1.02;color:#31462d;margin:0 0 28px;letter-spacing:-.035em}.berry-rentals-coming p{font-size:clamp(18px,2vw,27px);line-height:1.45;color:#625d58;max-width:720px}.berry-rental-coming-pill{display:inline-flex;align-items:center;gap:12px;margin-top:24px;padding:14px 24px;border-radius:999px;background:#e9eddf;color:#53664b;font-size:18px}
+.berry-rentals-art{position:relative;min-height:640px;background:radial-gradient(circle at 50% 40%,#fffdf8 0 40%,transparent 70%)}.berry-display-paddle{position:absolute;width:210px;height:300px;border:7px solid #f1eee6;border-radius:72px 72px 56px 56px;box-shadow:0 20px 45px #4c514026}.berry-display-paddle:after{content:"";position:absolute;width:54px;height:190px;background:#252825;left:50%;top:94%;transform:translateX(-50%);border-radius:0 0 22px 22px}.berry-display-paddle-a{background:linear-gradient(160deg,#91a283 0 67%,#dfe5d5 67% 72%,#91a283 72%);left:20%;top:18%;transform:rotate(-7deg)}.berry-display-paddle-b{background:linear-gradient(160deg,#f6f0e6 0 67%,#a9b79b 67% 72%,#f6f0e6 72%);left:50%;top:22%;transform:rotate(8deg);border-color:#252825}.berry-display-ball{position:absolute;left:25%;top:70%;width:92px;height:92px;border-radius:50%;background:#d6e64a;color:#9caf31;font-size:28px;line-height:25px;text-align:center;padding-top:18px;box-sizing:border-box;box-shadow:0 14px 24px #0002}
+.berry-rentals-live{padding:calc(var(--nav-h) + 42px) clamp(20px,4vw,64px) 64px;max-width:1540px;margin:auto}.berry-rentals-live>header h1{font-family:var(--font-display);font-size:38px;margin:0 0 8px;color:var(--brand-primary)}.berry-rentals-live>header p{color:var(--brand-muted);margin-bottom:30px}.berry-rental-live-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;align-items:start}.berry-rental-filter{display:flex;justify-content:space-between;gap:12px;padding:16px 18px;border:1px solid var(--brand-border);border-radius:12px;background:#fff;margin-bottom:18px}.berry-paddle-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.berry-paddle-card{background:#fff;border:1px solid var(--brand-border);border-radius:16px;overflow:hidden;box-shadow:var(--shadow-sm)}.berry-paddle-card>img,.berry-paddle-placeholder{width:100%;height:210px;object-fit:cover;background:#eef0e8;display:grid;place-items:center;color:var(--brand-muted)}.berry-paddle-card-body{padding:16px}.berry-paddle-card h2{font-family:var(--font-display);font-size:20px;margin:3px 0 8px}.berry-paddle-card p{font-size:13px;min-height:38px}.berry-paddle-tags{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}.berry-paddle-tags span{font-size:11px;padding:4px 8px;border-radius:999px;background:#eef1e7}.berry-paddle-stock{font-size:12px;color:#3d754b;margin:8px 0}.berry-paddle-card button,.berry-rental-summary button{width:100%;padding:12px;border-radius:9px;background:var(--brand-primary);color:#fff;font-weight:600}.berry-rental-summary{position:sticky;top:calc(var(--nav-h) + 24px);background:#fff;border:1px solid var(--brand-border);border-radius:16px;padding:24px;box-shadow:var(--shadow-sm)}.berry-rental-summary h2{font-family:var(--font-display);margin-top:0}.berry-rental-summary small{display:block;color:var(--brand-muted);margin-top:12px;line-height:1.5}
+@media(max-width:980px){.berry-rentals-coming{grid-template-columns:1fr}.berry-rentals-coming-copy{padding:48px 24px 24px}.berry-rentals-art{min-height:480px}.berry-rental-live-grid{grid-template-columns:1fr}.berry-rental-summary{position:static}.berry-paddle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.berry-rentals-coming h1{font-size:44px}.berry-rentals-coming p{font-size:17px}.berry-rental-coming-pill{font-size:14px}.berry-rentals-art{min-height:390px}.berry-display-paddle{width:130px;height:190px;border-radius:48px}.berry-display-paddle:after{width:36px;height:120px}.berry-display-ball{width:64px;height:64px;font-size:20px;line-height:17px;padding-top:13px}.berry-paddle-grid{grid-template-columns:1fr}}
+
+/* Paddle rentals — Strawberry Sage refinement */
+.berry-rentals-coming{background:#f8f5ef!important;grid-template-columns:minmax(0,.9fr) minmax(520px,1.1fr)!important}.berry-rentals-coming-copy{padding-right:clamp(30px,5vw,76px)!important}.berry-rentals-kicker{display:block;font-size:11px;letter-spacing:.18em;font-weight:700;color:var(--brand-accent);margin-bottom:18px}.berry-rentals-coming h1{color:var(--brand-primary)!important;font-size:clamp(42px,5.2vw,72px)!important}.berry-rentals-coming p{color:var(--brand-muted)!important;font-size:clamp(17px,1.6vw,22px)!important}.berry-rental-coming-pill{background:#e9eee5!important;color:var(--brand-primary)!important;border:1px solid #d8e0d3}.berry-rentals-photo{margin:0;position:relative;min-height:640px;overflow:hidden;background:#e9eee5}.berry-rentals-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(.82) contrast(.96)}.berry-rentals-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#f8f5ef 0%,transparent 22%,transparent 100%)}.berry-rentals-photo figcaption{position:absolute;z-index:2;right:28px;bottom:26px;background:#fffdf8e8;border:1px solid var(--brand-border);border-radius:999px;padding:9px 14px;font-size:12px;color:var(--brand-primary);backdrop-filter:blur(8px)}
+.berry-rental-admin .berry-hub-heading{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}.berry-rental-admin .berry-hub-heading h2{font-size:28px;margin:0 0 6px;color:var(--brand-primary)}.berry-rental-admin .berry-hub-heading p{margin:0;color:var(--brand-muted)}.berry-rental-add{background:var(--brand-accent)!important;color:#fff!important;border-radius:9px!important;padding:11px 17px!important;font-weight:650}.berry-rental-admin-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0}.berry-rental-admin-metrics>div{background:#fff;border:1px solid var(--brand-border);border-radius:12px;padding:17px}.berry-rental-admin-metrics small,.berry-rental-admin-metrics span{display:block;color:var(--brand-muted);font-size:12px}.berry-rental-admin-metrics strong{display:block;font-size:20px;color:var(--brand-primary);margin:7px 0}.berry-rental-admin-metrics button{background:var(--brand-primary);color:#fff;padding:8px 12px;border-radius:8px}.berry-rental-admin-catalog{background:#fff;border:1px solid var(--brand-border);border-radius:14px;padding:20px}.berry-rental-catalog-head h3{margin:0;color:var(--brand-primary)}.berry-rental-catalog-head p{margin:4px 0 0;color:var(--brand-muted);font-size:13px}.berry-rental-empty{text-align:center;padding:58px 20px}.berry-rental-empty strong{font-size:18px;color:var(--brand-primary)}.berry-rental-empty p{color:var(--brand-muted);max-width:470px;margin:8px auto 18px}.berry-rental-empty button{background:var(--brand-accent);color:#fff;border-radius:8px;padding:10px 15px}.berry-rental-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}.berry-rental-admin-grid article{display:grid;grid-template-columns:78px 1fr auto;gap:14px;align-items:center;border:1px solid var(--brand-border);border-radius:12px;padding:10px}.berry-rental-admin-grid img,.berry-rental-admin-placeholder{width:78px;height:78px;object-fit:cover;border-radius:9px;background:#edf1e9;display:grid;place-items:center;color:var(--brand-muted);font-size:11px}.berry-rental-admin-grid h3{margin:2px 0 4px;font-size:16px}.berry-rental-admin-grid p{margin:0 0 5px;font-size:12px;color:var(--brand-muted)}.berry-rental-admin-grid span{font-size:10px;background:#eee;padding:3px 7px;border-radius:99px}.berry-rental-admin-grid span.is-active{background:#e6f1e7;color:#34603d}
+.berry-rental-modal-backdrop{position:fixed;inset:0;z-index:1000;background:#1d2c276e;display:grid;place-items:center;padding:22px;backdrop-filter:blur(4px)}.berry-rental-modal{width:min(820px,100%);max-height:min(86vh,900px);overflow:auto;background:#fbfaf6;border:1px solid var(--brand-border);border-radius:16px;box-shadow:0 28px 80px #16251f38}.berry-rental-modal-head{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:flex-start;padding:20px 22px 14px;background:#fbfaf6;border-bottom:1px solid var(--brand-border)}.berry-rental-modal-head small{font-size:10px;letter-spacing:.15em;color:var(--brand-accent)}.berry-rental-modal-head h2{margin:4px 0 0;color:var(--brand-primary)}.berry-rental-modal-head>button{font-size:27px;line-height:1;background:none;color:var(--brand-muted)}.berry-rental-modal form{padding:20px 22px 22px}.berry-rental-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.berry-rental-form-three{grid-template-columns:1fr 1fr 1fr}.berry-rental-modal .cf-label{font-size:12px;color:var(--brand-primary);margin-bottom:12px}.berry-rental-modal .cf-input{display:block;width:100%;margin-top:6px;min-height:42px;background:#fff;border-color:var(--brand-border)}.berry-rental-modal textarea.cf-input{min-height:76px;padding:10px;resize:vertical}.berry-rental-active-check{display:flex;gap:10px;align-items:flex-start;background:#eef2e9;border:1px solid #d9e1d4;border-radius:10px;padding:12px;margin-top:2px}.berry-rental-active-check span,.berry-rental-active-check small{display:block}.berry-rental-active-check small{color:var(--brand-muted);margin-top:2px}.berry-rental-modal-actions{position:sticky;bottom:-22px;display:flex;justify-content:flex-end;gap:9px;margin:18px -22px -22px;padding:14px 22px;background:#fbfaf6;border-top:1px solid var(--brand-border)}.berry-rental-modal-actions button{padding:10px 16px;border-radius:8px}.berry-rental-modal-actions button:last-child{background:var(--brand-accent);color:#fff}
+@media(max-width:980px){.berry-rentals-coming{grid-template-columns:1fr!important}.berry-rentals-photo{min-height:430px}.berry-rental-admin-metrics{grid-template-columns:1fr}.berry-rental-admin-grid{grid-template-columns:1fr}}@media(max-width:620px){.berry-rentals-photo{min-height:330px}.berry-rentals-photo:after{background:linear-gradient(180deg,#f8f5ef 0%,transparent 18%)}.berry-rental-admin .berry-hub-heading{flex-direction:column}.berry-rental-add{width:100%}.berry-rental-form-grid,.berry-rental-form-three{grid-template-columns:1fr}.berry-rental-modal-backdrop{padding:8px}.berry-rental-modal{max-height:94vh}}
+
+
+/* Coming-soon reference: preserve the photograph's full vertical extent. */
+.berry-rentals-coming{display:block!important;position:relative!important;isolation:isolate;min-height:50.2vw!important;padding:0!important;background:#f5eee7!important;overflow:hidden!important}
+.berry-rentals-coming-copy{position:relative!important;z-index:5!important;box-sizing:border-box;width:50%!important;max-width:none!important;padding:7.1vw 0 7vw 7.5vw!important}
+.berry-rentals-reference-icon{width:5.9vw;height:5.6vw;border-radius:1.3vw;background:#ead2d2;position:relative;margin-bottom:1.2vw}
+.berry-rentals-reference-icon:before,.berry-rentals-reference-icon:after{content:"";position:absolute;width:28%;height:68%;top:15%;background:linear-gradient(#718060 0 73%,transparent 73% 77%,#46523c 77%);border-radius:45% 45% 15% 15%;clip-path:polygon(0 0,100% 0,100% 73%,62% 73%,62% 100%,38% 100%,38% 73%,0 73%)}
+.berry-rentals-reference-icon:before{left:24%;transform:rotate(35deg)}.berry-rentals-reference-icon:after{right:24%;transform:rotate(-35deg)}
+.berry-rentals-kicker,.berry-rentals-rule{display:none!important}
+.berry-rentals-coming h1{margin:0 0 1.8vw!important;font-size:5.05vw!important;line-height:1.02!important;letter-spacing:-.035em!important}
+.berry-rentals-coming h1 span,.berry-rentals-coming h1 em{display:block!important;color:#293524!important;font-style:normal!important;font-family:var(--font-display)!important}
+.berry-rentals-coming p{max-width:42vw!important;margin:0!important;font-size:1.72vw!important;line-height:1.43!important;color:#49443e!important}
+.berry-rental-coming-pill{display:inline-flex!important;margin-top:2vw!important;padding:1vw 1.8vw!important;border:0!important;border-radius:999px!important;background:#e5e7d6!important;color:#394531!important;font-size:1.4vw!important}
+.berry-rentals-photo{position:absolute!important;inset:0!important;z-index:1!important;min-height:0!important;margin:0!important;background:transparent!important;overflow:hidden!important;pointer-events:none}
+.berry-rentals-photo img{position:absolute!important;inset:auto 0 0 auto!important;width:auto!important;height:100%!important;max-width:none!important;object-fit:contain!important;filter:none!important;mix-blend-mode:normal!important}
+.berry-rentals-photo:before{content:""!important;position:absolute!important;inset:0!important;z-index:2!important;background:linear-gradient(90deg,#f5eee7 0%,#f5eee7 18%,transparent 49%)!important}
+.berry-rentals-coming:before,.berry-rentals-coming:after,.berry-rentals-photo:after{content:""!important;position:absolute!important;pointer-events:none;background:#d5dac5!important;border-radius:50%!important;z-index:3!important}
+.berry-rentals-coming:before{width:32vw!important;height:17vw!important;left:-16vw!important;top:-9vw!important;transform:rotate(-22deg)}
+.berry-rentals-coming:after{width:48vw!important;height:22vw!important;left:-22vw!important;bottom:-15vw!important;transform:rotate(22deg)}
+.berry-rentals-photo:after{width:50vw!important;height:13vw!important;right:-9vw!important;bottom:-9vw!important;left:auto!important;top:auto!important;transform:rotate(-8deg)}
+@media(max-width:700px){.berry-rentals-coming{min-height:0!important;padding-bottom:58vw!important}.berry-rentals-coming-copy{width:100%!important;padding:40px 24px 20px!important}.berry-rentals-reference-icon{width:64px;height:60px;margin-bottom:18px}.berry-rentals-coming h1{font-size:clamp(34px,8vw,54px)!important;margin-bottom:18px!important}.berry-rentals-coming p{font-size:17px!important;max-width:100%!important}.berry-rental-coming-pill{font-size:14px!important;padding:12px 16px!important;margin-top:20px!important}.berry-rentals-photo{top:auto!important;height:60vw!important}.berry-rentals-photo:before{background:linear-gradient(#f5eee7,transparent 20%)!important}}
+
+/* Compact launch controls; keep existing hero artwork and typography. */
+.berry-rentals-coming .berry-launch-subscription{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:16px;max-width:100%}
+.berry-rentals-coming .berry-launch-subscription p{font-size:clamp(13px,1vw,16px)!important;line-height:1.45!important;margin:0!important;max-width:100%!important}
+.berry-rentals-coming .berry-launch-subscription .cf-btn{background:#50664d!important;color:#fff!important;border:1px solid #50664d!important;border-radius:8px!important;min-height:40px;padding:9px 15px!important;font-size:14px!important;font-weight:600;white-space:nowrap}
+.berry-rentals-coming .berry-launch-subscription .cf-btn:focus-visible{outline:2px solid #293524;outline-offset:3px}
+.berry-rentals-coming .berry-launch-subscription .cf-btn:disabled{opacity:.65;cursor:wait}
+@media(min-width:701px){.berry-rentals-coming-copy{padding-top:clamp(28px,3.2vw,72px)!important;padding-bottom:clamp(28px,3vw,64px)!important}}
+@media(max-width:700px){.berry-rentals-coming .berry-launch-subscription{align-items:flex-start;flex-direction:column;margin-top:16px}}
+
+/* Premium editorial rental launch — existing Strawberry Sage tokens. */
+.berry-rental-editorial{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;min-height:100svh;padding:calc(var(--nav-h) + 36px) clamp(24px,7vw,120px) 48px;background:var(--brand-cream);color:var(--brand-ink);overflow:hidden}
+.berry-editorial-copy{position:relative;z-index:2;max-width:690px;padding-right:clamp(0px,2vw,32px)}
+.berry-editorial-kicker{display:inline-block;background:var(--brand-secondary);color:var(--brand-ink);border-radius:999px;padding:9px 18px;font-size:12px;font-weight:600;letter-spacing:.08em;margin-bottom:22px}
+.berry-editorial-copy h1{font-family:var(--font-display);font-size:clamp(40px,5.2vw,88px);font-weight:600;line-height:1.06;letter-spacing:-.045em;margin:0 0 26px;color:var(--brand-ink)}
+.berry-editorial-copy h1 em{font-weight:500;color:var(--brand-primary);font-style:italic}
+.berry-editorial-intro{font-size:clamp(16px,1.4vw,23px);line-height:1.55;max-width:580px;margin-bottom:28px}
+.berry-editorial-art{position:absolute;inset:var(--nav-h) 0 0 48%;margin:0;z-index:0;overflow:hidden;background:#f5eee7}
+.berry-editorial-art img{width:100%;height:100%;object-fit:cover;object-position:right center;display:block}
+.berry-editorial-art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--brand-cream),transparent 22%);pointer-events:none}
+.berry-rental-editorial .berry-launch-subscription{background:var(--brand-secondary);border:1px solid var(--brand-border);border-radius:20px;padding:clamp(18px,2vw,28px);max-width:570px;box-shadow:var(--shadow-sm)}
+.berry-editorial-notify-heading{display:flex;align-items:center;gap:12px;font-size:clamp(17px,1.5vw,23px);color:var(--brand-ink);margin-bottom:12px}
+.berry-editorial-notify-heading svg{flex-shrink:0;color:var(--brand-accent)}
+.berry-editorial-notify-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.berry-editorial-notify-actions p{font-size:14px;line-height:1.5;flex:1 1 190px;margin:0}
+.berry-editorial-notify-actions .cf-btn{background:var(--brand-primary)!important;color:white!important;border:0!important;border-radius:10px!important;padding:12px 18px!important;min-height:44px;font-size:14px!important;font-weight:600;white-space:nowrap}
+.berry-editorial-notify-actions .cf-btn:focus-visible{outline:2px solid var(--brand-ink);outline-offset:3px}
+.berry-editorial-notify-actions .cf-btn:disabled{opacity:.65}
+@media(max-width:800px){.berry-rental-editorial{display:flex;flex-direction:column;align-items:stretch;padding:var(--nav-h) 0 0;min-height:100svh}.berry-editorial-copy{padding:32px 24px;max-width:none;order:2}.berry-editorial-art{position:relative;inset:auto;height:clamp(240px,60vw,430px);order:1}.berry-editorial-art:after{background:linear-gradient(0deg,var(--brand-cream),transparent 18%)}.berry-editorial-copy h1{font-size:clamp(38px,8vw,60px)}}

@@ -1,0 +1,824 @@
+[
+  {
+    "relation": "balance_transactions",
+    "conname": "balance_transactions_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "balance_transactions",
+    "conname": "balance_transactions_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "balance_transactions",
+    "conname": "berry_balance_transaction_type",
+    "definition": "CHECK ((type = ANY (ARRAY['conversion'::text, 'admin_credit'::text, 'admin_deduct'::text, 'booking_payment'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "balance_transactions",
+    "conname": "berry_valid_balance_transactions_amount",
+    "definition": "CHECK (((amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_admin_view_test_accounts",
+    "conname": "berry_admin_view_test_accounts_email_check",
+    "definition": "CHECK (((email = lower(TRIM(BOTH FROM email))) AND ((length(email) >= 3) AND (length(email) <= 254))))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_admin_view_test_accounts",
+    "conname": "berry_admin_view_test_accounts_pkey",
+    "definition": "PRIMARY KEY (email)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_paddle_rentals",
+    "conname": "berry_booking_paddle_rentals_booking_id_fkey",
+    "definition": "FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE RESTRICT",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_paddle_rentals",
+    "conname": "berry_booking_paddle_rentals_damage_fee_charged_check",
+    "definition": "CHECK ((damage_fee_charged >= (0)::numeric))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_paddle_rentals",
+    "conname": "berry_booking_paddle_rentals_paddle_id_fkey",
+    "definition": "FOREIGN KEY (paddle_id) REFERENCES berry_paddles(id) ON DELETE RESTRICT",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_paddle_rentals",
+    "conname": "berry_booking_paddle_rentals_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_paddle_rentals",
+    "conname": "berry_booking_paddle_rentals_quantity_check",
+    "definition": "CHECK ((quantity > 0))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_paddle_rentals",
+    "conname": "berry_booking_paddle_rentals_rental_amount_check",
+    "definition": "CHECK ((rental_amount >= (0)::numeric))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_paddle_rentals",
+    "conname": "berry_booking_paddle_rentals_status_check",
+    "definition": "CHECK ((status = ANY (ARRAY['reserved'::text, 'checked_out'::text, 'returned'::text, 'damaged'::text, 'lost'::text, 'cancelled'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_paddle_rentals",
+    "conname": "berry_booking_paddle_rentals_unit_price_check",
+    "definition": "CHECK ((unit_price >= (0)::numeric))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_paddle_rentals",
+    "conname": "berry_booking_paddle_rentals_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_settings",
+    "conname": "berry_booking_settings_advance_booking_months_check",
+    "definition": "CHECK (((advance_booking_months >= 1) AND (advance_booking_months <= 12)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_settings",
+    "conname": "berry_booking_settings_id_check",
+    "definition": "CHECK ((id = 1))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_settings",
+    "conname": "berry_booking_settings_manual_payment_minutes_check",
+    "definition": "CHECK (((manual_payment_minutes >= 5) AND (manual_payment_minutes <= 60)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_settings",
+    "conname": "berry_booking_settings_mode_check",
+    "definition": "CHECK ((mode = ANY (ARRAY['automatic'::text, 'manual_approval'::text, 'admin_only'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_booking_settings",
+    "conname": "berry_booking_settings_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_customer_admin_audit",
+    "conname": "berry_customer_admin_audit_admin_id_fkey",
+    "definition": "FOREIGN KEY (admin_id) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_customer_admin_audit",
+    "conname": "berry_customer_admin_audit_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_customer_admin_audit",
+    "conname": "berry_customer_admin_audit_reason_check",
+    "definition": "CHECK ((length(btrim(reason)) > 0))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_customer_admin_audit",
+    "conname": "berry_customer_admin_audit_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_customer_restrictions",
+    "conname": "berry_customer_restrictions_pkey",
+    "definition": "PRIMARY KEY (user_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_customer_restrictions",
+    "conname": "berry_customer_restrictions_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_email_verifications",
+    "conname": "berry_email_verifications_pkey",
+    "definition": "PRIMARY KEY (user_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_email_verifications",
+    "conname": "berry_email_verifications_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_capacity_check",
+    "definition": "CHECK ((capacity > 0))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_check",
+    "definition": "CHECK ((end_time > start_time))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_check1",
+    "definition": "CHECK ((((registration_mode = 'paid'::text) AND (fee > (0)::numeric)) OR ((registration_mode <> 'paid'::text) AND (fee = (0)::numeric))))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_check2",
+    "definition": "CHECK (((award_vip AND (vip_points > 0)) OR ((NOT award_vip) AND (vip_points = 0))))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_closure_id_fkey",
+    "definition": "FOREIGN KEY (closure_id) REFERENCES closures(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_closure_id_key",
+    "definition": "UNIQUE (closure_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_court_id_fkey",
+    "definition": "FOREIGN KEY (court_id) REFERENCES courts(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_event_type_check",
+    "definition": "CHECK ((event_type = ANY (ARRAY['open_play'::text, 'tournament'::text, 'coaching_clinic'::text, 'community'::text, 'promotional'::text, 'other'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_fee_check",
+    "definition": "CHECK ((fee >= (0)::numeric))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_registration_mode_check",
+    "definition": "CHECK ((registration_mode = ANY (ARRAY['free'::text, 'paid'::text, 'announcement'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_status_check",
+    "definition": "CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'completed'::text, 'cancelled'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_title_check",
+    "definition": "CHECK (((length(TRIM(BOTH FROM title)) >= 1) AND (length(TRIM(BOTH FROM title)) <= 160)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_events",
+    "conname": "berry_events_vip_points_check",
+    "definition": "CHECK ((vip_points >= 0))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback",
+    "conname": "berry_feedback_attachment_paths_check",
+    "definition": "CHECK ((cardinality(attachment_paths) <= 3))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback",
+    "conname": "berry_feedback_category_check",
+    "definition": "CHECK ((category = ANY (ARRAY['problem'::text, 'suggestion'::text, 'general'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback",
+    "conname": "berry_feedback_email_check",
+    "definition": "CHECK (((email IS NULL) OR (((char_length(email) >= 3) AND (char_length(email) <= 254)) AND (POSITION(('@'::text) IN (email)) > 1))))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback",
+    "conname": "berry_feedback_message_check",
+    "definition": "CHECK (((char_length(btrim(message)) >= 1) AND (char_length(btrim(message)) <= 2000)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback",
+    "conname": "berry_feedback_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback_replies",
+    "conname": "berry_feedback_replies_feedback_id_fkey",
+    "definition": "FOREIGN KEY (feedback_id) REFERENCES berry_feedback(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback_replies",
+    "conname": "berry_feedback_replies_feedback_id_key",
+    "definition": "UNIQUE (feedback_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback_replies",
+    "conname": "berry_feedback_replies_message_check",
+    "definition": "CHECK (((char_length(TRIM(BOTH FROM message)) >= 1) AND (char_length(TRIM(BOTH FROM message)) <= 4000)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback_replies",
+    "conname": "berry_feedback_replies_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback_replies",
+    "conname": "berry_feedback_replies_status_check",
+    "definition": "CHECK ((status = ANY (ARRAY['sending'::text, 'accepted'::text, 'uncertain'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_feedback_upload_limits",
+    "conname": "berry_feedback_upload_limits_pkey",
+    "definition": "PRIMARY KEY (user_id, hour_start)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_confirmation_queue",
+    "conname": "berry_manual_confirmation_queue_booking_id_fkey",
+    "definition": "FOREIGN KEY (booking_id) REFERENCES bookings(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_confirmation_queue",
+    "conname": "berry_manual_confirmation_queue_booking_id_key",
+    "definition": "UNIQUE (booking_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_confirmation_queue",
+    "conname": "berry_manual_confirmation_queue_payment_id_fkey",
+    "definition": "FOREIGN KEY (payment_id) REFERENCES berry_manual_payments(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_confirmation_queue",
+    "conname": "berry_manual_confirmation_queue_pkey",
+    "definition": "PRIMARY KEY (payment_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_confirmation_queue",
+    "conname": "berry_manual_confirmation_queue_status_check",
+    "definition": "CHECK ((status = ANY (ARRAY['pending'::text, 'sending'::text, 'accepted'::text, 'uncertain'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_fee_valid",
+    "definition": "CHECK (((processing_fee >= (0)::numeric) AND (processing_fee < amount)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_amount_check",
+    "definition": "CHECK ((amount > (0)::numeric))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_booking_id_fkey",
+    "definition": "FOREIGN KEY (booking_id) REFERENCES bookings(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_booking_id_key",
+    "definition": "UNIQUE (booking_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_channel_id_fkey",
+    "definition": "FOREIGN KEY (channel_id) REFERENCES berry_payment_channels(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_check",
+    "definition": "CHECK (((status <> 'confirmed'::text) OR (booking_id IS NOT NULL)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_court_id_fkey",
+    "definition": "FOREIGN KEY (court_id) REFERENCES courts(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_hold_group_id_key",
+    "definition": "UNIQUE (hold_group_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_hours_check",
+    "definition": "CHECK ((((cardinality(hours) >= 1) AND (cardinality(hours) <= 3)) AND (array_position(hours, NULL::integer) IS NULL) AND (hours <@ ARRAY[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_reviewed_by_fkey",
+    "definition": "FOREIGN KEY (reviewed_by) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_status_check",
+    "definition": "CHECK ((status = ANY (ARRAY['awaiting_payment'::text, 'awaiting_verification'::text, 'confirmed'::text, 'rejected'::text, 'expired'::text, 'cancelled'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_payments_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_manual_proof_required",
+    "definition": "CHECK (((status <> ALL (ARRAY['awaiting_verification'::text, 'confirmed'::text])) OR ((receipt_path IS NOT NULL) AND (transaction_reference IS NOT NULL) AND (submitted_at IS NOT NULL))))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_valid_berry_manual_payments_amount",
+    "definition": "CHECK (((amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_manual_payments",
+    "conname": "berry_valid_berry_manual_payments_processing_fee",
+    "definition": "CHECK (((processing_fee)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_notification_preferences",
+    "conname": "berry_notification_preferences_pkey",
+    "definition": "PRIMARY KEY (user_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_notification_preferences",
+    "conname": "berry_notification_preferences_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_launch_campaign",
+    "conname": "berry_paddle_launch_campaign_id_check",
+    "definition": "CHECK ((id = 1))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_launch_campaign",
+    "conname": "berry_paddle_launch_campaign_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_launch_delivery",
+    "conname": "berry_paddle_launch_delivery_attempt_count_check",
+    "definition": "CHECK (((attempt_count >= 0) AND (attempt_count <= 3)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_launch_delivery",
+    "conname": "berry_paddle_launch_delivery_pkey",
+    "definition": "PRIMARY KEY (user_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_launch_delivery",
+    "conname": "berry_paddle_launch_delivery_status_check",
+    "definition": "CHECK ((status = ANY (ARRAY['queued'::text, 'sending'::text, 'sent'::text, 'skipped'::text, 'review'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_launch_delivery",
+    "conname": "berry_paddle_launch_delivery_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_launch_subscriptions",
+    "conname": "berry_paddle_launch_subscriptions_pkey",
+    "definition": "PRIMARY KEY (user_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_launch_subscriptions",
+    "conname": "berry_paddle_launch_subscriptions_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_rental_settings",
+    "conname": "berry_paddle_rental_settings_id_check",
+    "definition": "CHECK ((id = 1))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddle_rental_settings",
+    "conname": "berry_paddle_rental_settings_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddles",
+    "conname": "berry_paddles_damage_fee_check",
+    "definition": "CHECK (((damage_fee IS NULL) OR (damage_fee >= (0)::numeric)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddles",
+    "conname": "berry_paddles_name_check",
+    "definition": "CHECK (((char_length(btrim(name)) >= 1) AND (char_length(btrim(name)) <= 120)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddles",
+    "conname": "berry_paddles_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddles",
+    "conname": "berry_paddles_price_check",
+    "definition": "CHECK ((price >= (0)::numeric))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddles",
+    "conname": "berry_paddles_pricing_unit_check",
+    "definition": "CHECK ((pricing_unit = ANY (ARRAY['hour'::text, 'booking'::text, 'session'::text, 'day'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_paddles",
+    "conname": "berry_paddles_quantity_check",
+    "definition": "CHECK ((quantity >= 0))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_payment_channels",
+    "conname": "berry_channel_fee_valid",
+    "definition": "CHECK ((((fee_type = 'none'::text) AND (fee_value = (0)::numeric)) OR ((fee_type = 'fixed'::text) AND ((fee_value >= (0)::numeric) AND (fee_value <= (900)::numeric))) OR ((fee_type = 'percentage'::text) AND ((fee_value >= (0)::numeric) AND (fee_value <= (100)::numeric)))))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_payment_channels",
+    "conname": "berry_payment_channels_account_name_check",
+    "definition": "CHECK ((char_length(account_name) <= 150))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_payment_channels",
+    "conname": "berry_payment_channels_account_number_check",
+    "definition": "CHECK ((char_length(account_number) <= 100))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_payment_channels",
+    "conname": "berry_payment_channels_check",
+    "definition": "CHECK (((NOT enabled) OR (((NULLIF(btrim(account_name), ''::text) IS NOT NULL) OR ((kind = 'gcash'::text) AND (NULLIF(btrim(qr_path), ''::text) IS NOT NULL))) AND ((NULLIF(btrim(account_number), ''::text) IS NOT NULL) OR (NULLIF(btrim(qr_path), ''::text) IS NOT NULL)))))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_payment_channels",
+    "conname": "berry_payment_channels_instructions_check",
+    "definition": "CHECK ((char_length(instructions) <= 2000))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_payment_channels",
+    "conname": "berry_payment_channels_kind_check",
+    "definition": "CHECK ((kind = ANY (ARRAY['gcash'::text, 'maya'::text, 'bank_transfer'::text, 'other'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_payment_channels",
+    "conname": "berry_payment_channels_label_check",
+    "definition": "CHECK (((char_length(btrim(label)) >= 1) AND (char_length(btrim(label)) <= 80)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_payment_channels",
+    "conname": "berry_payment_channels_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_holds",
+    "conname": "berry_hourly_hold",
+    "definition": "CHECK (((EXTRACT(minute FROM start_time) = (0)::numeric) AND (EXTRACT(second FROM start_time) = (0)::numeric) AND (start_time < '23:00:00'::time without time zone)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_holds",
+    "conname": "berry_reservation_holds_court_id_fkey",
+    "definition": "FOREIGN KEY (court_id) REFERENCES courts(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_holds",
+    "conname": "berry_reservation_holds_intent_id_fkey",
+    "definition": "FOREIGN KEY (intent_id) REFERENCES pending_payments(intent_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_holds",
+    "conname": "berry_reservation_holds_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_holds",
+    "conname": "berry_reservation_holds_start_time_check",
+    "definition": "CHECK (((start_time >= '00:00:00'::time without time zone) AND (start_time <= '23:00:00'::time without time zone) AND (EXTRACT(minute FROM start_time) = (0)::numeric) AND (EXTRACT(second FROM start_time) = (0)::numeric)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_holds",
+    "conname": "berry_reservation_holds_state_check",
+    "definition": "CHECK ((state = ANY (ARRAY['held'::text, 'payment_pending'::text, 'confirmed'::text, 'released'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_holds",
+    "conname": "berry_reservation_holds_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_booking_id_fkey",
+    "definition": "FOREIGN KEY (booking_id) REFERENCES bookings(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_booking_id_key",
+    "definition": "UNIQUE (booking_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_check",
+    "definition": "CHECK (((status <> 'approved'::text) OR ((reviewed_at IS NOT NULL) AND (reviewed_by IS NOT NULL) AND (payment_deadline IS NOT NULL))))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_check1",
+    "definition": "CHECK (((status <> 'confirmed'::text) OR (booking_id IS NOT NULL)))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_court_id_fkey",
+    "definition": "FOREIGN KEY (court_id) REFERENCES courts(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_hold_group_id_key",
+    "definition": "UNIQUE (hold_group_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_hours_check",
+    "definition": "CHECK (((array_ndims(hours) = 1) AND ((cardinality(hours) >= 1) AND (cardinality(hours) <= 3)) AND (array_position(hours, NULL::integer) IS NULL) AND (hours <@ ARRAY[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_reviewed_by_fkey",
+    "definition": "FOREIGN KEY (reviewed_by) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_status_check",
+    "definition": "CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text, 'expired'::text, 'cancelled'::text, 'confirmed'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "berry_reservation_requests",
+    "conname": "berry_reservation_requests_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "booking_slots",
+    "conname": "berry_booking_slot_status",
+    "definition": "CHECK ((status = ANY (ARRAY['booked'::text, 'cancelled'::text, 'converted'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "booking_slots",
+    "conname": "berry_hourly_booking_slot",
+    "definition": "CHECK (((EXTRACT(minute FROM start_time) = (0)::numeric) AND (EXTRACT(second FROM start_time) = (0)::numeric) AND ((end_time - start_time) = '01:00:00'::interval)))",
+    "convalidated": true
+  },
+  {
+    "relation": "booking_slots",
+    "conname": "berry_valid_booking_slots_price",
+    "definition": "CHECK ((((price)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])) AND (price >= (0)::numeric)))",
+    "convalidated": true
+  },
+  {
+    "relation": "booking_slots",
+    "conname": "booking_slots_booking_id_fkey",
+    "definition": "FOREIGN KEY (booking_id) REFERENCES bookings(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "booking_slots",
+    "conname": "booking_slots_court_id_fkey",
+    "definition": "FOREIGN KEY (court_id) REFERENCES courts(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "booking_slots",
+    "conname": "booking_slots_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "bookings",
+    "conname": "berry_booking_payment_status",
+    "definition": "CHECK ((payment_status = ANY (ARRAY['paid'::text, 'test_void'::text])))",
+    "convalidated": true
+  },
+  {
+    "relation": "bookings",
+    "conname": "berry_valid_bookings_total_amount",
+    "definition": "CHECK ((((total_amount)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])) AND (total_amount >= (0)::numeric)))",
+    "convalidated": true
+  },
+  {
+    "relation": "bookings",
+    "conname": "bookings_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "bookings",
+    "conname": "bookings_user_id_fkey",
+    "definition": "FOREIGN KEY (user_id) REFERENCES users(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "closures",
+    "conname": "closures_court_id_fkey",
+    "definition": "FOREIGN KEY (court_id) REFERENCES courts(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "closures",
+    "conname": "closures_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "courts",
+    "conname": "courts_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "pending_payments",
+    "conname": "pending_payments_berry_booking_id_fkey",
+    "definition": "FOREIGN KEY (berry_booking_id) REFERENCES bookings(id)",
+    "convalidated": true
+  },
+  {
+    "relation": "pending_payments",
+    "conname": "pending_payments_intent_id_key",
+    "definition": "UNIQUE (intent_id)",
+    "convalidated": true
+  },
+  {
+    "relation": "pending_payments",
+    "conname": "pending_payments_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  },
+  {
+    "relation": "users",
+    "conname": "berry_valid_users_balance",
+    "definition": "CHECK ((((balance)::text <> ALL (ARRAY['NaN'::text, 'Infinity'::text, '-Infinity'::text])) AND (balance >= (0)::numeric)))",
+    "convalidated": true
+  },
+  {
+    "relation": "users",
+    "conname": "users_email_key",
+    "definition": "UNIQUE (email)",
+    "convalidated": true
+  },
+  {
+    "relation": "users",
+    "conname": "users_pkey",
+    "definition": "PRIMARY KEY (id)",
+    "convalidated": true
+  }
+]

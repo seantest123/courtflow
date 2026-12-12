@@ -1,0 +1,247 @@
+[
+  {
+    "tablename": "balance_transactions",
+    "indexname": "balance_transactions_pkey",
+    "indexdef": "CREATE UNIQUE INDEX balance_transactions_pkey ON public.balance_transactions USING btree (id)"
+  },
+  {
+    "tablename": "berry_admin_view_test_accounts",
+    "indexname": "berry_admin_view_test_accounts_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_admin_view_test_accounts_pkey ON public.berry_admin_view_test_accounts USING btree (email)"
+  },
+  {
+    "tablename": "berry_booking_paddle_rentals",
+    "indexname": "berry_booking_paddle_rentals_booking_idx",
+    "indexdef": "CREATE INDEX berry_booking_paddle_rentals_booking_idx ON public.berry_booking_paddle_rentals USING btree (booking_id)"
+  },
+  {
+    "tablename": "berry_booking_paddle_rentals",
+    "indexname": "berry_booking_paddle_rentals_paddle_idx",
+    "indexdef": "CREATE INDEX berry_booking_paddle_rentals_paddle_idx ON public.berry_booking_paddle_rentals USING btree (paddle_id)"
+  },
+  {
+    "tablename": "berry_booking_paddle_rentals",
+    "indexname": "berry_booking_paddle_rentals_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_booking_paddle_rentals_pkey ON public.berry_booking_paddle_rentals USING btree (id)"
+  },
+  {
+    "tablename": "berry_booking_paddle_rentals",
+    "indexname": "berry_booking_paddle_rentals_user_idx",
+    "indexdef": "CREATE INDEX berry_booking_paddle_rentals_user_idx ON public.berry_booking_paddle_rentals USING btree (user_id)"
+  },
+  {
+    "tablename": "berry_booking_settings",
+    "indexname": "berry_booking_settings_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_booking_settings_pkey ON public.berry_booking_settings USING btree (id)"
+  },
+  {
+    "tablename": "berry_customer_admin_audit",
+    "indexname": "berry_customer_admin_audit_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_customer_admin_audit_pkey ON public.berry_customer_admin_audit USING btree (id)"
+  },
+  {
+    "tablename": "berry_customer_restrictions",
+    "indexname": "berry_customer_restrictions_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_customer_restrictions_pkey ON public.berry_customer_restrictions USING btree (user_id)"
+  },
+  {
+    "tablename": "berry_email_verifications",
+    "indexname": "berry_email_verifications_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_email_verifications_pkey ON public.berry_email_verifications USING btree (user_id)"
+  },
+  {
+    "tablename": "berry_events",
+    "indexname": "berry_events_closure_id_key",
+    "indexdef": "CREATE UNIQUE INDEX berry_events_closure_id_key ON public.berry_events USING btree (closure_id)"
+  },
+  {
+    "tablename": "berry_events",
+    "indexname": "berry_events_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_events_pkey ON public.berry_events USING btree (id)"
+  },
+  {
+    "tablename": "berry_feedback",
+    "indexname": "berry_feedback_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_feedback_pkey ON public.berry_feedback USING btree (id)"
+  },
+  {
+    "tablename": "berry_feedback_replies",
+    "indexname": "berry_feedback_replies_feedback_id_key",
+    "indexdef": "CREATE UNIQUE INDEX berry_feedback_replies_feedback_id_key ON public.berry_feedback_replies USING btree (feedback_id)"
+  },
+  {
+    "tablename": "berry_feedback_replies",
+    "indexname": "berry_feedback_replies_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_feedback_replies_pkey ON public.berry_feedback_replies USING btree (id)"
+  },
+  {
+    "tablename": "berry_feedback_upload_limits",
+    "indexname": "berry_feedback_upload_limits_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_feedback_upload_limits_pkey ON public.berry_feedback_upload_limits USING btree (user_id, hour_start)"
+  },
+  {
+    "tablename": "berry_manual_confirmation_queue",
+    "indexname": "berry_manual_confirmation_queue_booking_id_key",
+    "indexdef": "CREATE UNIQUE INDEX berry_manual_confirmation_queue_booking_id_key ON public.berry_manual_confirmation_queue USING btree (booking_id)"
+  },
+  {
+    "tablename": "berry_manual_confirmation_queue",
+    "indexname": "berry_manual_confirmation_queue_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_manual_confirmation_queue_pkey ON public.berry_manual_confirmation_queue USING btree (payment_id)"
+  },
+  {
+    "tablename": "berry_manual_payments",
+    "indexname": "berry_manual_payments_booking_id_key",
+    "indexdef": "CREATE UNIQUE INDEX berry_manual_payments_booking_id_key ON public.berry_manual_payments USING btree (booking_id)"
+  },
+  {
+    "tablename": "berry_manual_payments",
+    "indexname": "berry_manual_payments_hold_group_id_key",
+    "indexdef": "CREATE UNIQUE INDEX berry_manual_payments_hold_group_id_key ON public.berry_manual_payments USING btree (hold_group_id)"
+  },
+  {
+    "tablename": "berry_manual_payments",
+    "indexname": "berry_manual_payments_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_manual_payments_pkey ON public.berry_manual_payments USING btree (id)"
+  },
+  {
+    "tablename": "berry_manual_payments",
+    "indexname": "berry_manual_payments_status_idx",
+    "indexdef": "CREATE INDEX berry_manual_payments_status_idx ON public.berry_manual_payments USING btree (status, payment_deadline)"
+  },
+  {
+    "tablename": "berry_manual_payments",
+    "indexname": "berry_manual_payments_user_idx",
+    "indexdef": "CREATE INDEX berry_manual_payments_user_idx ON public.berry_manual_payments USING btree (user_id, created_at DESC)"
+  },
+  {
+    "tablename": "berry_manual_payments",
+    "indexname": "berry_manual_reference_unique",
+    "indexdef": "CREATE UNIQUE INDEX berry_manual_reference_unique ON public.berry_manual_payments USING btree (channel_id, lower(btrim(transaction_reference))) WHERE ((transaction_reference IS NOT NULL) AND (status = ANY (ARRAY['awaiting_verification'::text, 'confirmed'::text])))"
+  },
+  {
+    "tablename": "berry_notification_preferences",
+    "indexname": "berry_notification_preferences_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_notification_preferences_pkey ON public.berry_notification_preferences USING btree (user_id)"
+  },
+  {
+    "tablename": "berry_paddle_launch_campaign",
+    "indexname": "berry_paddle_launch_campaign_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_paddle_launch_campaign_pkey ON public.berry_paddle_launch_campaign USING btree (id)"
+  },
+  {
+    "tablename": "berry_paddle_launch_delivery",
+    "indexname": "berry_paddle_launch_delivery_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_paddle_launch_delivery_pkey ON public.berry_paddle_launch_delivery USING btree (user_id)"
+  },
+  {
+    "tablename": "berry_paddle_launch_subscriptions",
+    "indexname": "berry_paddle_launch_subscriptions_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_paddle_launch_subscriptions_pkey ON public.berry_paddle_launch_subscriptions USING btree (user_id)"
+  },
+  {
+    "tablename": "berry_paddle_rental_settings",
+    "indexname": "berry_paddle_rental_settings_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_paddle_rental_settings_pkey ON public.berry_paddle_rental_settings USING btree (id)"
+  },
+  {
+    "tablename": "berry_paddles",
+    "indexname": "berry_paddles_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_paddles_pkey ON public.berry_paddles USING btree (id)"
+  },
+  {
+    "tablename": "berry_payment_channels",
+    "indexname": "berry_payment_channels_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_payment_channels_pkey ON public.berry_payment_channels USING btree (id)"
+  },
+  {
+    "tablename": "berry_reservation_holds",
+    "indexname": "berry_hold_expiry_idx",
+    "indexdef": "CREATE INDEX berry_hold_expiry_idx ON public.berry_reservation_holds USING btree (expires_at) WHERE (state = 'held'::text)"
+  },
+  {
+    "tablename": "berry_reservation_holds",
+    "indexname": "berry_hold_group_idx",
+    "indexdef": "CREATE INDEX berry_hold_group_idx ON public.berry_reservation_holds USING btree (group_id)"
+  },
+  {
+    "tablename": "berry_reservation_holds",
+    "indexname": "berry_reservation_holds_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_reservation_holds_pkey ON public.berry_reservation_holds USING btree (id)"
+  },
+  {
+    "tablename": "berry_reservation_holds",
+    "indexname": "berry_unique_held_slot",
+    "indexdef": "CREATE UNIQUE INDEX berry_unique_held_slot ON public.berry_reservation_holds USING btree (court_id, slot_date, start_time) WHERE (state = ANY (ARRAY['held'::text, 'payment_pending'::text]))"
+  },
+  {
+    "tablename": "berry_reservation_requests",
+    "indexname": "berry_requests_status_created_idx",
+    "indexdef": "CREATE INDEX berry_requests_status_created_idx ON public.berry_reservation_requests USING btree (status, created_at)"
+  },
+  {
+    "tablename": "berry_reservation_requests",
+    "indexname": "berry_requests_user_created_idx",
+    "indexdef": "CREATE INDEX berry_requests_user_created_idx ON public.berry_reservation_requests USING btree (user_id, created_at DESC)"
+  },
+  {
+    "tablename": "berry_reservation_requests",
+    "indexname": "berry_reservation_requests_booking_id_key",
+    "indexdef": "CREATE UNIQUE INDEX berry_reservation_requests_booking_id_key ON public.berry_reservation_requests USING btree (booking_id)"
+  },
+  {
+    "tablename": "berry_reservation_requests",
+    "indexname": "berry_reservation_requests_hold_group_id_key",
+    "indexdef": "CREATE UNIQUE INDEX berry_reservation_requests_hold_group_id_key ON public.berry_reservation_requests USING btree (hold_group_id)"
+  },
+  {
+    "tablename": "berry_reservation_requests",
+    "indexname": "berry_reservation_requests_pkey",
+    "indexdef": "CREATE UNIQUE INDEX berry_reservation_requests_pkey ON public.berry_reservation_requests USING btree (id)"
+  },
+  {
+    "tablename": "booking_slots",
+    "indexname": "booking_slots_pkey",
+    "indexdef": "CREATE UNIQUE INDEX booking_slots_pkey ON public.booking_slots USING btree (id)"
+  },
+  {
+    "tablename": "booking_slots",
+    "indexname": "unique_active_booking_slot",
+    "indexdef": "CREATE UNIQUE INDEX unique_active_booking_slot ON public.booking_slots USING btree (court_id, slot_date, start_time) WHERE (status = 'booked'::text)"
+  },
+  {
+    "tablename": "bookings",
+    "indexname": "bookings_pkey",
+    "indexdef": "CREATE UNIQUE INDEX bookings_pkey ON public.bookings USING btree (id)"
+  },
+  {
+    "tablename": "closures",
+    "indexname": "closures_pkey",
+    "indexdef": "CREATE UNIQUE INDEX closures_pkey ON public.closures USING btree (id)"
+  },
+  {
+    "tablename": "courts",
+    "indexname": "courts_pkey",
+    "indexdef": "CREATE UNIQUE INDEX courts_pkey ON public.courts USING btree (id)"
+  },
+  {
+    "tablename": "pending_payments",
+    "indexname": "pending_payments_intent_id_key",
+    "indexdef": "CREATE UNIQUE INDEX pending_payments_intent_id_key ON public.pending_payments USING btree (intent_id)"
+  },
+  {
+    "tablename": "pending_payments",
+    "indexname": "pending_payments_pkey",
+    "indexdef": "CREATE UNIQUE INDEX pending_payments_pkey ON public.pending_payments USING btree (id)"
+  },
+  {
+    "tablename": "users",
+    "indexname": "users_email_key",
+    "indexdef": "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)"
+  },
+  {
+    "tablename": "users",
+    "indexname": "users_pkey",
+    "indexdef": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)"
+  }
+]

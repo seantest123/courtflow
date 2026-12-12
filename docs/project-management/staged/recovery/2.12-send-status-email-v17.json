@@ -1,0 +1,15 @@
+{
+  "slug": "send-status-email",
+  "version": 17,
+  "verify_jwt": false,
+  "files": [
+    {
+      "name": "send-status-email/index.ts",
+      "content": "import { serve } from \"https://deno.land/std@0.168.0/http/server.ts\";\nimport { SMTPClient } from \"https://deno.land/x/denomailer@1.6.0/mod.ts\";\n\nconst corsHeaders = {\n  \"Access-Control-Allow-Origin\": \"*\",\n  \"Access-Control-Allow-Headers\": \"authorization, x-client-info, apikey, content-type\",\n};\n\nserve(async (req) => {\n  if (req.method === \"OPTIONS\") return new Response(\"ok\", { headers: corsHeaders });\n  const { email, name, type, dateLabel, times, newDateLabel, newTimes } = await req.json();\n\n  const isCancel = type === \"cancelled\";\n  const subject = isCancel ? \"Your CourtFlow booking was cancelled\" : \"Your CourtFlow booking was rescheduled\";\n  const bodyHtml = isCancel\n    ? `<p style=\"font-size:14px;color:#3A362E;\">Hi ${name || \"there\"}, your booking on <strong>${dateLabel} &middot; ${times}</strong> has been cancelled.</p>`\n    : `<p style=\"font-size:14px;color:#3A362E;\">Hi ${name || \"there\"}, your booking has been moved.</p>\n       <p style=\"font-size:13px;color:#8A8578;\">Previously: ${dateLabel} &middot; ${times}</p>\n       <p style=\"font-size:15px;font-weight:bold;color:#12100D;\">New time: ${newDateLabel} &middot; ${newTimes}</p>`;\n\n  const html = `<div style=\"font-family:Arial,sans-serif;max-width:480px;margin:0 auto;\">\n    <div style=\"background:#12100D;border-radius:12px;padding:24px;text-align:center;\">\n      <div style=\"color:#B8924A;font-family:Georgia,serif;font-size:20px;\">CourtFlow</div>\n    </div>\n    <div style=\"padding:20px 8px;\">${bodyHtml}</div>\n  </div>`;\n\n  const client = new SMTPClient({\n    connection: {\n      hostname: \"smtp.gmail.com\",\n      port: 465,\n      tls: true,\n      auth: { username: Deno.env.get(\"GMAIL_USER\"), password: Deno.env.get(\"GMAIL_APP_PASSWORD\") },\n    },\n  });\n  await client.send({ from: Deno.env.get(\"GMAIL_USER\"), to: email, subject, content: \"auto\", html });\n  await client.close();\n\n  return new Response(JSON.stringify({ sent: true }), { headers: { ...corsHeaders, \"Content-Type\": \"application/json\" } });\n});"
+    },
+    {
+      "name": "send-status-email/deno.json",
+      "content": "{\n  \"imports\": {\n    \"@supabase/functions-js\": \"jsr:@supabase/functions-js@^2\",\n    \"@supabase/server\": \"npm:@supabase/server@^1\"\n  }\n}\n"
+    }
+  ]
+}

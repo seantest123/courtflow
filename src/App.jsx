@@ -1,14 +1,16 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import {
   Clock, Lock, Check, X, ChevronLeft, ChevronRight, ChevronDown, CreditCard, Calendar,
-  LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera,
+  LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare, Paperclip, Bell, WalletCards, Activity, CircleDollarSign,
 } from "lucide-react";
 import { supabase, supabaseAdmin } from "./supabaseClient";
 
 // Brand + status colors now live as CSS custom properties in index.css
 // (:root) so the palette can be themed from one place. Keys/shape unchanged
 // so nothing that reads COLORS.xxx / STATUS.xxx elsewhere needs to change.
+const MIN_NEW_PASSWORD_LENGTH = 8;
+const NEW_PASSWORD_ERROR = `Password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters.`;
 const COLORS = {
   onyx: "var(--brand-ink)",
   ivory: "var(--brand-cream)",
@@ -19,7 +21,7 @@ const COLORS = {
   gold: "var(--brand-secondary)",
   goldDark: "var(--brand-secondary-dark)",
   pine: "var(--brand-primary)",
-  pineLight: "#E9F4FB",
+  pineLight: "#D8E5D5",
   success: "#1E7A4F",
   successBg: "#E4F1E8",
   danger: "#A5382E",
@@ -41,13 +43,21 @@ const STATUS = {
 };
 
 const COURTS = [
-  { id: "court-1", name: "Court 1", tag: "Outdoor", active: true },
+  { id: "court-1", name: "Court 1", tag: "Covered Court", active: true },
   { id: "court-2", name: "Court 2", tag: "Coming soon", active: false },
   { id: "court-3", name: "Court 3", tag: "Coming soon", active: false },
   { id: "court-4", name: "Court 4", tag: "Coming soon", active: false },
   { id: "court-5", name: "Court 5", tag: "Coming soon", active: false },
 ];
 
+function openingHour(time) {
+  const [h,m=0,s=0]=time.split(":").map(Number);
+  return Math.ceil(h+m/60+s/3600);
+}
+function calendarHours(court, occupied=[]) {
+  const start=openingHour(court.hours_start),end=Math.min(23,Number(court.hours_end.slice(0,2)));
+  return [...new Set([...Array.from({length:Math.max(0,end-start)},(_,i)=>start+i),...occupied.map(b=>Number(b.start_time.slice(0,2)))])].filter(h=>Number.isInteger(h)&&h>=0&&h<=23).sort((a,b)=>a-b);
+}
 function generateSlots(startHour = 6, endHour = 23) {
   const slots = [];
   for (let h = startHour; h < endHour; h++) {
@@ -65,14 +75,19 @@ function formatHourLabel(h) {
 }
 
 const PAYMENT_METHODS = [
-  { id: "qrph", label: "QR Ph (InstaPay)", feePct: 0.02, available: true },
-  { id: "gcash", label: "GCash", feePct: 0.03, available: true },
+  { id: "qrph", label: "QR Ph (InstaPay)", feePct: 0.02, available: false },
+  { id: "gcash", label: "GCash", feePct: 0.03, available: false },
   { id: "maya", label: "Maya", feePct: 0.03, available: false },
   { id: "card", label: "Credit / Debit card", feePct: 0.03125, flatFee: 13.39, available: false },
 ];
 
 function computeTotal(basePrice, method) {
   if (!method) return basePrice;
+  if (method.fee_type) {
+    const value=Number(method.fee_value);
+    const fee=method.fee_type==='fixed'?value:method.fee_type==='percentage'?basePrice*value/100:0;
+    return (Math.round(basePrice*100)+Math.round(fee*100))/100;
+  }
   const withPct = basePrice * (1 + method.feePct);
   const withFlat = withPct + (method.flatFee || 0);
   return Math.round(withFlat);
@@ -102,7 +117,7 @@ function dayOfWeekName(dateStr) {
 }
 
 function todayStr() {
-  return toDateStr(new Date());
+  return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 }
 
 function formatDateLabel(dateStr) {
@@ -196,11 +211,38 @@ function HeroRallyScene() {
       leftEl.style.transform = "translateY(0px)";
       rightEl.style.transform = "scaleX(-1) translateY(0px)";
       ballEl.style.left = "50%";
-      ballEl.style.top = "50%";
+      ballEl.style.top = window.matchMedia("(max-width: 767px) and (orientation: portrait)").matches ? "30%" : "50%";
       ballEl.style.transform = "translate(-50%, -50%)";
       return;
     }
 
+    const portrait = window.matchMedia("(max-width: 767px) and (orientation: portrait)");
+    let mobileFlight = null;
+    let lastPortrait = null;
+    let mobileSize = "";
+    function mobileTick(nowSec, rect) {
+      const w=rect.width,h=rect.height,pw=leftEl.getBoundingClientRect().width,ph=leftEl.getBoundingClientRect().height;
+      if(!w||!h||!pw||!ph)return;
+      const size=w+":"+h;
+      if(size!==mobileSize){mobileFlight=null;mobileSize=size;}
+      const topY=h*.08+8+ph*110/340;
+      const bottomY=h*.92-8-ph*230/340;
+      const xAt=(key,t)=>w/2+paddleY(key,t,w,pw);
+      function launch(key,t){
+        const to=key==="left"?"right":"left",dur=.85+Math.random()*.45;
+        mobileFlight={key,to,t,dur,x0:xAt(key,t),x1:xAt(to,t+dur),arc:w*.10*(Math.random()<.5?-1:1)};
+      }
+      if(!mobileFlight)launch("left",nowSec);
+      for(const [key,el] of [["left",leftEl],["right",rightEl]]){
+        el.style.transform="translateX("+ (xAt(key,nowSec)-w/2-pw/2)+"px)";
+      }
+      const f=mobileFlight,t=Math.min(1,(nowSec-f.t)/f.dur);
+      const y0=f.key==="left"?topY:bottomY,y1=f.to==="left"?topY:bottomY;
+      ballEl.style.left=(f.x0+(f.x1-f.x0)*t+4*f.arc*t*(1-t))+"px";
+      ballEl.style.top=(y0+(y1-y0)*t)+"px";
+      ballEl.style.transform="translate(-50%, -50%) rotate("+t*300+"deg)";
+      if(t>=1)launch(f.to,nowSec);
+    }
     let raf;
     let start = null;
     let flight = null; // { fromKey, toKey, fromX, fromY, toX, toY, dur, t0, arc, jitter }
@@ -253,6 +295,8 @@ function HeroRallyScene() {
       if (start === null) start = ts;
       const nowSec = (ts - start) / 1000;
       const rect = scene.getBoundingClientRect();
+      if(lastPortrait!==portrait.matches){flight=null;mobileFlight=null;leftEl.style.transform="";rightEl.style.transform="";lastPortrait=portrait.matches;}
+      if(portrait.matches){mobileTick(nowSec,rect);raf=requestAnimationFrame(tick);return;}
       const heightPx = rect.height;
       const paddleHeightPx = leftEl.offsetHeight || heightPx * 0.25;
       const centerY = heightPx / 2;
@@ -360,7 +404,7 @@ function getInitials(name) {
 }
 
 function avatarColor(seed) {
-  const palette = ["#4FA8D8", "#FF6B4A", "#1C8FB0", "#B8814A", "#3F5643", "#93551C"];
+  const palette = ["#123C46", "#168C86", "#1C8FB0", "#B8814A", "#3F5643", "#93551C"];
   const s = seed || "?";
   let hash = 0;
   for (let i = 0; i < s.length; i++) hash = s.charCodeAt(i) + ((hash << 5) - hash);
@@ -393,7 +437,7 @@ function Avatar({ name, avatarUrl, size = 44 }) {
 // "avatars" Supabase Storage bucket, then writes the public URL onto the
 // user's own row so it's picked up everywhere profile.avatar_url is read
 // (account page, admin customer cards).
-function AvatarUploader({ name, avatarUrl, userId, onUploaded }) {
+function AvatarUploader({ name, avatarUrl, userId, onUploaded, emailVerified=false }) {
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef(null);
   const size = 84;
@@ -438,9 +482,10 @@ function AvatarUploader({ name, avatarUrl, userId, onUploaded }) {
       <button
         type="button"
         className="cf-btn"
-        onClick={() => inputRef.current?.click()}
-        disabled={uploading}
-        aria-label="Change profile picture"
+        onClick={() => emailVerified&&inputRef.current?.click()}
+        disabled={uploading||!emailVerified}
+        aria-label={emailVerified?"Change profile picture":"Verify your email to change profile picture"}
+        title={emailVerified?"Change profile picture":"Verify your email to unlock profile picture changes"}
         style={{
           position: "absolute", bottom: -2, right: -2, width: 30, height: 30, borderRadius: "50%",
           background: COLORS.onyx, color: COLORS.gold, display: "flex", alignItems: "center", justifyContent: "center",
@@ -552,17 +597,224 @@ function LightningFlash() {
   return <div className="cf-lightning" key={flashSeq} aria-hidden="true" />;
 }
 
+function ManualPaymentResume({paymentId,onCancelled,autoOpen=false}) {
+  const [details,setDetails]=useState(null);
+  const [reference,setReference]=useState("");
+  const [file,setFile]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [submitted,setSubmitted]=useState(false);
+  const lock=useRef(false);
+  async function open(){
+    if(lock.current)return;lock.current=true;setBusy(true);setError("");setDetails(null);
+    try{
+      const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"details",paymentId}});
+      if(error||data?.success!==true)throw new Error("Lookup failed");
+      if(data.reservation?.status!=="awaiting_payment"||!data.reservation.paymentDetails)throw new Error("Reservation unavailable");
+      setDetails(data.reservation);
+    }catch{setError("Unable to retrieve current payment instructions. Refresh your reservation before paying.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  useEffect(()=>{if(autoOpen)open();},[autoOpen,paymentId]);
+  async function submit(){
+    if(lock.current||!file||reference.trim().length<3||!details)return;
+    if(Date.parse(details.payment_deadline)<=Date.now()){setError("Payment deadline passed. If you already transferred funds, contact the court. Do not pay again.");return;}
+    lock.current=true;setBusy(true);setError("");
+    try{
+      const body=new FormData();body.append("paymentId",paymentId);body.append("reference",reference.trim());body.append("file",file);
+      const {data,error}=await supabase.functions.invoke("berry-submit-manual-proof",{body});
+      if(error||data?.success!==true)throw new Error("Submission uncertain");
+      setSubmitted(true);setDetails(null);setFile(null);setReference("");
+    }catch{setError("Submission could not be confirmed. Check your reservation status before retrying. Do not transfer funds again.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function cancelUnpaid(){
+    if(lock.current||submitted)return;
+    if(!window.confirm("Cancel this reservation only if you have NOT transferred any funds. Your reserved court times will be released. Confirm that you have not paid?"))return;
+    lock.current=true;setBusy(true);setError("");
+    try{
+      const {data,error}=await supabase.functions.invoke("berry-cancel-unpaid",{body:{paymentId,noFundsTransferred:true}});
+      if(error||data?.success!==true||data.status!=="cancelled")throw new Error("Cancellation uncertain");
+      onCancelled();
+    }catch{setError("Cancellation could not be confirmed. Refresh your reservation status before retrying.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  if(submitted)return <p role="status">Receipt submitted. Your reservation status will refresh shortly.</p>;
+  const d=details?.paymentDetails;
+  return <div className="berry-manual-payment">
+    <button className="cf-btn berry-manual-refresh" disabled={busy} onClick={open}>{d?"Refresh payment instructions":"Resume payment"}</button>
+    <button className="cf-btn berry-manual-cancel" disabled={busy||!!file||!!reference.trim()} onClick={cancelUnpaid}>Cancel unpaid reservation</button>
+    {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
+    {d&&<div className="berry-manual-card">
+      <div className="berry-manual-summary"><div><span>Pay with {d.label}</span><strong>₱{Number(details.amount).toFixed(2)}</strong></div><small>Court ₱{Number(details.rental_amount ?? details.amount).toFixed(2)} · Fee ₱{Number(details.processing_fee ?? 0).toFixed(2)}</small></div>
+      {(d.accountName||d.accountNumber)&&<div className="berry-manual-account">{d.accountName&&<span>{d.accountName}</span>}{d.accountNumber&&<strong>{d.accountNumber}</strong>}</div>}
+      {d.qrUrl&&<div className="berry-manual-qr"><img src={d.qrUrl} alt="Payment account QR code"/></div>}
+      {d.instructions&&<p style={{whiteSpace:"pre-wrap"}}>{d.instructions}</p>}
+      <p className="berry-manual-note">Transfer the exact amount once. Then enter the transaction reference and upload the receipt. Confirmation happens after staff verifies the funds.</p>
+      <label className="berry-manual-field"><span>Transaction reference</span><input className="cf-input" value={reference} maxLength={100} disabled={busy} onChange={e=>setReference(e.target.value)}/></label>
+      <label className="berry-manual-field"><span>Payment receipt <small>PNG, JPEG or WebP · max 5 MB</small></span><div className="berry-file-picker"><span className="berry-file-button">Upload receipt</span><span className="berry-file-name">{file?.name||"No file selected"}</span><input className="berry-file-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f&&(f.size>5242880||!["image/png","image/jpeg","image/webp"].includes(f.type))){setFile(null);e.target.value="";setError("Choose a supported image up to 5 MB.");}else{setFile(f||null);setError("");}}}/></div></label>
+      <button className="cf-btn berry-manual-submit" disabled={busy||!file||reference.trim().length<3} onClick={submit}>Submit receipt for verification</button>
+    </div>}
+  </div>;
+}
+
+function ManualPaymentHistory(){
+  const [rows,setRows]=useState([]);
+  const [state,setState]=useState("loading");
+  const [refresh,setRefresh]=useState(0);
+  useEffect(()=>{
+    let active=true,pending=false;
+    async function load(){
+      if(pending)return;pending=true;
+      try{
+        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"list"}});
+        if(error||data?.success!==true||!Array.isArray(data.reservations))throw Error("History unavailable");
+        if(active){setRows(data.reservations.filter(r=>["expired","rejected","cancelled"].includes(r.status)));setState("ready");}
+      }catch{if(active)setState("error");}finally{pending=false;}
+    }
+    load();const timer=setInterval(load,15000);
+    return()=>{active=false;clearInterval(timer);};
+  },[refresh]);
+  return <details className="berry-account-section"><summary style={{cursor:"pointer",fontWeight:600}}>Uncompleted payment history</summary>
+    {state==="loading"?<p role="status">Loading payment history…</p>:state==="error"?<p role="alert">Payment history unavailable. <button className="cf-btn" onClick={()=>setRefresh(v=>v+1)}>Retry</button></p>:rows.length===0?<p style={{fontSize:13,color:COLORS.muted,marginTop:12}}>No expired, rejected or cancelled payments among your latest 50 reservations.</p>:rows.map(r=><article key={r.id} style={{borderTop:"1px solid "+COLORS.border,padding:"12px 0",marginTop:8,overflowWrap:"anywhere"}}>
+      <strong>{r.status==="expired"?"Payment deadline expired":r.status==="rejected"?"Payment not verified":"Reservation cancelled"}</strong>
+      <p style={{fontSize:13}}>{new Date(r.slot_date+"T12:00:00+08:00").toLocaleDateString("en-PH",{dateStyle:"medium",timeZone:"Asia/Manila"})} · {r.hours.map(h=>(h%12||12)+":00 "+(h<12?"AM":"PM")).join(", ")} · ₱{Number(r.amount).toFixed(2)}</p>
+      <p style={{fontSize:12,color:COLORS.muted}}>Reservation reference: {r.id}</p>
+    </article>)}
+  </details>;
+}
+
+function ActiveReservations({showEmpty=false,onAvailabilityChanged,autoOpen=false} ) {
+  const [rows,setRows]=useState([]);
+  const [error,setError]=useState(false);
+  const [clock,setClock]=useState(Date.now());
+  const [offset,setOffset]=useState(0);
+  const [loading,setLoading]=useState(true);
+  const paymentSection=useRef(null);
+  useEffect(()=>{if(autoOpen&&rows.some(r=>r.status==="awaiting_payment")&&paymentSection.current)paymentSection.current.scrollIntoView({block:"start",behavior:"smooth"});},[autoOpen,loading]);
+  useEffect(()=>{
+    let active=true, pending=false;
+    async function load(){
+      if(pending)return;pending=true;
+      try{
+        const {data,error}=await supabase.functions.invoke("berry-active-reservations",{body:{}});
+        if(error||data?.success!==true||!Array.isArray(data.reservations))throw new Error("Lookup failed");
+        if(active){setRows(data.reservations);setOffset(Date.parse(data.serverTime)-Date.now());setClock(Date.now());setError(false);}
+      }catch{if(active)setError(true);}
+      finally{pending=false;if(active)setLoading(false);}
+    }
+    load();
+    const poll=setInterval(load,15000);
+    const tick=setInterval(()=>setClock(Date.now()),1000);
+    const visible=()=>{if(document.visibilityState==="visible")load();};
+    window.addEventListener("focus",load);
+    document.addEventListener("visibilitychange",visible);
+    return()=>{active=false;clearInterval(poll);clearInterval(tick);window.removeEventListener("focus",load);document.removeEventListener("visibilitychange",visible);};
+  },[]);
+  const hour=t=>{const h=Number(t.split(":")[0]);return (h%12||12)+":00 "+(h<12?"AM":"PM");};
+  if(loading&&!rows.length)return showEmpty?<p role="status">Checking reservations…</p>:null;
+  if(!rows.length&&!error)return showEmpty?<p style={{fontSize:13,color:COLORS.muted}}>No payments awaiting completion or verification.</p>:null;
+  return <section ref={paymentSection} aria-label="Active reservations" style={{maxWidth:960,margin:"16px auto",padding:showEmpty?0:"0 16px",scrollMarginTop:100}}>
+    {error&&<p role="alert" style={{color:COLORS.danger}}>Unable to refresh your reservation status. Do not make another payment until your status is confirmed.</p>}
+    {rows.map(row=>{
+      const seconds=Math.max(0,Math.ceil((Date.parse(row.expiresAt)-clock-offset)/1000));
+      const awaiting=row.status==="awaiting_payment";
+      return <article key={row.groupId} className="berry-active-reservation">
+        <div className="berry-active-head">
+          <div><strong>{row.status==="awaiting_verification"?"Awaiting payment verification":row.status==="payment_processing"?"Payment processing":awaiting?(seconds?"Unfinished reservation":"Checking expired reservation"):row.status}</strong><span>{new Date(row.date+"T12:00:00+08:00").toLocaleDateString("en-PH",{dateStyle:"medium",timeZone:"Asia/Manila"})} · Court 1</span></div>
+          {row.amount!=null&&<strong className="berry-active-amount">₱{Number(row.amount).toFixed(2)}</strong>}
+        </div>
+        <div className="berry-active-meta"><span>{row.slots.map(t=>hour(t)+" – "+hour(String(Number(t.split(":")[0])+1)+":00")).join(", ")}</span>{awaiting&&<span>Pay within <strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</strong></span>}</div>
+        <details className="berry-active-reference"><summary>Reservation reference</summary><span>{row.groupId}</span></details>
+        {awaiting&&seconds>0&&row.manualPaymentId&&!error&&<ManualPaymentResume key={row.manualPaymentId} paymentId={row.manualPaymentId} autoOpen={autoOpen} onCancelled={()=>{setRows(prev=>prev.filter(r=>r.groupId!==row.groupId));onAvailabilityChanged?.();}} />}
+        <p className="berry-active-note">{row.status==="awaiting_verification"?"Your slots remain reserved while staff verify your payment.":row.status==="payment_processing"?"Please do not pay again while your payment is being checked.":"The original payment deadline stays the same."}</p>
+      </article>;
+    })}
+  </section>;
+}
+
+function PaddleLaunchSubscription({userId,onLogin,onAccount}) {
+  const [state,setState]=useState({owner:null,ready:false,subscribed:false,verified:false,error:""});
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    setState({owner:userId,ready:false,subscribed:false,verified:false,error:""});
+    if(userId) Promise.all([
+      supabase.from("berry_paddle_launch_subscriptions").select("user_id").eq("user_id",userId).maybeSingle(),
+      supabase.rpc("berry_my_email_verified")
+    ]).then(([sub,verification])=>{
+      if(active)setState({owner:userId,ready:!sub.error&&!verification.error,subscribed:!!sub.data,verified:verification.data===true,error:sub.error||verification.error?"Notifications are temporarily unavailable. Please try again later.":""});
+    }).catch(()=>{if(active)setState({owner:userId,ready:false,subscribed:false,verified:false,error:"Notifications are temporarily unavailable."});});
+    return()=>{active=false;};
+  },[userId]);
+  async function changeSubscription(){
+    if(!userId||busy||!state.ready||state.owner!==userId)return;
+    setBusy(true);
+    try{
+      const result=state.subscribed
+        ?await supabase.from("berry_paddle_launch_subscriptions").delete().eq("user_id",userId)
+        :await supabase.from("berry_paddle_launch_subscriptions").insert({user_id:userId});
+      if(result.error&&!(result.error.code==="23505"&&!state.subscribed))throw result.error;
+      setState(prev=>prev.owner===userId?{...prev,subscribed:!state.subscribed,error:""}:prev);
+    }catch{setState(prev=>prev.owner===userId?{...prev,error:"Could not update your subscription. Please try again."}:prev);}
+    finally{setBusy(false);}
+  }
+  return <div className="berry-launch-subscription" aria-live="polite"><div className="berry-editorial-notify-heading"><Bell size={22} aria-hidden="true"/><strong>Get notified when we launch!</strong></div><div className="berry-editorial-notify-actions">
+    {!userId?<><p>Get an email when paddle rentals launch.</p><button type="button" className="cf-btn" onClick={onLogin}>Log in to get notified</button></>:
+      state.owner!==userId||!state.ready?<p>{state.owner===userId&&state.error?state.error:"Checking notification status…"}</p>:
+      state.subscribed?<><p>You're on the list!</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>Unsubscribe</button></>:
+      !state.verified?<><p>Verify your email to get launch updates.</p><button type="button" className="cf-btn" onClick={onAccount}>Verify email</button></>:
+      <><p>Get a one-time email when paddle rentals launch.</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>{busy?"Saving…":"Notify me"}</button></>}
+    {userId&&state.ready&&state.error&&<p role="alert">{state.error}</p>}</div>
+  </div>;
+}
+
+function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized}) {
+  const [settings,setSettings]=useState(null);
+  const [paddles,setPaddles]=useState([]);
+  useEffect(()=>{let active=true;(async()=>{const {data:s}=await supabase.from("berry_paddle_rental_settings").select("*").eq("id",1).single();if(!active)return;setSettings(s||{public_enabled:false});if(s?.public_enabled){const {data}=await supabase.from("berry_paddles").select("*").eq("active",true).order("sort_order").order("name");if(active)setPaddles(data||[]);}})();return()=>{active=false};},[]);
+  if(!settings||!settings.public_enabled)return <main className="berry-rental-editorial">
+    <section className="berry-editorial-copy">
+      <span className="berry-editorial-kicker" style={{background:"transparent",padding:0,display:"inline-flex",alignItems:"center",gap:"clamp(14px,2vw,32px)"}}><span>THE BERRY SMASH</span><span aria-hidden="true" style={{fontSize:"20px",lineHeight:1}}>•</span><span>EQUIPMENTS</span></span>
+      <h1>Paddle Rentals<br/><em>Coming Soon</em></h1>
+      <p className="berry-editorial-intro">{settings?.coming_soon_message||"You’ll soon be able to add paddles to your court booking, making it easier to gear up and play without bringing your own."}</p>
+      {!adminViewAuthorized&&<PaddleLaunchSubscription userId={userId} onLogin={onLogin} onAccount={onAccount}/>}
+    </section>
+    <figure className="berry-editorial-art"><img src="/paddle-rentals-editorial-hd.webp" alt="Sage and cream pickleball paddles with a pickleball"/></figure>
+  </main>;
+  return <main className="berry-rentals-live"><header><span className="berry-rentals-kicker">THE BERRY SMASH · EQUIPMENT</span><h1>Paddle Rentals</h1><p>Choose a game-ready paddle and add it to an eligible court booking.</p></header><div className="berry-rental-live-grid"><section><div className="berry-rental-filter"><strong>Available paddles</strong><span>{paddles.length} prepared</span></div><div className="berry-paddle-grid">{paddles.map(p=><article key={p.id} className="berry-paddle-card">{p.image_url?<img src={p.image_url} alt={p.name}/>:<div className="berry-paddle-placeholder">Add product photo</div>}<div className="berry-paddle-card-body"><small>{p.brand||"The Berry Smash"}</small><h2>{p.name}</h2><p>{p.description||"Game-ready rental paddle."}</p><div className="berry-paddle-tags">{(p.play_style||[]).map(t=><span key={t}>{t}</span>)}</div><strong>₱{Number(p.price).toFixed(0)} / {p.pricing_unit}</strong><div className="berry-paddle-stock">{p.quantity} available</div><button className="cf-btn" disabled>+ Add to Booking</button></div></article>)}</div></section><aside className="berry-rental-summary"><h2>Rental summary</h2><p>Select your court schedule first. Paddle checkout will appear here when rental add-ons are enabled.</p><button className="cf-btn" onClick={onBook}>Book a Court</button></aside></div></main>;
+}
+
 function CustomerApp() {
   const [view, setView] = useState("home");
   const [panelOpen, setPanelOpen] = useState(false);
   const [step, setStep] = useState("details");
   const [loggedIn, setLoggedIn] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const sessionIdentity = useRef({ id: null, generation: 0 });
+  function syncSessionIdentity(id) {
+    if (sessionIdentity.current.id !== id) {
+      sessionIdentity.current = { id, generation: sessionIdentity.current.generation + 1 };
+      setProfile({ name: "", email: "", phone: "", balance: 0, avatar_url: null });
+      setBookings([]);
+    }
+  }
+  const [restriction,setRestriction]=useState(null);
+  const [adminViewAuthorized,setAdminViewAuthorized]=useState(false);
+  const [adminViewToken,setAdminViewToken]=useState(null);
+  useEffect(()=>{let active=true;async function verifyAdminView(){const {data:{user},error}=await supabaseAdmin.auth.getUser();if(error||!user){if(active){setAdminViewAuthorized(false);setAdminViewToken(null);}return;}const {data:row,error:rowError}=await supabaseAdmin.from("users").select("is_admin").eq("id",user.id).single();const {data:sessionData}=await supabaseAdmin.auth.getSession();if(active){const ok=!rowError&&row?.is_admin===true&&!!sessionData.session?.access_token;setAdminViewAuthorized(ok);setAdminViewToken(ok?sessionData.session.access_token:null);}}verifyAdminView();const {data:listener}=supabaseAdmin.auth.onAuthStateChange(()=>verifyAdminView());return()=>{active=false;listener.subscription.unsubscribe();};},[]);
+  useEffect(()=>{if(!currentUserId){setRestriction(null);return;}let active=true;async function refresh(){const {data,error}=await supabase.rpc("berry_my_restriction_status");if(active)setRestriction(error||!data?null:{...data,userId:currentUserId});}refresh();window.addEventListener("focus",refresh);const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};},[currentUserId]);
+  const restrictionReady=restriction?.userId===currentUserId&&!!restriction;
+  useEffect(()=>{if(restrictionReady&&restriction.balance_frozen)setPayment(p=>p==="balance"?null:p);},[restrictionReady,restriction?.balance_frozen]);
+  const bookingRestricted=loggedIn&&(!restrictionReady||restriction.banned||new Date(restriction.suspended_until)>new Date());
+  const restrictionMessage=!restrictionReady?"Checking booking access. If this persists, refresh the page.":restriction.banned?"Your account is not permitted to make new reservations. Please contact the court for assistance.":"Your booking access is temporarily suspended until "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila"})+". Please contact the court for assistance.";
   const [profile, setProfile] = useState({ name: "", email: "", phone: "", balance: 0 });
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [headerNotificationsOpen, setHeaderNotificationsOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [courtId, setCourtId] = useState(null);
-  const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: "active" });
+  const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: "active", hourly_rate: 300 });
   const [bookingError, setBookingError] = useState("");
   const [qrInfo, setQrInfo] = useState(null);
   const [showLogin, setShowLogin] = useState(false);
@@ -594,6 +846,7 @@ function CustomerApp() {
   const [myHours, setMyHours] = useState([]);
   const [selected, setSelected] = useState([]);
   const [holdSeconds, setHoldSeconds] = useState(900);
+  const [holdDeadline, setHoldDeadline] = useState(null);
 
   const [payment, setPayment] = useState(null);
   const [agree1, setAgree1] = useState(false);
@@ -606,13 +859,49 @@ function CustomerApp() {
   const [myTab, setMyTab] = useState("upcoming");
   const [rescheduleId, setRescheduleId] = useState(null);
 
-  const basePrice = selected.length * 300;
-  const selectedMethod = PAYMENT_METHODS.find((m) => m.id === payment) || null;
+  const [customerMode,setCustomerMode]=useState(null);
+  const [advanceMonths,setAdvanceMonths]=useState(null);
+  const maxBookingDate=advanceMonths===null?null:addMonths(todayStr(),advanceMonths);
+  useEffect(()=>{
+    let active=true;
+    async function refresh(){try{const {data,error}=await supabase.from("berry_booking_settings").select("advance_booking_months").eq("id",1).single();if(active)setAdvanceMonths(!error&&Number.isInteger(data?.advance_booking_months)?data.advance_booking_months:null);}catch{if(active)setAdvanceMonths(null);}}
+    refresh();window.addEventListener("focus",refresh);const timer=setInterval(refresh,30000);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};
+  },[]);
+  useEffect(()=>{if(maxBookingDate&&selectedDate>maxBookingDate){setSelectedDate(todayStr());setSelected([]);}},[maxBookingDate,selectedDate]);
+  const [manualMethods,setManualMethods]=useState([]);
+  const [modeError,setModeError]=useState(false);
+  const [manualStarting,setManualStarting]=useState(false);
+  const [recoveryVersion,setRecoveryVersion]=useState(0);
+  const [autoOpenManual,setAutoOpenManual]=useState(false);
+  const [checkoutManualPaymentId,setCheckoutManualPaymentId]=useState(null);
+  const manualLock=useRef(false);
+  useEffect(()=>{
+    let active=true;
+    setCustomerMode(null);setManualMethods([]);setModeError(false);
+    async function load(){
+      try{
+        const {data,error}=await supabase.from("berry_booking_settings").select("mode").eq("id",1).single();
+        if(error||!["automatic","manual_approval","admin_only"].includes(data?.mode))throw new Error("Settings unavailable");
+        let methods=[];
+        if(data.mode==="manual_approval"&&currentUserId){
+          const result=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"methods"}});
+          if(result.error||result.data?.success!==true)throw new Error("Methods unavailable");
+          methods=result.data.methods||[];
+        }
+        if(active){setCustomerMode(data.mode);setManualMethods(methods);setPayment(null);}
+      }catch{if(active)setModeError(true);}
+    }
+    load();return()=>{active=false;};
+  },[currentUserId,panelOpen]);
+  const basePrice = Math.round(selected.length * Number(courtSettings.hourly_rate ?? 300) * 100) / 100;
+  const selectedMethod = payment==="balance"?{id:"balance",feePct:0,isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
   const holdActive = selected.length > 0 && step !== "confirm";
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
+      syncSessionIdentity(data.session?.user.id ?? null);
       if (data.session) {
         setLoggedIn(true);
         setCurrentUserId(data.session.user.id);
@@ -620,6 +909,7 @@ function CustomerApp() {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncSessionIdentity(session?.user.id ?? null);
       if (session) {
         setLoggedIn(true);
         setCurrentUserId(session.user.id);
@@ -633,12 +923,14 @@ function CustomerApp() {
   }, []);
 
   async function reloadProfile() {
-    if (!currentUserId) return;
+    const identity = sessionIdentity.current;
+    if (!currentUserId || identity.id !== currentUserId) return;
     const { data, error } = await supabase
       .from("users")
       .select("name, email, phone, balance, avatar_url")
       .eq("id", currentUserId)
       .single();
+    if (sessionIdentity.current !== identity) return;
     if (data) setProfile(data);
     if (error) console.error("Could not load profile:", error.message);
   }
@@ -654,13 +946,13 @@ function CustomerApp() {
   useEffect(() => {
     supabase
       .from("courts")
-      .select("id, hours_start, hours_end, status")
+      .select("*")
       .limit(1)
       .single()
       .then(({ data, error }) => {
         if (data) {
           setCourtId(data.id);
-          setCourtSettings({ hours_start: data.hours_start, hours_end: data.hours_end, status: data.status });
+          setCourtSettings({ hours_start: data.hours_start, hours_end: data.hours_end, status: data.status, hourly_rate: Number(data.hourly_rate ?? 300) });
         }
         if (error) console.error("Could not load court:", error.message);
       });
@@ -675,12 +967,16 @@ function CustomerApp() {
   }, [currentUserId]);
 
   async function loadMyBookings() {
+    const identity = sessionIdentity.current;
+    if (!currentUserId || identity.id !== currentUserId) return;
     const { data, error } = await supabase
       .from("booking_slots")
       .select("id, slot_date, start_time, end_time, price, status, bookings!inner(user_id)")
       .eq("bookings.user_id", currentUserId)
-      .eq("status", "booked")
-      .order("slot_date", { ascending: true });
+      .in("status", ["booked", "cancelled", "converted"])
+      .order("slot_date", { ascending: true })
+      .order("start_time", { ascending: true })
+      .order("id", { ascending: true });
 
     if (error) {
       console.error("Could not load bookings:", error.message);
@@ -689,31 +985,38 @@ function CustomerApp() {
 
     const now = new Date();
     const mapped = data.map((row) => {
-      const start = new Date(`${row.slot_date}T${row.start_time}`);
+      const start = new Date(`${row.slot_date}T${row.start_time}+08:00`);
       const hoursUntil = (start - now) / (1000 * 60 * 60);
       return {
         id: row.id,
-        dateLabel: start.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-        timeLabel: `${row.start_time.slice(0, 5)} - ${row.end_time.slice(0, 5)}`,
+        status: row.status,
+        startAt: start.getTime(),
+        dateLabel: start.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" }),
+        timeLabel: `${formatHourLabel(Number(row.start_time.slice(0, 2)))} – ${formatHourLabel(Number(row.end_time.slice(0, 2)))}`,
         price: row.price,
         hoursUntil,
       };
     });
-    setBookings(mapped);
+    if (sessionIdentity.current === identity) setBookings(mapped);
   }
 
   useEffect(() => {
     if (!courtId) return;
-    loadAvailability(selectedDate);
-  }, [selectedDate, courtId]);
+    const refresh = () => {
+      if (document.visibilityState === "visible") loadAvailability(selectedDate);
+    };
+    refresh();
+    const timer = setInterval(refresh, 10000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [selectedDate, courtId, currentUserId]);
 
   async function loadAvailability(dateStr) {
     const { data, error } = await supabase
-      .from("booking_slots")
-      .select("start_time, bookings!inner(user_id)")
-      .eq("court_id", courtId)
-      .eq("slot_date", dateStr)
-      .eq("status", "booked");
+      .rpc("berry_calendar_availability", { p_court: courtId, p_date: dateStr });
 
     if (error) {
       console.error("Could not load availability:", error.message);
@@ -724,7 +1027,7 @@ function CustomerApp() {
     data.forEach((r) => {
       const hour = parseInt(r.start_time.slice(0, 2), 10);
       all.push(hour);
-      if (currentUserId && r.bookings.user_id === currentUserId) mine.push(hour);
+      if (r.is_mine) mine.push(hour);
     });
     setBookedHours(all);
     setMyHours(mine);
@@ -746,14 +1049,15 @@ function CustomerApp() {
         setDayClosure({ fullDay: true, reason: fullDayRow.reason, partialHours: new Set() });
       } else {
         const partialHours = new Set();
+        const hourReasons = {};
         const reasons = [];
         closureRows.forEach((c) => {
           const startH = parseInt(c.start_time.slice(0, 2), 10);
           const endH = parseInt(c.end_time.slice(0, 2), 10);
-          for (let h = startH; h < endH; h++) partialHours.add(h);
+          for (let h = startH; h < endH; h++) {partialHours.add(h);hourReasons[h]=hourReasons[h]?hourReasons[h]+" / "+c.reason:c.reason;}
           reasons.push(c.reason);
         });
-        setDayClosure({ fullDay: false, reason: reasons.join("; "), partialHours });
+        setDayClosure({ fullDay: false, reason: reasons.join("; "), partialHours, hourReasons });
       }
     }
   }
@@ -761,16 +1065,17 @@ function CustomerApp() {
   useEffect(() => {
     if (!holdActive) return;
     const t = setInterval(() => {
-      setHoldSeconds((s) => (s > 0 ? s - 1 : 0));
+      setHoldSeconds((s) => holdDeadline ? Math.max(0, Math.ceil((holdDeadline - Date.now()) / 1000)) : Math.max(0, s - 1));
     }, 1000);
     return () => clearInterval(t);
-  }, [holdActive]);
+  }, [holdActive, holdDeadline]);
 
   function resetSelection() {
     setPanelOpen(false);
     setStep("details");
     setSelected([]);
     setHoldSeconds(900);
+    setHoldDeadline(null);
     setPayment(null);
     setAgree1(false);
     setAgree2(false);
@@ -778,6 +1083,7 @@ function CustomerApp() {
   }
 
   function toggleSlot(slot) {
+    if(bookingRestricted||!maxBookingDate||selectedDate>maxBookingDate)return;
     if (dayClosure?.fullDay) return;
     if (dayClosure?.partialHours?.has(slot.hour)) return;
     if (selectedDate < todayStr()) return;
@@ -794,6 +1100,7 @@ function CustomerApp() {
   }
 
   function handleBookNow() {
+    if(bookingRestricted||!maxBookingDate||selectedDate>maxBookingDate)return;
     if (selected.length === 0) return;
     if (!loggedIn) {
       setShowLogin(true);
@@ -821,11 +1128,28 @@ function CustomerApp() {
     setForgotSent(true);
   }
 
+  async function approvedTestEmail(email) {
+    if(courtSettings.status!=="maintenance_booking")return true;
+    if(!adminViewAuthorized)return false;
+    const {data,error}=await supabaseAdmin.from("berry_admin_view_test_accounts").select("email").eq("email",String(email||"").trim().toLowerCase()).maybeSingle();
+    return !error&&!!data;
+  }
+  useEffect(()=>{
+    if(courtSettings.status!=="maintenance_booking"||!adminViewAuthorized||!currentUserId)return;
+    let active=true;
+    async function verify(){
+      const {data,error}=await supabase.auth.getUser();
+      const allowed=!error&&data?.user?.email_confirmed_at&&await approvedTestEmail(data.user.email);
+      if(active&&!allowed){await supabase.auth.signOut({scope:"local"});setLoggedIn(false);setCurrentUserId(null);setView("home");setPanelOpen(false);setAuthError("This customer account is not approved for Admin View.");}
+    }
+    verify();window.addEventListener("focus",verify);const timer=setInterval(verify,15000);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",verify);};
+  },[courtSettings.status,adminViewAuthorized,currentUserId]);
   async function handleLoginSubmit(e) {
     e.preventDefault();
     setAuthError("");
     setAuthLoading(true);
-
+    if(!(await approvedTestEmail(authEmail))){setAuthLoading(false);setAuthError("This customer account is not approved for Admin View.");return;}
     if (authMode === "login") {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: authEmail,
@@ -835,6 +1159,9 @@ function CustomerApp() {
         setAuthLoading(false);
         setAuthError(error.message);
         return;
+      }
+      if(courtSettings.status==="maintenance_booking"&&(!data.user?.email_confirmed_at||!(await approvedTestEmail(data.user.email)))){
+        await supabase.auth.signOut({scope:"local"});setAuthLoading(false);setAuthError("This customer account is not approved for Admin View.");return;
       }
       const { data: profileData } = await supabase
         .from("users")
@@ -856,6 +1183,11 @@ function CustomerApp() {
         setPanelOpen(true);
       }
     } else {
+      if (authPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+        setAuthLoading(false);
+        setAuthError(NEW_PASSWORD_ERROR);
+        return;
+      }
       const { data, error } = await supabase.auth.signUp({
         email: authEmail,
         password: authPassword,
@@ -864,6 +1196,10 @@ function CustomerApp() {
       setAuthLoading(false);
       if (error) {
         setAuthError(error.message);
+        return;
+      }
+      if (!data.session || !data.user) {
+        setAuthError("Check your email for any required confirmation, then sign in.");
         return;
       }
       setLoggedIn(true);
@@ -912,11 +1248,12 @@ function CustomerApp() {
       setMemberError("Passwords do not match.");
       return;
     }
-    if (memberPassword.length < 6) {
-      setMemberError("Password must be at least 6 characters.");
+    if (memberPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+      setMemberError(NEW_PASSWORD_ERROR);
       return;
     }
 
+    if(!(await approvedTestEmail(memberEmail))){setMemberError("This email is not approved for Admin View.");return;}
     setMemberLoading(true);
     const fullName = `${memberFirstName} ${memberLastName}`.trim();
     const { data, error } = await supabase.auth.signUp({
@@ -937,6 +1274,10 @@ function CustomerApp() {
       return;
     }
 
+    if (!data.session || !data.user) {
+      setMemberError("Check your email for any required confirmation, then sign in.");
+      return;
+    }
     setLoggedIn(true);
     setCurrentUserId(data.user.id);
     setProfile({ name: memberPreferredName || fullName, email: memberEmail, phone: "", avatar_url: null });
@@ -947,11 +1288,14 @@ function CustomerApp() {
   }
 
   async function callFinalize(intentId) {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Sign in required");
     const res = await fetch(
-      "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking",
+      "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking-v2",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}) },
         body: JSON.stringify({ intentId }),
       }
     );
@@ -966,14 +1310,14 @@ function CustomerApp() {
       } catch (err) {
         return;
       }
-      if (result.status === "completed") {
+      if (result.success === true) {
         clearInterval(interval);
         await loadMyBookings();
         await loadAvailability(slotDate);
         setStep("confirm");
       } else if (result.status === "error" || result.status === "not_found") {
         clearInterval(interval);
-        setBookingError(result.message || "Something went wrong confirming your payment.");
+        setBookingError(result.error || result.message || "Payment is not confirmed yet. Check My bookings before retrying.");
         setStep("details");
       }
     }, 4000);
@@ -981,13 +1325,32 @@ function CustomerApp() {
 
   async function handleConfirm() {
     setBookingError("");
+    if(bookingRestricted){setBookingError(restrictionMessage);return;}
+    if(payment==="balance"&&restriction?.balance_frozen){setBookingError("Your account balance is currently frozen. Please contact the court.");return;}
 
     if (!currentUserId || !courtId) {
       setBookingError("Could not identify your account or the court. Please refresh and try again.");
       return;
     }
 
+    if (!customerMode || customerMode==="admin_only") {setBookingError("Online booking is currently unavailable.");return;}
+    if (customerMode==="manual_approval" && payment!=="balance") {
+      if(manualLock.current)return;
+      if(!manualMethods.some(m=>m.id===payment)){setBookingError("Select a payment method.");return;}
+      manualLock.current=true;setManualStarting(true);
+      try{
+        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice},headers:adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}});
+        if(error||data?.success!==true)throw new Error("Reservation uncertain");
+        setCheckoutManualPaymentId(data.reservation?.id||data.paymentId||null);setAutoOpenManual(false);setStep("manual");setPanelOpen(true);setHoldDeadline(null);setRecoveryVersion(v=>v+1);
+        await loadAvailability(selectedDate);
+      }catch{setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Close this panel and check your active reservations before retrying.");}
+      finally{manualLock.current=false;setManualStarting(false);}
+      return;
+    }
     if (payment === "balance") {
+      if(manualLock.current)return;
+      manualLock.current=true;setManualStarting(true);
+      try {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       let result;
@@ -996,7 +1359,7 @@ function CustomerApp() {
           "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/pay-with-balance",
           {
             method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}) },
             body: JSON.stringify({
               courtId,
               slotDate: selectedDate,
@@ -1006,8 +1369,15 @@ function CustomerApp() {
           }
         );
         result = await res.json();
+        if(res.status===400&&result.error==="Payment price changed"){
+          const {data:latest}=await supabase.from("courts").select("*").eq("id",courtId).single();
+          if(latest)setCourtSettings({hours_start:latest.hours_start,hours_end:latest.hours_end,status:latest.status,hourly_rate:Number(latest.hourly_rate??300)});
+          setBookingError("The hourly rate has changed. Review the updated total before trying again.");
+          return;
+        }
+        if(!res.ok||result.success!==true)throw new Error("Balance payment not confirmed");
       } catch (err) {
-        setBookingError("Could not reach the server. Please try again.");
+        setBookingError("Balance payment could not be confirmed. Check your bookings and balance before retrying.");
         return;
       }
       if (result.error) {
@@ -1019,6 +1389,12 @@ function CustomerApp() {
       await reloadProfile();
       setStep("confirm");
       return;
+      } finally {manualLock.current=false;setManualStarting(false);}
+    }
+
+    if (!PAYMENT_METHODS.some((m) => m.id === payment && m.available)) {
+      setBookingError("Online payments are temporarily unavailable.");
+      return;
     }
 
     const pmType = PAYMONGO_TYPE[payment];
@@ -1027,20 +1403,18 @@ function CustomerApp() {
       return;
     }
 
-    const returnUrl = `${window.location.origin}/payment-return`;
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (!token) { setBookingError("Please sign in again."); return; }
 
     let result;
     try {
       const res = await fetch(
-        "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/create-payment",
+        "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/create-payment-v2",
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({
-            amount: totalPrice,
-            paymentMethodType: pmType,
-            returnUrl,
-            userId: currentUserId,
             courtId,
             slotDate: selectedDate,
             slots: selected.map((s) => ({ hour: s.hour })),
@@ -1055,6 +1429,9 @@ function CustomerApp() {
       return;
     }
 
+    if (result.error || !result.intentId) { setBookingError(result.error || "Payment could not start."); return; }
+    sessionStorage.setItem("cf_pending_intent", result.intentId);
+    if (result.expiresAt) { setHoldDeadline(Date.parse(result.expiresAt)); setHoldSeconds(Math.max(0, Math.ceil((Date.parse(result.expiresAt)-Date.now())/1000))); }
     const nextAction = result.nextAction;
 
     if (nextAction?.type === "redirect" && nextAction.redirect?.url) {
@@ -1073,9 +1450,9 @@ function CustomerApp() {
     setBookingError("Could not start payment. Please try again.");
   }
 
-  const canSubmitDetails = name && email && phone && payment && agree1 && agree2;
+  const canSubmitDetails = !bookingRestricted && !(payment==="balance"&&restriction?.balance_frozen) && name && email && phone && payment && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
 
-  const startHour = parseInt((courtSettings.hours_start || "06:00:00").slice(0, 2), 10);
+  const startHour = openingHour(courtSettings.hours_start || "06:00:00");
   const endHour = parseInt((courtSettings.hours_end || "23:00:00").slice(0, 2), 10);
 
   const daySlots = useMemo(() => generateSlots(startHour, endHour), [startHour, endHour]);
@@ -1091,12 +1468,31 @@ function CustomerApp() {
   const bookingLocked = courtSettings.status === "maintenance_login_only";
   const effectiveView = bookingLocked && loggedIn ? "account" : view;
 
-  if (courtSettings.status === "maintenance_full") {
+  if (courtSettings.status === "maintenance_login_only" && !loggedIn) {
+    return (
+      <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <div style={{ maxWidth: 420, width: "100%", textAlign: "center" }}>
+          <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, color: COLORS.onyx, marginBottom: 12 }}>We'll be right back</h1>
+          <p style={{ fontSize: 14, color: COLORS.muted, marginBottom: 20 }}>The Berry Smash is temporarily under maintenance. Existing customers can still access their account.</p>
+          <form onSubmit={(e) => { setAuthMode("login"); handleLoginSubmit(e); }} style={{ textAlign: "left", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 20 }}>
+            <label className="cf-label">Email</label>
+            <input className="cf-input" type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} style={{ marginBottom: 12 }} />
+            <label className="cf-label">Password</label>
+            <input className="cf-input" type={showPw ? "text" : "password"} required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} style={{ marginBottom: 16 }} />
+            {authError && <p style={{ fontSize: 12, color: COLORS.danger, margin: "0 0 12px" }}>{authError}</p>}
+            <button className="cf-btn" type="submit" disabled={authLoading} style={{ width: "100%", height: 42, borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, opacity: authLoading ? 0.6 : 1 }}>{authLoading ? "Signing in…" : "Log in to your account"}</button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (courtSettings.status === "maintenance_full" || (courtSettings.status === "maintenance_booking" && !adminViewAuthorized)) {
     return (
       <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
         <div style={{ maxWidth: 420, textAlign: "center" }}>
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, color: COLORS.onyx, marginBottom: 12 }}>We'll be right back</h1>
-          <p style={{ fontSize: 14, color: COLORS.muted }}>CourtFlow is temporarily down for maintenance. Please check back soon.</p>
+          <p style={{ fontSize: 14, color: COLORS.muted }}>The Berry Smash is temporarily down for maintenance. Please check back soon.</p>
         </div>
       </div>
     );
@@ -1109,7 +1505,7 @@ function CustomerApp() {
         .cf-btn:active:not(:disabled) { transform: scale(0.97); }
         .cf-btn:disabled { cursor: not-allowed; }
         .cf-input { width: 100%; height: 40px; border-radius: var(--radius-sm); border: 1px solid ${COLORS.border}; padding: 0 12px; font-size: 14px; box-sizing: border-box; background: #fff; font-family: inherit; transition: border-color 0.15s, box-shadow 0.15s; }
-        .cf-input:focus { outline: none; border-color: ${COLORS.gold}; box-shadow: 0 0 0 3px rgba(255,107,74,0.18); }
+        .cf-input:focus { outline: none; border-color: ${COLORS.gold}; box-shadow: 0 0 0 3px rgba(22,140,134,0.18); }
         .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
         .cf-tab { padding: 10px 4px; cursor: pointer; border-bottom: 2px solid transparent; font-size: 14px; transition: color 0.15s, border-color 0.15s; }
         .cf-tab.active { border-bottom-color: ${COLORS.onyx}; font-weight: 500; color: ${COLORS.onyx}; }
@@ -1180,29 +1576,51 @@ function CustomerApp() {
         .cf-court-boundary {
           position: absolute;
           top: 8%; bottom: 8%; left: 3.75%; right: 3.75%;
-          border: 3px solid #fff;
+          border: 2px solid #fff;
+          z-index: 2;
         }
         .cf-court-kitchen {
           position: absolute;
-          top: 8%; bottom: 8%;
+          top: calc(8% + 2px); bottom: calc(8% + 2px);
           background: rgba(255,255,255,0.12);
         }
-        .cf-court-kitchen-left { left: 35.3125%; right: 50%; border-left: 3px solid #fff; }
-        .cf-court-kitchen-right { left: 50%; right: 35.3125%; border-right: 3px solid #fff; }
+        .cf-court-kitchen-left { left: 35.3125%; right: 50%; border-left: 2px solid #fff; }
+        .cf-court-kitchen-right { left: 50%; right: 35.3125%; border-right: 2px solid #fff; }
         .cf-court-centerline {
           position: absolute;
           top: 50%;
+          transform: translateY(-50%);
           height: 2px;
-          background: rgba(255,255,255,0.7);
+          background: #fff;
         }
-        .cf-court-centerline-left { left: 3.75%; right: 64.6875%; }
-        .cf-court-centerline-right { left: 64.6875%; right: 3.75%; }
+        .cf-court-centerline-left { left: calc(3.75% + 2px); right: 64.6875%; }
+        .cf-court-centerline-right { left: 64.6875%; right: calc(3.75% + 2px); }
         .cf-court-net {
           position: absolute;
-          top: 8%; bottom: 8%; left: 50%;
-          width: 6px;
-          margin-left: -3px;
-          background: var(--brand-secondary);
+          top: calc(8% + 2px); bottom: calc(8% + 2px); left: 50%;
+          width: 3px;
+          transform: translateX(-50%);
+          background: var(--brand-accent);
+          z-index: 1;
+        }
+        @media (max-width: 767px) and (orientation: portrait) {
+          .cf-court-kitchen { left:calc(3.75% + 2px);right:calc(3.75% + 2px);border:0; }
+          .cf-court-kitchen-left { top:36.6364%;bottom:50%;border-top:2px solid white; }
+          .cf-court-kitchen-right { top:50%;bottom:36.6364%;border-bottom:2px solid white; }
+          .cf-court-centerline { left:50%;right:auto;width:2px;height:auto;transform:translateX(-50%); }
+          .cf-court-centerline-left { top:calc(8% + 2px);bottom:63.3636%; }
+          .cf-court-centerline-right { top:63.3636%;bottom:calc(8% + 2px); }
+          .cf-court-net { left:calc(3.75% + 2px);right:calc(3.75% + 2px);top:50%;bottom:auto;width:auto;height:3px;transform:translateY(-50%); }
+          .cf-hero-scene .cf-paddle { left:50%;right:auto;margin-top:0; }
+          .cf-hero-scene { z-index:3; }
+          .cf-hero-fade,.cf-hero-fade-top { height:48px; }
+          .cf-hero-scene .cf-ball { width:22px;height:22px;left:50%;top:30%; }
+          .cf-hero-scene .cf-ball { z-index:3; }
+          .cf-hero-scene .cf-paddle-left { top:calc(8% + 8px);bottom:auto; }
+          .cf-hero-scene .cf-paddle-right { top:auto;bottom:calc(8% + 8px); }
+        }
+        @media (max-width:767px) and (orientation:portrait) and (prefers-reduced-motion:reduce) {
+          .cf-hero-scene .cf-paddle { transform:translateX(-50%) !important; }
         }
         .cf-hero-inner {
           position: relative;
@@ -1219,7 +1637,7 @@ function CustomerApp() {
           display: inline-flex; align-items: center; gap: 8px;
           height: 46px; padding: 0 24px;
           border-radius: 999px; border: none;
-          background: ${COLORS.gold}; color: #fff; font-size: 14px; font-weight: 600;
+          background: ${COLORS.gold}; color: ${COLORS.text}; font-size: 14px; font-weight: 600;
           --glow-x: 50%; --glow-y: 50%;
           transition: transform 0.35s ease, box-shadow 0.35s ease;
         }
@@ -1233,7 +1651,7 @@ function CustomerApp() {
           transition: opacity 0.35s ease;
           pointer-events: none;
         }
-        .cf-cta-pill:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(255,107,74,0.45); }
+        .cf-cta-pill:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(22,140,134,0.45); }
         .cf-cta-pill:hover::before { opacity: 1; }
 
         /* Hero entrance sequence */
@@ -1347,6 +1765,45 @@ function CustomerApp() {
           .cf-nav-link { font-size: 10px !important; }
         }
         .cf-nav-link:hover { color: ${COLORS.onyx} !important; }
+        .berry-booking .berry-date-control { margin-bottom: 12px !important; gap: 6px; }
+        .berry-date-control button { min-width: 36px; min-height: 36px; justify-content: center; align-items: center; }
+        .berry-booking .berry-matrix th,.berry-booking .berry-matrix td { padding-block: 8px; }
+        .berry-booking .berry-matrix-slot { min-height: 40px; font-weight: 500; }
+        .berry-booking .berry-matrix th:first-child { position: sticky; left: 0; z-index: 1; }
+        .berry-booking .berry-matrix thead th:first-child { z-index: 2; }
+        .berry-booking .berry-summary-slots { line-height: 1.5; }
+        .berry-checkout { width: 440px !important; }
+        .berry-checkout-body { padding: 24px !important; overscroll-behavior: contain; }
+        .berry-checkout-body .cf-input { min-height: 44px; width: 100%; }
+        .berry-checkout-body .cf-label { display: block; margin-bottom: 6px; }
+        .berry-checkout-body button:focus-visible,.berry-date-control button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+        @media(max-width:480px) {
+          .berry-booking .berry-booking-panel,.berry-booking .berry-summary { padding: 16px; border-radius: 14px; }
+          .berry-date-control { padding: 6px !important; }
+          .berry-date-control > div { gap: 4px !important; }
+          .berry-date-control > div > span { font-size: 12px !important; }
+          .berry-checkout-body { padding: 16px !important; }
+          .berry-checkout { width: 100% !important; }
+        }
+        .cf-hero-inner { padding-inline: clamp(20px, 5vw, 48px); }
+        .cf-hero-inner h1 { max-width: 760px; margin-inline: auto; }
+        .cf-hero-eyebrow { line-height: 1.6; }
+        .cf-hero-cta-group .cf-cta-pill { min-height: 44px; max-width: 100%; white-space: normal; line-height: 1.4; }
+        #membership .cf-input { min-width: 0; width: 100%; }
+        #membership form > div > div { min-width: 0; }
+        #membership .cf-card { padding: clamp(16px, 4vw, 24px) !important; }
+        @media (max-width: 640px) {
+          #membership.cf-scroll-section, #blog.cf-scroll-section { padding-inline: 20px !important; padding-block: 40px !important; }
+          .cf-hero-inner h1 { font-size: clamp(30px, 8vw, 42px) !important; }
+          .cf-topnav { grid-template-columns: minmax(0,1fr) auto !important; gap: 8px; }
+          .cf-topnav > div:first-child { display: none; }
+          .cf-topnav { padding:8px 12px !important; grid-template-columns:minmax(0,1fr) auto !important; align-items:center; }
+          .cf-topnav .cf-nav-links { width:100%; display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 8px !important; }
+          .cf-topnav .cf-nav-link { min-height:28px; padding:2px 0; text-align:center; white-space:nowrap; font-size:11px !important; }
+          .cf-topnav > div:last-child { justify-self:end; }
+          .cf-nav-links { justify-self: start !important; gap: 8px !important; }
+        }
+
 
         .cf-topnav {
           position: fixed;
@@ -1366,12 +1823,43 @@ function CustomerApp() {
 
         /* Legacy section bands — kept as no-ops for any other usage */
         .cf-section-cream { background: transparent; }
+        .berry-account-balance{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--brand-primary);color:white;border-radius:12px;padding:20px;margin:20px 0 24px}
+        .berry-account-balance small,.berry-account-balance strong{display:block}.berry-account-balance strong{font-size:26px;margin-top:6px}.berry-account-balance span{font-size:12px;color:#D5E3E0}
+        .berry-account-section{padding:18px;border:1px solid var(--brand-border);border-radius:12px;background:white;margin-bottom:28px}.berry-account-section h3{font-size:18px;margin:0 0 12px}
+        .berry-account-page .cf-tab{background:none;min-height:44px}
+        .berry-account-booking{gap:12px;flex-wrap:wrap}.berry-account-booking>div:last-child{flex-wrap:wrap}
+        @media(max-width:640px){.berry-account-page{padding:24px 16px!important}.berry-account-booking{align-items:flex-start!important;flex-direction:column}.berry-account-booking button{min-height:40px}.berry-account-section{padding:14px}}
+        .berry-mobile-nav{display:none}
+        @media(max-width:767px){
+          .cf-topnav{display:flex!important;padding:10px 14px!important;background:#F4F8F7!important}
+          .cf-topnav .berry-desktop-spacer,.cf-topnav .cf-nav-links,.cf-topnav .berry-desktop-account{display:none!important}
+          .cf-topnav .berry-mobile-nav{display:flex!important;align-items:center;gap:8px;width:100%;min-width:0}
+          .berry-mobile-brand{flex:1;min-width:0;text-align:left;font-family:var(--font-display);font-size:clamp(14px,4.3vw,20px);color:var(--brand-primary);background:none;padding:0;line-height:1.15}
+          .berry-mobile-book{background:var(--brand-primary);color:var(--brand-secondary);border-radius:8px;padding:0 12px;height:40px;font-size:12px;font-weight:600;white-space:nowrap}
+          .berry-mobile-toggle{display:grid;place-items:center;width:40px;height:44px;flex-shrink:0;background:none;color:var(--brand-primary)}
+          .berry-mobile-menu{position:absolute;top:100%;left:12px;right:12px;background:white;border:1px solid var(--brand-border);border-radius:12px;box-shadow:var(--shadow-md);padding:8px;max-height:70vh;overflow:auto}
+          .berry-mobile-menu button{display:block;width:100%;text-align:left;padding:12px;min-height:44px;background:none;color:var(--brand-primary);font-size:14px;border-radius:6px}
+          .berry-mobile-menu button:hover,.berry-mobile-menu button:focus-visible{background:var(--brand-cream)}
+          .berry-mobile-account{border-top:1px solid var(--brand-border);margin-top:4px;padding-top:4px}
+          .berry-mobile-account>div{padding:12px;color:var(--brand-muted);font-size:12px}
+        }
         .cf-section-tint { background: transparent; }
       `}</style>
 
       {/* Top nav */}
       <div className="cf-topnav" style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: "18px 32px" }}>
-        <div style={{ justifySelf: "start" }} />
+        <div className="berry-mobile-nav">
+          <button className="cf-btn berry-mobile-brand" onClick={()=>{setMobileNavOpen(false);scrollToSection("home-top");}}>The Berry Smash</button>
+          {!bookingLocked && <button className="cf-btn berry-mobile-book" onClick={()=>{setMobileNavOpen(false);scrollToSection("booking");}}>Book now</button>}
+          <button className="cf-btn berry-mobile-toggle" aria-label={mobileNavOpen?"Close menu":"Open menu"} aria-expanded={mobileNavOpen} aria-controls="berry-mobile-menu" onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">{mobileNavOpen?<path d="M6 6l12 12M18 6L6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
+          {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu" onKeyDown={e=>{if(e.key==="Escape")setMobileNavOpen(false);}}>
+            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddle Rentals","rentals"],["Blog","blog"],["Membership","membership"]].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);id==="rentals"?goToView("rentals"):scrollToSection(id);}}>{label}</button>)}</>}
+            <div className="berry-mobile-account">
+            {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" onClick={async()=>{await supabase.auth.signOut();setMobileNavOpen(false);setView("home");}}>Log out</button><div>Balance: ₱{Number(profile.balance).toFixed(2)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
+            </div>
+          </div>}
+        </div>
+        <div className="berry-desktop-spacer" style={{ justifySelf: "start" }} />
         <div className="cf-nav-links" style={{ display: "flex", gap: 28, alignItems: "center", justifySelf: "center" }}>
           {!(bookingLocked && loggedIn) && (
             <>
@@ -1383,6 +1871,9 @@ function CustomerApp() {
                   Court booking
                 </button>
               )}
+              <button className="cf-btn cf-nav-link" onClick={() => goToView("rentals")} style={{ color: effectiveView==="rentals"?COLORS.onyx:COLORS.muted }}>
+                Paddle Rentals
+              </button>
               <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("blog")} style={{ color: COLORS.muted }}>
                 Blog
               </button>
@@ -1392,19 +1883,21 @@ function CustomerApp() {
             </>
           )}
         </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
+        <div className="berry-desktop-account" style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
           {!loggedIn ? (
             <button className="cf-btn" onClick={() => setShowLogin(true)} style={{ height: 34, padding: "0 16px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, whiteSpace: "nowrap" }}>
               Log in
             </button>
           ) : (
-            <div style={{ position: "relative" }}>
+            <div className="berry-header-account">
+              <div className="berry-header-notifications"><button className="cf-btn berry-header-bell" aria-label="Notifications" aria-expanded={headerNotificationsOpen} onClick={()=>setHeaderNotificationsOpen(v=>!v)}><Bell size={19}/><i/></button>{headerNotificationsOpen&&<div className="berry-header-notification-popover"><strong>Notifications</strong><p>Open My Account to view your latest booking, wallet and account activity.</p><button className="cf-btn" onClick={()=>{goToView("account");setHeaderNotificationsOpen(false)}}>View account activity</button></div>}</div>
+              <Avatar name={profile.name} avatarUrl={profile.avatar_url} size={32}/>
               <button
                 className="cf-btn"
                 onClick={() => setAccountMenuOpen((v) => !v)}
                 style={{ background: "none", fontSize: 13, color: COLORS.onyx, display: "flex", alignItems: "center", gap: 4 }}
               >
-                Hello, {(profile.name || "there").split(" ")[0]}
+                Hello, {(profile.name || "there").split(" ")[0]} {restrictionReady&&bookingRestricted&&<span style={{fontSize:10,padding:"3px 7px",borderRadius:20,background:restriction.banned?"#fbe5e3":"#fff1db",color:restriction.banned?"#983b35":"#805024"}}>{restriction.banned?"Banned":"Suspended"}</span>}
               </button>
               {accountMenuOpen && (
                 <div className="cf-card" style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, background: "#fff", border: `1px solid ${COLORS.border}`, zIndex: 20, minWidth: 160 }}>
@@ -1429,15 +1922,17 @@ function CustomerApp() {
                   >
                     Log out
                   </button>
-                  <div style={{ padding: "10px 14px", borderTop: `1px solid ${COLORS.border}`, fontSize: 12, color: COLORS.muted }}>
+                  {restrictionReady&&!restriction.banned&&(<div style={{ padding: "10px 14px", borderTop: `1px solid ${COLORS.border}`, fontSize: 12, color: COLORS.muted }}>
                     Balance: <span style={{ color: COLORS.goldDark, fontWeight: 500 }}>₱{Number(profile.balance).toFixed(2)}</span>
-                  </div>
+                  </div>)}
                 </div>
               )}
             </div>
           )}
         </div>
       </div>
+
+      {effectiveView === "rentals" && <PaddleRentalsPage onBook={()=>scrollToSection("booking")} userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} onAccount={()=>goToView("account")} adminViewAuthorized={adminViewAuthorized} />}
 
       {effectiveView === "home" && (
         <>
@@ -1461,6 +1956,7 @@ function CustomerApp() {
             <LightningFlash />
 
             <div className="cf-hero-inner">
+              <div className="cf-hero-logo" style={{ marginBottom: 12 }}>The Berry Smash</div>
               <p className="cf-hero-eyebrow" style={{ color: "rgba(255,255,255,0.92)", marginBottom: 10, textShadow: "0 1px 6px rgba(0,0,0,0.35)" }}>
                 Someone's eyeing your favorite time slot right now.
               </p>
@@ -1469,7 +1965,7 @@ function CustomerApp() {
               </h1>
               <div className="cf-hero-cta-group" style={{ marginTop: 20 }}>
                 <button className="cf-btn cf-cta-pill" onMouseMove={handleCtaGlowMove} onClick={() => scrollToSection("membership")}>
-                  Join CourtFlow Community
+                  Join The Berry Smash Community
                 </button>
               </div>
             </div>
@@ -1489,7 +1985,7 @@ function CustomerApp() {
 
               {memberSuccess ? (
                 <div className="cf-card" style={{ background: "#fff", border: `1px solid ${COLORS.border}`, padding: 24, textAlign: "center" }}>
-                  <p style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Welcome to CourtFlow!</p>
+                  <p style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Welcome to The Berry Smash!</p>
                   <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Your account has been created.</p>
                   <button className="cf-btn" onClick={() => scrollToSection("booking")} style={{ height: 40, padding: "0 18px", borderRadius: 999, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, fontWeight: 500 }}>
                     Start booking
@@ -1542,8 +2038,13 @@ function CustomerApp() {
               </div>
             ) : (
               <HomeView
+                bookingRestricted={bookingRestricted}
+                restrictionLabel={!restrictionReady?"Checking booking access":restriction.banned?"Booking access banned":"Booking access suspended"}
+                restrictionMessage={restrictionMessage}
+                balanceFrozen={restrictionReady&&restriction.balance_frozen}
                 selectedDate={selectedDate}
                 setSelectedDate={setSelectedDate}
+                maxBookingDate={maxBookingDate}
                 isToday={isToday}
                 bySection={bySection}
                 bookedHours={bookedHours}
@@ -1554,6 +2055,7 @@ function CustomerApp() {
                 handleBookNow={handleBookNow}
                 dayClosure={dayClosure}
                 courtSettings={courtSettings}
+                adminViewAuthorized={adminViewAuthorized}
                 startHour={startHour}
                 endHour={endHour}
               />
@@ -1568,7 +2070,7 @@ function CustomerApp() {
           </section>
 
           <footer style={{ textAlign: "center", padding: "20px 32px", fontSize: 12.5, color: COLORS.muted }}>
-            © 2026 CourtFlow • All rights reserved.
+            © 2026 The Berry Smash • All rights reserved.
           </footer>
         </>
       )}
@@ -1576,6 +2078,7 @@ function CustomerApp() {
       {effectiveView === "account" && (
         <div className="cf-view-page">
         <AccountView
+          restriction={restrictionReady?restriction:null}
           loggedIn={loggedIn}
           myTab={myTab}
           setMyTab={setMyTab}
@@ -1591,18 +2094,23 @@ function CustomerApp() {
           reloadProfile={reloadProfile}
           userId={currentUserId}
           onLoginClick={() => setShowLogin(true)}
-          bookingActionsDisabled={bookingLocked}
+          bookingActionsDisabled={bookingLocked||(courtSettings.status==="maintenance_booking"&&!adminViewAuthorized)||bookingRestricted}
+          recoveryVersion={recoveryVersion}
+          adminViewAuthorized={adminViewAuthorized}
+          adminViewToken={adminViewToken}
+          autoOpenManual={autoOpenManual}
         />
         </div>
       )}
 
       {/* Booking panel overlay: details + confirm only */}
       {panelOpen && (
-        <div style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 420, maxWidth: "100%", background: COLORS.ivory, borderLeft: `1px solid ${COLORS.border}`, boxShadow: "-8px 0 24px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column", zIndex: 40 }}>
+        <div className="berry-checkout" style={{ position: "fixed", top: "var(--nav-h, 76px)", right: 0, bottom: 0, width: 420, maxWidth: "100%", background: COLORS.ivory, borderLeft: `1px solid ${COLORS.border}`, boxShadow: "-8px 0 24px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column", zIndex: 49 }}>
           <div style={{ padding: "16px 20px", borderBottom: `1px solid ${COLORS.border}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx }}>
               {step === "details" && "Details and payment"}
               {step === "qr" && "Scan to pay"}
+              {step === "manual" && "GCash payment"}
               {step === "confirm" && "Confirmed"}
             </span>
             {step !== "confirm" && step !== "qr" && (
@@ -1613,13 +2121,13 @@ function CustomerApp() {
           </div>
 
           {holdActive && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: COLORS.warnBg, padding: "8px 20px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, background: COLORS.warnBg, padding: "12px 20px" }}>
               <Clock size={14} color={COLORS.warn} />
-              <span style={{ fontSize: 12, color: COLORS.warn }}>Held for {fmt(holdSeconds)}</span>
+              <span style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: COLORS.warn }}>{holdDeadline ? "Payment hold" : "Selection timer"}: {fmt(holdSeconds)}</span>
             </div>
           )}
 
-          <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
+          <div className="berry-checkout-body" style={{ flex: 1, overflowY: "auto", padding: 20 }}>
             {step === "details" && (
               <div>
                 <div style={{ background: COLORS.warnBg, borderRadius: 8, padding: "10px 14px", fontSize: 12, color: COLORS.warn, marginBottom: 16 }}>
@@ -1631,7 +2139,7 @@ function CustomerApp() {
                   {selected.map((s) => (
                     <div key={s.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
                       <span>{s.label}</span>
-                      <span>₱300</span>
+                      <span>₱{Number(courtSettings.hourly_rate ?? 300).toFixed(2)}</span>
                     </div>
                   ))}
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.muted, padding: "4px 0" }}>
@@ -1640,11 +2148,11 @@ function CustomerApp() {
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.muted, padding: "4px 0" }}>
                     <span>Processing fee</span>
-                    <span>{selectedMethod ? `₱${totalPrice - basePrice}` : "Select a method"}</span>
+                    <span>{selectedMethod ? `₱${(totalPrice - basePrice).toFixed(2)}` : "Select a method"}</span>
                   </div>
                   <div style={{ borderTop: `1px solid ${COLORS.border}`, marginTop: 8, paddingTop: 8, display: "flex", justifyContent: "space-between", fontWeight: 500, fontSize: 14 }}>
                     <span>Total</span>
-                    <span>₱{totalPrice}</span>
+                    <span>₱{totalPrice.toFixed(2)}</span>
                   </div>
                 </div>
 
@@ -1656,13 +2164,13 @@ function CustomerApp() {
                 <input className="cf-input" style={{ marginBottom: 16 }} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09XX XXX XXXX" />
 
                 <p className="cf-label">Payment method</p>
-                <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>Total updates with the selected payment method.</p>
+                <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>{modeError?"Unable to load booking settings. Reopen the booking panel.":customerMode==="manual_approval"?"Transfer payment directly and submit your receipt for verification.":customerMode==="admin_only"?"Contact the court to book.":customerMode==="automatic"?"Online payments are temporarily unavailable. Account balance may still be used.":"Loading payment methods..."}</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-                  {[
-                    { id: "balance", label: "Account balance", feePct: 0, available: profile.balance >= basePrice, isBalance: true },
+                  {(customerMode==="manual_approval"?[{id:"balance",label:"Account balance",feePct:0,available:restrictionReady&&!restriction.balance_frozen&&profile.balance>=basePrice,isBalance:true},...manualMethods.map(m=>({...m,feePct:0,available:true}))]:customerMode==="automatic"?[
+                    { id: "balance", label: "Account balance", feePct: 0, available: restrictionReady&&!restriction.balance_frozen&&profile.balance >= basePrice, isBalance: true },
                     ...PAYMENT_METHODS,
-                  ].map((m) => {
-                    const isSelected = payment === m.id;
+                  ]:[]).map((m) => {
+                    const isSelected = m.available && payment === m.id;
                     const methodTotal = m.isBalance ? basePrice : computeTotal(basePrice, m);
                     return (
                       <button
@@ -1692,8 +2200,8 @@ function CustomerApp() {
                         </span>
                         <span style={{ fontSize: 12 }}>
                           {m.isBalance
-                            ? m.available ? `₱${methodTotal}` : "Insufficient balance"
-                            : m.available ? `₱${methodTotal}` : "Coming soon"}
+                            ? m.available ? `₱${methodTotal}` : !restrictionReady ? "Checking access" : restriction.balance_frozen ? "Balance frozen" : "Insufficient balance"
+                            : m.available ? `₱${methodTotal}` : ["qrph", "gcash"].includes(m.id) ? "Unavailable" : "Coming soon"}
                         </span>
                       </button>
                     );
@@ -1733,15 +2241,19 @@ function CustomerApp() {
                   onClick={handleConfirm}
                   style={{ width: "100%", height: 46, borderRadius: 8, background: canSubmitDetails ? COLORS.onyx : COLORS.border, color: canSubmitDetails ? COLORS.gold : COLORS.muted, fontSize: 14, fontWeight: 500 }}
                 >
-                  Pay ₱{totalPrice}
+                  {manualStarting?"Reserving...":customerMode==="manual_approval"?`Reserve & pay ₱${totalPrice.toFixed(2)}`:`Pay ₱${totalPrice}`}
                 </button>
               </div>
+            )}
+
+            {step === "manual" && checkoutManualPaymentId && (
+              <ManualPaymentResume paymentId={checkoutManualPaymentId} autoOpen onCancelled={()=>{setCheckoutManualPaymentId(null);setPanelOpen(false);setStep("details");setSelected([]);setPayment(null);setRecoveryVersion(v=>v+1);loadAvailability(selectedDate);}} />
             )}
 
             {step === "qr" && qrInfo && (
               <div style={{ textAlign: "center", padding: "20px 0" }}>
                 <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>
-                  Scan this QR code with your GCash, Maya, or banking app to pay ₱{totalPrice}.
+                  Test payment: use the simulator below to pay ₱{totalPrice}. Do not scan with a real wallet.
                 </p>
                 <img src={qrInfo.imageUrl} alt="QR Ph payment code" style={{ width: 220, height: 220, margin: "0 auto 16px", border: `1px solid ${COLORS.border}`, borderRadius: 8 }} />
                 <p style={{ fontSize: 12, color: COLORS.muted, marginBottom: 16 }}>
@@ -1766,7 +2278,7 @@ function CustomerApp() {
                   <Check size={26} color={COLORS.success} />
                 </div>
                 <p style={{ fontSize: 16, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Booking confirmed</p>
-                <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 24 }}>A confirmation and receipt have been sent to {email || "your email"}.</p>
+                <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 24 }}>Your reservation is booked. You can review it in My account.</p>
                 <button className="cf-btn" onClick={resetSelection} style={{ height: 42, padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
                   Done
                 </button>
@@ -1786,7 +2298,7 @@ function CustomerApp() {
             {selected.length > 0 && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, background: COLORS.warnBg, borderRadius: 8, padding: "8px 12px", marginBottom: 20, marginRight: 24 }}>
                 <Clock size={14} color={COLORS.warn} />
-                <span style={{ fontSize: 12, color: COLORS.warn }}>Your slots are held for {fmt(holdSeconds)} while you sign in</span>
+                <span style={{ fontSize: 12, color: COLORS.warn }}>Sign in to secure your selected slots</span>
               </div>
             )}
 
@@ -1934,7 +2446,7 @@ function CustomerApp() {
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>4. Cancellations</p>
               <p style={{ marginBottom: 12, color: COLORS.muted }}>
-                Bookings are non-refundable. If cancelled at least 12 hours before the scheduled start time, the amount paid is instead credited to your CourtFlow account balance for use on a future booking. Cancellations made less than 12 hours before the start time forfeit the full amount with no credit.
+                Bookings are non-refundable. If cancelled at least 12 hours before the scheduled start time, the amount paid is instead credited to your The Berry Smash account balance for use on a future booking. Cancellations made less than 12 hours before the start time forfeit the full amount with no credit.
               </p>
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>5. Late arrival and no-shows</p>
@@ -1944,17 +2456,17 @@ function CustomerApp() {
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>6. Court usage and conduct</p>
               <p style={{ marginBottom: 12, color: COLORS.muted }}>
-                Customers are expected to use the court and facility responsibly and to vacate on time for the next booking. CourtFlow reserves the right to refuse service or cancel bookings in cases of misconduct, property damage, or safety violations.
+                Customers are expected to use the court and facility responsibly and to vacate on time for the next booking. The Berry Smash reserves the right to refuse service or cancel bookings in cases of misconduct, property damage, or safety violations.
               </p>
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>7. Liability and waiver</p>
               <p style={{ marginBottom: 12, color: COLORS.muted }}>
-                Participation in physical activity carries inherent risk of injury. By booking, you acknowledge this risk and agree that CourtFlow is not liable for any injury, loss, or damage arising from use of the facility, except where caused by our gross negligence.
+                Participation in physical activity carries inherent risk of injury. By booking, you acknowledge this risk and agree that The Berry Smash is not liable for any injury, loss, or damage arising from use of the facility, except where caused by our gross negligence.
               </p>
 
               <p style={{ fontWeight: 500, marginBottom: 4 }}>8. Closures and changes</p>
               <p style={{ marginBottom: 0, color: COLORS.muted }}>
-                CourtFlow may occasionally close the court for maintenance or other reasons. Affected bookings will be offered a reschedule to another available time.
+                The Berry Smash may occasionally close the court for maintenance or other reasons. Affected bookings will be offered a reschedule to another available time.
               </p>
             </div>
 
@@ -1972,7 +2484,7 @@ function CustomerApp() {
   );
 }
 
-function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, startHour, endHour }) {
+function HomeView({ maxBookingDate, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, adminViewAuthorized, startHour, endHour }) {
   const [showMonth, setShowMonth] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(selectedDate);
   const { weeks, monthLabel } = useMemo(() => getMonthMatrix(calendarViewDate), [calendarViewDate]);
@@ -1982,7 +2494,7 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
   function cellStatus(slot) {
     if (dayClosure?.fullDay) return "unavailable";
     if (dayClosure?.partialHours?.has(slot.hour)) return "unavailable";
-    if (isPastDate) return "unavailable";
+    if (isPastDate || !maxBookingDate || selectedDate>maxBookingDate) return "unavailable";
     if (isToday && slot.hour <= currentHour) return "unavailable";
     if (myHours.includes(slot.hour)) return "mine";
     if (bookedHours.includes(slot.hour)) return "booked";
@@ -1990,7 +2502,9 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
     return "available";
   }
 
-  if (courtSettings?.status === "maintenance_booking") {
+  const closureTitle = {"Private event":"Closed for a private event","Exclusive booking":"Reserved for an exclusive booking","Tournament":"Tournament in progress","Open play":"Reserved for open play","Maintenance":"Court under maintenance","Holiday":"Closed for the holiday"}[dayClosure?.reason] || "Court temporarily closed";
+  if (bookingRestricted) return <div role="status" style={{padding:"100px 24px",maxWidth:540,margin:"0 auto",textAlign:"center"}}><Lock size={36} color={restrictionLabel==="Booking access banned"?"#a43832":COLORS.muted}/><h1 style={{fontFamily:"var(--font-display)",fontSize:26,margin:"20px 0 12px",color:COLORS.onyx}}>{restrictionLabel}</h1><p style={{color:COLORS.muted,lineHeight:1.6}}>{restrictionMessage}</p><p style={{color:COLORS.muted}}>View your account for details.</p></div>;
+  if (courtSettings?.status === "maintenance_booking" && !adminViewAuthorized) {
     return (
       <div style={{ padding: "100px 32px", maxWidth: 480, margin: "0 auto", textAlign: "center" }}>
         <Settings size={32} color={COLORS.muted} style={{ marginBottom: 16 }} />
@@ -2004,9 +2518,11 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
 
   return (
     <div>
-    <div className="cf-section-cream" style={{ padding: "40px 32px 8px" }}>
-    <div style={{ maxWidth: 900, margin: "0 auto" }}>
-      <div className="cf-card" style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${COLORS.border}`, padding: "10px 14px", marginBottom: 4 }}>
+    <section className="berry-booking">
+    <header className="berry-booking-heading"><span>THE BERRY SMASH / RESERVATIONS</span><h2>Make time for play.</h2><p>Choose your date and reserve up to three hourly slots.</p></header>
+    <div className="berry-booking-layout"><div className="berry-booking-panel">
+    <h3>Choose your date</h3>
+      <div className="cf-card berry-date-control" style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${COLORS.border}`, padding: "10px 14px", marginBottom: 4 }}>
         <button className="cf-btn" disabled={isToday} onClick={() => setSelectedDate(addDays(selectedDate, -1))} style={{ background: "none", padding: 6, opacity: isToday ? 0.3 : 1 }} aria-label="Previous day">
           <ChevronLeft size={18} color={COLORS.onyx} />
         </button>
@@ -2018,25 +2534,25 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
               setCalendarViewDate(selectedDate);
             }}
             style={{ background: "none", padding: 4, display: "flex" }}
-            aria-label="Open calendar"
+            aria-label="Open calendar" aria-expanded={showMonth}
           >
             <Calendar size={16} color={COLORS.muted} />
           </button>
           <span style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx }}>{formatDateLabel(selectedDate)}</span>
           {isToday && <span style={{ background: COLORS.pineLight, color: COLORS.pine, fontSize: 11, padding: "2px 10px", borderRadius: 999 }}>Today</span>}
         </div>
-        <button className="cf-btn" onClick={() => setSelectedDate(addDays(selectedDate, 1))} style={{ background: "none", padding: 6 }} aria-label="Next day">
+        <button className="cf-btn" disabled={!maxBookingDate||selectedDate>=maxBookingDate} onClick={() => setSelectedDate(addDays(selectedDate, 1))} style={{ background: "none", padding: 6 }} aria-label="Next day">
           <ChevronRight size={18} color={COLORS.onyx} />
         </button>
 
         {showMonth && (
-          <div style={{ position: "absolute", top: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.1)", zIndex: 10, width: 280 }}>
+          <div style={{ position: "absolute", top: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.1)", zIndex: 10, width: 280, maxWidth: "100%" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
               <button className="cf-btn" onClick={() => setCalendarViewDate(addMonths(calendarViewDate, -1))} style={{ background: "none", padding: 4 }} aria-label="Previous month">
                 <ChevronLeft size={16} color={COLORS.onyx} />
               </button>
               <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, textAlign: "center" }}>{monthLabel}</p>
-              <button className="cf-btn" onClick={() => setCalendarViewDate(addMonths(calendarViewDate, 1))} style={{ background: "none", padding: 4 }} aria-label="Next month">
+              <button className="cf-btn" disabled={!maxBookingDate||calendarViewDate.slice(0,7)>=maxBookingDate.slice(0,7)} onClick={() => setCalendarViewDate(addMonths(calendarViewDate, 1))} style={{ background: "none", padding: 4 }} aria-label="Next month">
                 <ChevronRight size={16} color={COLORS.onyx} />
               </button>
             </div>
@@ -2046,7 +2562,7 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
             {weeks.map((week, wi) => (
               <div key={wi} style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 2 }}>
                 {week.map((dateStr, di) => {
-                  const isPast = dateStr && dateStr < todayStr();
+                  const isPast = dateStr && (dateStr < todayStr() || !maxBookingDate || dateStr>maxBookingDate);
                   return (
                   <button
                     key={di}
@@ -2075,130 +2591,87 @@ function HomeView({ selectedDate, setSelectedDate, isToday, bySection, bookedHou
         )}
       </div>
 
-      <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 12 }}>{formatHourLabel(startHour)} – {formatHourLabel(endHour)} | ₱300/hour</p>
+      <p style={{fontSize:12,color:COLORS.muted,marginBottom:8}}>{maxBookingDate?`Book up to ${formatJoinDate(maxBookingDate+"T00:00:00")}`:"Booking window unavailable. Please refresh."}</p>
+      <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 12 }}>{formatHourLabel(startHour)} – {formatHourLabel(endHour)} | ₱{Number(courtSettings.hourly_rate ?? 300).toFixed(2)}/hour</p>
 
-      {dayClosure && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, background: STATUS.unavailable.bg, border: `1px solid ${STATUS.unavailable.border}`, borderRadius: 8, padding: "10px 14px", marginBottom: 16 }}>
-          <Lock size={14} color={STATUS.unavailable.text} />
-          <span style={{ fontSize: 13, color: STATUS.unavailable.text }}>
-            {dayClosure.fullDay ? "Closed" : "Partially closed"}: {dayClosure.reason}
-          </span>
-        </div>
-      )}
-
+      {dayClosure?.fullDay ? <div role="status" style={{padding:"70px 20px",textAlign:"center"}}><Calendar size={36} color={COLORS.muted}/><h2 style={{fontFamily:"var(--font-display)",fontSize:26,color:COLORS.onyx,margin:"18px 0 10px"}}>{closureTitle}</h2><p style={{color:COLORS.muted}}>Court 1 is unavailable on this date. Please choose another date.</p><button className="cf-btn" style={{background:COLORS.onyx,color:"#fff",padding:"12px 20px",borderRadius:8,marginTop:20}} onClick={()=>{setCalendarViewDate(selectedDate);setShowMonth(true);}}>Choose another date</button></div> : <>
+      {dayClosure && <div role="status" style={{padding:16,background:"#f0f3f2",borderRadius:10,marginBottom:16}}><strong>Scheduled court activity</strong><p style={{color:COLORS.muted,margin:"6px 0 0"}}>{dayClosure.reason} · Other available hours can still be booked.</p></div>}
       {isPastDate && !dayClosure && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, background: STATUS.comingSoon.bg, border: `1px solid ${STATUS.comingSoon.border}`, borderRadius: 8, padding: "10px 14px", marginBottom: 16 }}>
           <span style={{ fontSize: 13, color: COLORS.muted }}>This date has already passed.</span>
         </div>
       )}
 
-      <div className="cf-card" style={{ overflowX: "auto", marginTop: 4, marginBottom: 20, background: "#fff", border: `1px solid ${COLORS.border}`, padding: "8px 4px" }}>
-        <table style={{ width: "100%", minWidth: 675, borderCollapse: "collapse", fontSize: 12, tableLayout: "fixed" }}>
-          <colgroup>
-            <col style={{ width: 135 }} />
-            {COURTS.map((c) => <col key={c.id} style={{ width: 90 }} />)}
-          </colgroup>
-          <thead>
-            <tr>
-              <th style={{ textAlign: "left", padding: "6px 8px", fontSize: 10, color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.5 }}>Time</th>
-              {COURTS.map((c) => (
-                <th key={c.id} style={{ padding: "6px 4px", fontSize: 11, color: COLORS.onyx, fontWeight: 500 }}>
-                  {c.name}
-                  <div style={{ fontSize: 9, color: COLORS.muted, fontWeight: 400 }}>{c.tag}</div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Object.entries(bySection).map(([section, slots]) => (
-              <>
-                <tr key={section}>
-                  <td colSpan={COURTS.length + 1} style={{ padding: "8px 8px 3px", fontSize: 10, color: COLORS.muted, textTransform: "uppercase", letterSpacing: 0.5 }}>
-                    {section}
-                  </td>
-                </tr>
-                {slots.map((slot) => {
-                  const status = cellStatus(slot);
-                  const s = STATUS[status];
-                  return (
-                    <tr key={slot.id}>
-                      <td style={{ padding: "2px 8px", fontSize: 10, fontWeight: 500, color: COLORS.text, whiteSpace: "nowrap" }}>{slot.label}</td>
-                      <td style={{ padding: "2px 3px" }}>
-                        <button
-                          className="cf-btn cf-cell cf-slot-pill"
-                          disabled={status === "booked" || status === "unavailable" || status === "mine"}
-                          onClick={() => toggleSlot(slot)}
-                          style={{ width: "100%", height: 26, border: status === "available" ? `1px solid ${s.border}` : "none", background: s.bg, color: s.text, fontSize: 10, fontWeight: status === "available" ? 400 : 500, display: "flex", alignItems: "center", justifyContent: "center", gap: 3 }}
-                        >
-                          {status === "available" && <span className="cf-cell-hover">Select</span>}
-                          {status === "selected" && (
-                            <>
-                              <Check size={10} color={s.text} />
-                              <span>Selected</span>
-                            </>
-                          )}
-                          {(status === "booked" || status === "unavailable" || status === "mine") && s.label}
-                        </button>
-                      </td>
-                      {COURTS.slice(1).map((c) => (
-                        <td key={c.id} style={{ padding: "2px 3px" }}>
-                          <div style={{ height: 26, borderRadius: 999, border: `1px dashed ${STATUS.comingSoon.border}`, background: STATUS.comingSoon.bg, color: STATUS.comingSoon.text, fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            Coming soon
-                          </div>
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </>
-            ))}
-          </tbody>
+      <div className="berry-court-heading"><div><h3>Court availability</h3>{!bookingRestricted&&<p>Select an available hourly slot.</p>}</div></div>
+      {bookingRestricted&&<div role="status" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:12,padding:"20px 16px",margin:"16px 0 20px",borderRadius:10,background:"#f0f3f2",color:COLORS.onyx,textAlign:"center"}}><Lock size={17}/><div><strong style={{fontSize:14}}>{restrictionLabel}</strong><div style={{fontSize:12,marginTop:6,color:COLORS.muted}}>View your account for details.</div></div></div>}
+      <div className="berry-matrix-scroll" style={bookingRestricted?{filter:"grayscale(1)",opacity:0.55}:undefined} tabIndex={0} aria-label="Court availability timetable">
+        <table className="berry-matrix">
+          <colgroup><col className="berry-time-col"/>{COURTS.map(c => <col key={c.id} className="berry-court-col"/>)}</colgroup>
+          <thead><tr><th scope="col">Time</th>{COURTS.map(c => <th scope="col" key={c.id}>{c.name}<small>{c.active ? c.tag : "Coming soon"}</small></th>)}</tr></thead>
+          {Object.entries(bySection).map(([section, slots]) => <tbody key={section}>
+            <tr className="berry-matrix-section"><th colSpan={COURTS.length+1}>{section}</th></tr>
+            {slots.map(slot => {
+              const status = cellStatus(slot);
+              return <tr key={slot.id}><th scope="row">{slot.label}</th>
+                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + (dayClosure?.hourReasons?.[slot.hour]||STATUS[status].label)} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{dayClosure?.partialHours?.has(slot.hour)?(dayClosure.hourReasons?.[slot.hour]||"Closed"):STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
+              </tr>;
+            })}
+          </tbody>)}
         </table>
       </div>
-
+      <div className="berry-future"><Lock size={15}/> Courts 2–5 are reserved for future expansion.</div></>}
     </div>
-    </div>
-
-    <div className="cf-section-tint" style={{ padding: "24px 32px 40px" }}>
-    <div style={{ maxWidth: 900, margin: "0 auto" }}>
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24, fontSize: 12 }}>
-        {["available", "selected", "mine", "booked", "unavailable"].map((key) => (
-          <div key={key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ width: 14, height: 14, borderRadius: 999, background: STATUS[key].bg, border: key === "available" ? `1px solid ${STATUS[key].border}` : "none", display: "inline-block" }} />
-            <span style={{ color: COLORS.muted }}>{STATUS[key].label}</span>
-          </div>
-        ))}
+    {!dayClosure?.fullDay&&<aside className="berry-summary">
+      <span className="berry-kicker">YOUR RESERVATION</span>
+      <h3>Game on.</h3>
+      <p>Court 01 · {formatDateLabel(selectedDate)}</p>
+      <div className="berry-summary-slots">
+        {selected.length ? [...selected].sort((a,b) => a.hour-b.hour).map(slot => <div key={slot.id}><Clock size={15}/><span>{slot.label}</span></div>) : <p>{bookingRestricted?"Booking is currently restricted.":"Choose your preferred time slots to get started."}</p>}
       </div>
-
-      <div className="cf-card" style={{ position: "sticky", bottom: 16, background: "#fff", border: `1px solid ${COLORS.border}`, padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ fontSize: 12, color: COLORS.muted }}>
-          {selected.length} slot{selected.length !== 1 ? "s" : ""} · {selected.length}/3 hrs · ₱{basePrice}
-        </div>
-        <button
-          className="cf-btn"
-          disabled={selected.length === 0}
-          onClick={handleBookNow}
-          style={{ height: 40, padding: "0 18px", borderRadius: 999, background: selected.length ? COLORS.onyx : COLORS.border, color: selected.length ? COLORS.gold : COLORS.muted, fontSize: 13, fontWeight: 500 }}
-        >
-          Book now
-        </button>
-      </div>
-      <p style={{ fontSize: 11, color: COLORS.muted, fontStyle: "italic", marginTop: 8 }}>
-        Prices may vary — this isn't the final amount, it may change based on your payment method.
-      </p>
+      <p>{selected.length} / 3 hours selected</p>
+      <div className="berry-total"><span>Estimated total</span><strong>₱{basePrice}</strong></div>
+      <button type="button" className="berry-continue" disabled={bookingRestricted||!selected.length} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
+      <small>Final amount may vary depending on payment method.</small>
+    </aside>}
     </div>
-    </div>
+    </section>
     </div>
   );
 }
 
-function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled }) {
+function ProfileRestrictionStatus({restriction}){
+ const [open,setOpen]=useState(false);
+ const suspended=!!restriction?.suspended_until&&new Date(restriction.suspended_until)>new Date();
+ if(!restriction?.banned&&!suspended&&!restriction?.balance_frozen)return null;
+ const label=restriction.banned?"Banned":suspended?"Suspended":"Balance frozen";
+ return <div style={{position:"relative",display:"inline-flex",alignItems:"center",gap:6,marginTop:4}} onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)}><span style={{fontSize:12,fontWeight:600,padding:"4px 9px",borderRadius:20,background:restriction.banned?"#fbe5e3":"#fff1db",color:restriction.banned?"#983b35":"#805024"}}>{label}</span><button type="button" aria-label="Account restriction details" aria-expanded={open} onFocus={()=>setOpen(true)} onBlur={e=>{if(!e.currentTarget.parentElement.contains(e.relatedTarget))setOpen(false);}} onClick={()=>setOpen(true)} onKeyDown={e=>{if(e.key==="Escape")setOpen(false)}} style={{width:19,height:19,borderRadius:"50%",border:"1px solid #a68c67",background:"transparent",color:"#805024",fontSize:12,cursor:"pointer"}}>i</button>{open&&<div role="group" aria-label="Restriction details" onBlur={e=>{if(!e.currentTarget.parentElement.contains(e.relatedTarget))setOpen(false);}} style={{position:"absolute",top:"100%",left:0,zIndex:30,width:"min(280px, 65vw)",padding:14,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:10,boxShadow:"0 8px 24px #0002",fontSize:13,lineHeight:1.5,color:COLORS.onyx}}><strong>{label}</strong><p style={{margin:"6px 0"}}>{restriction.banned?"Your booking access is restricted until reinstated by an administrator.":suspended?"Your booking access resumes on "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila",dateStyle:"long",timeStyle:"short"})+" (Philippine time).":"Your account balance is temporarily unavailable for payment."}</p>{restriction.balance_frozen&&(suspended||restriction.banned)&&<p>Your account balance is also frozen.</p>}<p style={{margin:0}}>If you believe this restriction was applied in error, you may submit a dispute through our <a href="#restriction-dispute-form" style={{color:COLORS.pine,textDecoration:"underline",fontWeight:600}} onClick={e=>{e.preventDefault();window.dispatchEvent(new Event("berry:open-dispute-form"));setOpen(false);}}>form</a>.</p></div>}</div>;
+}
+
+function NotificationPreferences({userId,emailVerified=false,onVerify}) {
+ const [enabled,setEnabled]=useState(null),[saved,setSaved]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ useEffect(()=>{let active=true;setEnabled(null);setSaved(null);setNotice("");supabase.from("berry_notification_preferences").select("booking_reminders").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(!active)return;if(error){setNotice("Unable to load preferences. Refresh to try again.");return;}const value=data?.booking_reminders===true;setEnabled(value);setSaved(value);});return()=>{active=false;};},[userId]);
+ async function save(){if(busy||enabled===null)return;setBusy(true);setNotice("");try{const {data,error}=await supabase.from("berry_notification_preferences").upsert({user_id:userId,booking_reminders:enabled}).select("booking_reminders").single();if(error||data?.booking_reminders!==enabled)throw Error("Save failed");setSaved(enabled);setNotice("Preferences saved.");}catch{setNotice("Could not save preferences. Please try again.");}finally{setBusy(false);}}
+ return <section className="berry-notification-compact"><div><h3>Email notifications</h3><p>{emailVerified?"Booking reminder · about 1 hour before":"Verify email to unlock reminders"}</p></div><label className="berry-notification-toggle"><input type="checkbox" checked={emailVerified&&enabled===true} disabled={!emailVerified||busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}}/><span>{enabled?"On":"Off"}</span></label>{!emailVerified&&<button className="cf-btn berry-verify-small" onClick={onVerify}>Verify</button>}{emailVerified&&enabled!==saved&&<button className="cf-btn" disabled={busy||enabled===null} onClick={save}>{busy?"Saving…":"Save"}</button>}{notice&&<small role="status">{notice}</small>}</section>;
+}
+
+function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false }) {
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
   const [rescheduleBookedHours, setRescheduleBookedHours] = useState([]);
+  const [rescheduleReady,setRescheduleReady]=useState(false);
+  const actionLock=useRef(false);
   const [balanceHistory, setBalanceHistory] = useState([]);
+  const [activityHistory, setActivityHistory] = useState([]);
+  const [emailVerified,setEmailVerified]=useState(false),[verifyBusy,setVerifyBusy]=useState(false),[verifyNotice,setVerifyNotice]=useState("");
+  const [editingName,setEditingName]=useState(false),[displayName,setDisplayName]=useState(profile.name||"");
+  const [accountSection,setAccountSection]=useState("bookings"),[notificationsOpen,setNotificationsOpen]=useState(false);
+  const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > Date.now());
+  const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= Date.now()).reverse();
+  const cancelledBookings = bookings.filter((b) => b.status === "cancelled" || b.status === "converted").reverse();
 
   useEffect(() => {
     loadBalanceHistory();
+    supabase.rpc("berry_my_activity_history").then(({data,error})=>{if(!error)setActivityHistory(data||[]);});
+    supabase.rpc("berry_my_email_verified").then(({data,error})=>{if(!error)setEmailVerified(data===true);});
   }, []);
 
   async function loadBalanceHistory() {
@@ -2213,6 +2686,10 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
     setBalanceHistory(data || []);
   }
 
+  async function sendVerification(){if(verifyBusy)return;setVerifyBusy(true);setVerifyNotice("");try{const {data:sessionData}=await supabase.auth.getSession();const token=sessionData.session?.access_token;const res=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/berry-verify-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`}});const data=await res.json();if(!res.ok)throw Error(data?.error||"Could not send verification email.");if(data?.verified){setEmailVerified(true);setVerifyNotice("Email already verified.");}else setVerifyNotice("Verification email sent. Check your inbox.");}catch(e){setVerifyNotice(e.message||"Could not send verification email.");}finally{setVerifyBusy(false);}}
+  async function saveDisplayName(){const value=displayName.trim();if(!emailVerified||value.length<2)return;const {error}=await supabase.from("users").update({name:value}).eq("id",userId);if(error){setVerifyNotice(error.message);return;}setEditingName(false);await reloadProfile();}
+  useEffect(()=>{const p=new URLSearchParams(window.location.search);if(p.get("email_verify")==="success"){supabase.rpc("berry_my_email_verified").then(({data,error})=>{const verified=!error&&data===true;setEmailVerified(verified);setVerifyNotice(verified?"Email verified. Account features are now unlocked.":"Email verification could not be confirmed for this account. Please sign in to the correct account and try again.");});p.delete("email_verify");history.replaceState(null,"",window.location.pathname+(p.toString()?"?"+p.toString():"")+window.location.hash);}else if(p.has("email_verify")){setVerifyNotice("That verification link is invalid or expired. Request a new one.");}},[]);
+
   useEffect(() => {
     if (!rescheduleId || !courtId) return;
     setRescheduleDate(selectedDate);
@@ -2220,32 +2697,23 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
 
   useEffect(() => {
     if (!rescheduleId || !courtId) return;
-    supabase
-      .from("booking_slots")
-      .select("start_time")
-      .eq("court_id", courtId)
-      .eq("slot_date", rescheduleDate)
-      .eq("status", "booked")
-      .then(({ data, error }) => {
-        if (error) {
-          console.error(error.message);
-          return;
-        }
-        setRescheduleBookedHours(data.map((r) => parseInt(r.start_time.slice(0, 2), 10)));
+    let active=true;
+    setRescheduleReady(false);
+    supabase.rpc("berry_calendar_availability",{p_court:courtId,p_date:rescheduleDate})
+      .then(({data,error})=>{
+        if(!active||error||!Array.isArray(data))return;
+        setRescheduleBookedHours(data.map(r=>parseInt(r.start_time.slice(0,2),10)));
+        setRescheduleReady(true);
       });
+    return()=>{active=false;};
   }, [rescheduleId, rescheduleDate, courtId]);
 
-  function notifyStatusEmail(payload) {
-    fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/send-status-email", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }).catch(() => {});
-  }
-
   async function convertToBalance(booking) {
+    if(actionLock.current)return;
     if (!confirm(`Convert your booking on ${booking.dateLabel} · ${booking.timeLabel} to account balance? You'll be credited what you paid, usable on a future booking.`)) return;
 
+    actionLock.current=true;
+    try {
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
 
@@ -2253,7 +2721,7 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
     try {
       const res = await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/convert-to-balance", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}) },
         body: JSON.stringify({ slotId: booking.id }),
       });
       result = await res.json();
@@ -2261,43 +2729,31 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
       alert("Could not reach the server. Please try again.");
       return;
     }
-    if (result.error) {
-      alert(result.error);
+    if (result?.success!==true) {
+      alert(result?.error||"Conversion not confirmed. Check your balance and bookings before retrying.");
       return;
     }
-    notifyStatusEmail({
-      email: profile.email,
-      name: profile.name,
-      type: "cancelled",
-      dateLabel: booking.dateLabel,
-      times: booking.timeLabel,
-    });
     await loadMyBookings();
     await loadAvailability(selectedDate);
     await reloadProfile();
     await loadBalanceHistory();
+    } finally {actionLock.current=false;}
   }
 
   async function rescheduleBooking(id, newStart, newEnd, newLabel) {
+    if(actionLock.current||!rescheduleReady)return;
     if (!confirm(`Move this booking to ${formatDateLabel(rescheduleDate)} · ${newLabel}? Your current slot will be given up.`)) return;
-    const oldBooking = bookings.find((b) => b.id === id);
-    const { error } = await supabase.from("booking_slots").update({ start_time: newStart, end_time: newEnd, slot_date: rescheduleDate }).eq("id", id);
-    if (error) {
-      alert(error.message);
+    actionLock.current=true;
+    try {
+    const {data:sessionData}=await supabase.auth.getSession(); const token=sessionData.session?.access_token; const response=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/reschedule-booking",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`,...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{})},body:JSON.stringify({slotId:id,slotDate:rescheduleDate,startTime:newStart,endTime:newEnd})}); const result=await response.json(); const data=response.ok&&result?.success?{id:result.id}:null; const error=response.ok?null:{message:result?.error||"Reservation could not be moved"};
+    if (error||!data) {
+      alert(error?.message||"Reservation could not be moved. Refresh your bookings.");
       return;
     }
-    notifyStatusEmail({
-      email: profile.email,
-      name: profile.name,
-      type: "rescheduled",
-      dateLabel: oldBooking?.dateLabel,
-      times: oldBooking?.timeLabel,
-      newDateLabel: formatDateLabel(rescheduleDate),
-      newTimes: newLabel,
-    });
     await loadMyBookings();
     await loadAvailability(selectedDate);
     setRescheduleId(null);
+    } finally {actionLock.current=false;}
   }
 
   if (!loggedIn) {
@@ -2312,81 +2768,54 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
     );
   }
 
+  if (restriction?.banned) return <div className="berry-account-page" style={{padding:"40px 32px",maxWidth:820,margin:"0 auto"}}>
+    <div style={{display:"flex",alignItems:"center",gap:16,marginBottom:24}}>
+      <Avatar name={profile.name} avatarUrl={profile.avatar_url} size={84}/>
+      <div style={{minWidth:0}}><div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><h1 style={{fontFamily:"var(--font-display)",fontSize:28,color:COLORS.onyx,margin:0}}>{profile.name||"My account"}</h1><span style={{background:"#fbe5e3",color:"#983b35",borderRadius:20,padding:"4px 10px",fontSize:12,fontWeight:600}}>Banned</span></div><p style={{fontSize:13,color:COLORS.muted,margin:"4px 0",overflowWrap:"anywhere"}}>{profile.email}</p></div>
+    </div>
+    <div style={{minHeight:420,position:"relative",overflow:"hidden",border:"1px solid "+COLORS.border,borderRadius:14,background:"#f0f2f2",display:"grid",placeItems:"center",padding:24}}>
+      <div aria-hidden="true" style={{position:"absolute",inset:24,display:"grid",alignContent:"start",gap:16,opacity:0.45,pointerEvents:"none"}}>{[84,64,48,100,64].map((h,i)=><div key={i} style={{height:h,background:"#dce1e1",borderRadius:10}}/>)}</div>
+      <div role="status" style={{position:"relative",textAlign:"center",background:"#f0f2f2",padding:"28px 24px",borderRadius:12}}>
+        <div style={{display:"inline-block",border:"3px solid #983b35",borderRadius:5,padding:"10px 18px",color:"#983b35",fontSize:"clamp(19px,4vw,28px)",fontWeight:800,letterSpacing:"0.09em",transform:"rotate(-6deg)"}}>ACCOUNT BANNED</div>
+        <p style={{margin:"22px 0 0",fontSize:13,color:COLORS.muted}}> <a href="#restriction-dispute-form" style={{color:"#983b35",fontWeight:600,textDecoration:"underline"}} onClick={e=>{e.preventDefault();window.dispatchEvent(new Event("berry:open-dispute-form"));}}>Submit a dispute</a></p>
+      </div>
+    </div>
+  </div>;
+
   return (
-    <div style={{ padding: "40px 32px", maxWidth: 720, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
-        <AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} />
-        <h1 style={{ fontFamily: "var(--font-display)", fontSize: 28, color: COLORS.onyx }}>My account</h1>
+    <div className="berry-account-page" style={{ padding: "36px 28px", width: "100%", maxWidth: 1480, margin: "0 auto" }}>
+      <div className="berry-account-top">
+        <div className="berry-account-profile">
+          {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={76}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} emailVerified={emailVerified}/>}
+          <div className="berry-account-identity">
+            <div className="berry-account-name-row">{editingName ? (<div className="berry-name-edit"><input className="cf-input" value={displayName} maxLength={60} onChange={e=>setDisplayName(e.target.value)}/><button className="cf-btn" onClick={saveDisplayName}>Save</button><button className="cf-btn" onClick={()=>{setDisplayName(profile.name||"");setEditingName(false)}}>Cancel</button></div>) : (<div className="berry-account-name-display"><h1>{profile.name||"My account"}</h1>{emailVerified&&<button className="cf-btn berry-edit-name" onClick={()=>setEditingName(true)}>Edit</button>}</div>)}<ProfileRestrictionStatus restriction={restriction}/></div>
+            <div className="berry-email-line"><span>✉ {profile.email}</span>{emailVerified?<strong className="berry-verified-badge">✓ Verified Email</strong>:<button className="cf-btn berry-verify-link" disabled={verifyBusy} onClick={sendVerification}>{verifyBusy?"Sending…":"Verify email"}</button>}</div>
+            {verifyNotice&&<small className="berry-verify-notice">{verifyNotice}</small>}<div className="berry-member-since">👤 Member since {profile.created_at?formatJoinDate(profile.created_at):"—"}</div>
+          </div>
+        </div>
+        <div className="berry-vip-progress"><div><strong>👑 VIP Progress</strong><span>Coming soon</span></div><div className="berry-vip-track"><i/></div><small>🏆 VIP rewards are being prepared.</small></div>
+        <div className="berry-account-wallet"><span>💳 Wallet Balance</span><strong>₱{Number(profile.balance||0).toFixed(2)}</strong><button className="cf-btn berry-add-funds" onClick={()=>setAccountSection("wallet")}><Plus size={16}/> Add Funds</button></div>
+        <div className="berry-account-bell-wrap"><button className="cf-btn berry-account-bell" aria-label="Account notifications" aria-expanded={notificationsOpen} onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={20}/>{(activityHistory.length>0||restriction?.suspended_until)&&<i/>}</button>{notificationsOpen&&<div className="berry-notification-popover"><strong>Notifications</strong>{restriction?.suspended_until&&<p>Account access is currently restricted.</p>}{activityHistory.slice(0,3).map((e,i)=><button key={e.event_type+e.occurred_at+i} onClick={()=>{setAccountSection("activity");setNotificationsOpen(false)}}><span>{e.event_label}</span><small>{new Date(e.occurred_at).toLocaleDateString("en-PH",{month:"short",day:"numeric"})}</small></button>)}{!activityHistory.length&&!restriction?.suspended_until&&<p>You're all caught up.</p>}</div>}</div>
       </div>
 
-      <h3 style={{ fontSize: 18, color: COLORS.onyx, marginBottom: 16 }}>My bookings</h3>
-      <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${COLORS.border}`, marginBottom: 16 }}>
-        <div className={`cf-tab ${myTab === "upcoming" ? "active" : ""}`} onClick={() => setMyTab("upcoming")}>Upcoming</div>
-        <div className={`cf-tab ${myTab === "past" ? "active" : ""}`} onClick={() => setMyTab("past")}>Past</div>
-      </div>
+      <nav className="berry-account-nav" aria-label="My account sections">
+        {[["bookings","▣","Bookings"],["rentals","🏓","Rentals"],["wallet","▤","Wallet"],["activity","⌁","Activity"],["settings","⚙","Settings"]].map(([key,icon,label])=><button key={key} className={"cf-btn "+(accountSection===key?"active":"")} aria-pressed={accountSection===key} onClick={()=>setAccountSection(key)}><span className="berry-nav-icon">{icon}</span>{label}</button>)}
+      </nav>
 
-      {myTab === "upcoming" &&
-        (bookings.length === 0 ? (
-          <p style={{ fontSize: 13, color: COLORS.muted }}>No upcoming bookings.</p>
-        ) : (
-          bookings.map((b) => {
-            const locked = b.hoursUntil < 12;
-            return (
-              <div key={b.id} style={{ border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "14px 16px", marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff" }}>
-                <div>
-                  <p style={{ fontSize: 14, fontWeight: 500, color: COLORS.onyx, margin: "0 0 4px" }}>{b.dateLabel} · {b.timeLabel}</p>
-                  <p style={{ fontSize: 12, color: COLORS.muted, margin: 0 }}>₱{b.price} · Paid</p>
-                </div>
-                {locked ? (
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.warnBg, borderRadius: 6, padding: "4px 10px" }}>
-                    <Lock size={13} color={COLORS.warn} />
-                    <span style={{ fontSize: 11, color: COLORS.warn }}>Locked — under 12h notice</span>
-                  </div>
-                ) : bookingActionsDisabled ? (
-                  <span style={{ fontSize: 11, color: COLORS.muted }}>Booking actions unavailable during maintenance</span>
-                ) : (
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button className="cf-btn" onClick={() => convertToBalance(b)} style={{ height: 32, padding: "0 14px", borderRadius: 6, border: `1px solid ${COLORS.border}`, background: "transparent", fontSize: 13, color: COLORS.onyx }}>
-                      Convert to balance
-                    </button>
-                    <button className="cf-btn" onClick={() => setRescheduleId(b.id)} style={{ height: 32, padding: "0 14px", borderRadius: 6, background: COLORS.pine, color: "#EFF3EC", fontSize: 13 }}>
-                      Reschedule
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })
-        ))}
+      {accountSection==="bookings"&&<section className="berry-account-detail berry-bookings-panel"><div className="berry-section-title"><div><Calendar size={18}/><h2>Bookings</h2></div></div><div className="berry-booking-tabs">{[["upcoming","Upcoming"],["pending","Pending payment"],["past","Past"],["cancelled","Cancelled"]].map(([key,label])=><button key={key} className={"cf-btn cf-tab "+(myTab===key?"active":"")} onClick={()=>setMyTab(key)}>{label}</button>)}</div>
+        {myTab==="pending"&&<ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)}/>}
+        {myTab==="upcoming"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:<div className="berry-bookings-scroll">{upcomingBookings.map(b=>{const locked=b.hoursUntil<12;return <div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price} · Paid</small></div>{!locked&&!bookingActionsDisabled&&<div><button className="cf-btn" onClick={()=>setRescheduleId(b.id)}>Reschedule</button><button className="cf-btn" onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>})}</div>)}
+        {(myTab==="past"||myTab==="cancelled")&&(()=>{const history=myTab==="past"?pastBookings:cancelledBookings;return history.length===0?<p className="berry-empty-small">No {myTab} bookings yet.</p>:<div className="berry-bookings-scroll">{history.map(b=><div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price}</small></div><span className={"berry-booking-status "+(b.status==="converted"?"converted":b.status==="cancelled"?"cancelled":"completed")}>{b.status==="converted"?"Converted to balance":b.status==="cancelled"?"Cancelled":"Completed"}</span></div>)}</div>})()}
+        <p className="berry-account-policy">Rescheduling or converting to account balance is available up to 12 hours before your booking.</p>
+      </section>}
 
-      {myTab === "past" && <p style={{ fontSize: 13, color: COLORS.muted }}>No past bookings yet.</p>}
+      {accountSection==="rentals"&&<section className="berry-account-detail"><div className="berry-section-title"><div><CircleDollarSign size={18}/><h2>Paddle rentals</h2></div></div><div className="berry-coming-feature"><strong>Rental history is coming next.</strong><p>The current system does not yet store customer paddle-rental records separately, so this page will stay empty rather than showing invented history.</p></div></section>}
 
-      <p style={{ fontSize: 12, color: COLORS.muted, marginTop: 12 }}>
-        Rescheduling or converting to account balance is available up to 12 hours before your booking. After that, bookings are final and non-refundable.
-      </p>
+      {accountSection==="wallet"&&<section className="berry-account-detail"><div className="berry-section-title"><div><WalletCards size={18}/><h2>Wallet</h2></div><strong className="berry-detail-balance">₱{Number(profile.balance||0).toFixed(2)}</strong></div><div className="berry-history-scroll">{balanceHistory.length===0?<p className="berry-empty-small">No balance activity yet.</p>:balanceHistory.map(t=><div className="berry-wallet-row" key={t.id}><div><strong>{t.description}</strong><small>{new Date(t.created_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div><span className={Number(t.amount)>0?"credit":"debit"}>{Number(t.amount)>0?"+":""}₱{Number(t.amount).toFixed(2)}</span></div>)}</div></section>}
 
-      <h3 style={{ fontSize: 18, color: COLORS.onyx, margin: "32px 0 16px" }}>Balance history</h3>
-      {balanceHistory.length === 0 ? (
-        <p style={{ fontSize: 13, color: COLORS.muted }}>No balance activity yet.</p>
-      ) : (
-        balanceHistory.map((t) => {
-          const isCredit = Number(t.amount) > 0;
-          return (
-            <div key={t.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "12px 16px", marginBottom: 8, background: "#fff" }}>
-              <div>
-                <p style={{ fontSize: 13, color: COLORS.onyx, margin: "0 0 2px" }}>{t.description}</p>
-                <p style={{ fontSize: 11, color: COLORS.muted, margin: 0 }}>
-                  {new Date(t.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                </p>
-              </div>
-              <span style={{ fontSize: 14, fontWeight: 500, color: isCredit ? COLORS.success : COLORS.danger }}>
-                {isCredit ? "+" : ""}₱{Number(t.amount).toFixed(2)}
-              </span>
-            </div>
-          );
-        })
-      )}
+      {accountSection==="activity"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Activity size={18}/><h2>Activity</h2></div></div><div className="berry-history-scroll">{activityHistory.length===0?<p className="berry-empty-small">No account activity yet.</p>:activityHistory.map((e,i)=><div className="berry-activity-line" key={e.event_type+e.occurred_at+i}><i/><div><strong>{e.event_label}</strong>{e.event_detail&&<span>{e.event_detail}</span>}<small>{new Date(e.occurred_at).toLocaleString("en-PH",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}</small></div></div>)}</div></section>}
 
+      {accountSection==="settings"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Settings size={18}/><h2>Account settings</h2></div></div><div className="berry-settings-grid"><div><h3>Profile</h3><p>{emailVerified?"Your verified email unlocks profile changes.":"Verify your email to unlock profile picture and name changes."}</p>{!emailVerified&&<button className="cf-btn berry-add-funds" disabled={verifyBusy} onClick={sendVerification}>Verify email</button>}</div><NotificationPreferences key={userId+":"+emailVerified} userId={userId} emailVerified={emailVerified} onVerify={sendVerification}/></div></section>}
       {rescheduleId && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(18,16,13,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}>
           <div style={{ width: 360, maxHeight: "80vh", overflowY: "auto", background: COLORS.ivory, borderRadius: 16, padding: 24 }}>
@@ -2437,8 +2866,307 @@ function AccountView({ loggedIn, myTab, setMyTab, bookings, rescheduleId, setRes
   );
 }
 
+function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSettings,onReports}) {
+  const [snapshot,setSnapshot]=useState(null);
+  const [failed,setFailed]=useState(false);
+  const [selectedHour,setSelectedHour]=useState(null);
+  useEffect(()=>{
+    if(!courtId)return;
+    let active=true,running=false;
+    async function refresh(){
+      if(running)return;running=true;
+      try{
+        const date=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+        const [court,bookings,availability,payments,closures]=await Promise.all([
+          supabaseAdmin.from("courts").select("hours_start,hours_end,status").eq("id",courtId).single(),
+          supabaseAdmin.from("booking_slots").select("id,start_time,end_time,price,bookings(guest_name,users(name))").eq("court_id",courtId).eq("slot_date",date).eq("status","booked"),
+          supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:date}),
+          supabaseAdmin.functions.invoke("berry-review-manual-payment",{body:{action:"list"}}),
+          supabaseAdmin.from("closures").select("*").eq("court_id",courtId)
+        ]);
+        if([court,bookings,availability,payments,closures].some(r=>r.error)||payments.data?.success!==true)throw Error("Unavailable");
+        if(active){setSnapshot({date,court:court.data,bookings:bookings.data||[],availability:availability.data||[],payments:payments.data.payments||[],closures:closures.data||[]});setFailed(false);}
+      }catch{if(active)setFailed(true);}finally{running=false;}
+    }
+    refresh();const timer=setInterval(refresh,15000);
+    return()=>{active=false;clearInterval(timer);};
+  },[courtId]);
+  const money=n=>Number(n).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+  const card={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,minWidth:0};
+  const action={background:COLORS.pine,color:"#fff",borderRadius:8,padding:"10px 14px",fontWeight:600};
+  if(!snapshot||failed)return <section style={card} role="status">{failed?"Live overview unavailable. Data will be retried automatically. Use Bookings or Payments to check records.":"Loading live operations..."}</section>;
+  const {date,court,bookings,availability,payments,closures}=snapshot;
+  const weekday=new Date(date+"T12:00:00+08:00").toLocaleDateString("en-US",{weekday:"long",timeZone:"Asia/Manila"});
+  const hours=calendarHours(court,[...bookings,...availability]);
+  const slots=hours.map(h=>{
+    const booking=bookings.find(b=>Number(b.start_time.slice(0,2))===h);
+    const pending=payments.find(p=>p.court_id===courtId&&p.slot_date===date&&p.hours?.includes(h));
+    const time=String(h).padStart(2,"0")+":00:00",next=String(h+1).padStart(2,"0")+":00:00";
+    const closed=court.status!=="active"||time<court.hours_start||next>court.hours_end||closures.some(c=>c.type==="recurring_weekly"?c.day_of_week===weekday:c.start_date<=date&&(c.end_date||c.start_date)>=date&&(c.type!=="partial_time"||!c.start_time||!c.end_time||c.start_time<next&&c.end_time>time));
+    const held=availability.some(a=>Number(a.start_time.slice(0,2))===h);
+    return {h,booking,pending,status:booking?"Booked":pending?"Pending review":held?"Reserved":closed?"Closed":new Date(date+"T"+time+"+08:00")<=new Date()?"Elapsed":"Available"};
+  });
+  const colors={"Booked":"#477a63","Pending review":"#e8c68d","Reserved":"#d8b978","Closed":"#a0a8af","Elapsed":"#e5e7eb","Available":"#cce8d5"};
+  const selected=slots.find(s=>s.h===selectedHour);
+  const name=p=>customers.find(c=>c.id===p.user_id)?.name||"Customer";
+  return <div style={{display:"grid",gap:16,marginBottom:24}}>
+    <div className="berry-hub-heading"><div><h2 style={{margin:0,fontSize:26}}>Operations overview</h2><p style={{color:COLORS.muted,margin:"6px 0"}}>{formatDateLabel(date)} · Court 1 · Refreshes every 15 seconds</p></div><button className="cf-btn" style={action} onClick={onWalkIn}>+ Walk-in booking</button></div>
+    <div className="berry-hub-metrics">{[["Reserved court value",money(bookings.reduce((s,b)=>s+Number(b.price),0)),"Rental value, not cash received",onReports,CreditCard],["Hours reserved",bookings.length,"View today's reservations",onBookings,Calendar],["Court utilization",hours.length?Math.round(bookings.length/hours.length*100)+"%":"—","Reserved / scheduled operating hours",onBookings,Clock],["Payments to review",payments.length+(payments.length===100?"+":""),"Open verification queue",onPayments,ListChecks]].map(([label,value,description,go,Icon],i)=><button key={label} type="button" className="cf-btn berry-overview-card" onClick={()=>go(date)} style={{...card,background:i===3&&payments.length>0?"#f5e7ce":"#fff",textAlign:"left",color:COLORS.onyx,display:"grid",gap:10,cursor:"pointer"}}><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}><span style={{background:COLORS.pineLight,color:COLORS.pine,borderRadius:10,padding:10,display:"inline-flex"}}><Icon size={20}/></span><ChevronRight size={17} color={COLORS.muted}/></div><span style={{color:COLORS.muted,fontSize:13}}>{label}</span><strong style={{fontSize:28}}>{value}</strong><span style={{fontSize:12,color:COLORS.muted}}>{description}</span></button>)}</div>
+    {payments.length>0&&<div className="berry-hub-heading" style={{...card,background:"#f5e7ce"}}><div><strong>{payments.length}{payments.length===100?"+":""} payments need verification</strong><p style={{margin:"5px 0",fontSize:13}}>{money(payments.reduce((s,p)=>s+Number(p.amount),0))} in displayed queue</p></div><button className="cf-btn" style={action} onClick={onPayments}>Review payments</button></div>}
+    <section style={card}><div className="berry-hub-heading"><h3 style={{margin:0}}>Live court schedule</h3><button className="cf-btn" style={action} onClick={onBookings}>View bookings</button></div><div className="berry-hub-slots">{slots.map(s=><button key={s.h} type="button" aria-pressed={selectedHour===s.h} className="cf-btn" style={{background:colors[s.status],color:s.status==="Booked"?"#fff":"#243d32",padding:"14px 6px",borderRadius:6,outline:selectedHour===s.h?"2px solid #24483d":"none"}} onClick={()=>setSelectedHour(s.h)}>{formatHourLabel(s.h)}<br/><small>{s.status}</small></button>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:12,fontSize:11}}>{Object.entries(colors).map(([label,color])=><span key={label}><span style={{display:"inline-block",width:10,height:10,background:color,marginRight:4}}/>{label}</span>)}</div>{selected&&<p role="status" style={{marginBottom:0}}>{formatHourLabel(selected.h)} – {formatHourLabel(selected.h+1)} · {selected.status}{selected.booking?" · "+(selected.booking.bookings?.guest_name||selected.booking.bookings?.users?.name||"Customer"):""}{selected.pending?" · "+name(selected.pending):""}</p>}</section>
+    <div className="berry-hub-columns"><section style={card}><h3 style={{marginTop:0}}>Payment verification queue</h3>{payments.length===0?<p className="berry-help">No payments awaiting verification.</p>:payments.slice(0,5).map(p=><div key={p.id} className="berry-hub-heading" style={{padding:"12px 0",borderBottom:"1px solid "+COLORS.border}}><div><strong>{name(p)}</strong><div style={{fontSize:12,color:COLORS.muted}}>{p.payment_details?.label||"Manual payment"} · {p.slot_date}</div></div><strong>{money(p.amount)}</strong></div>)}<button className="cf-btn" style={{...action,marginTop:12}} onClick={onPayments}>Open payment queue</button></section><section style={card}><h3 style={{marginTop:0}}>Upcoming today</h3>{bookings.filter(b=>new Date(date+"T"+b.start_time+"+08:00")>new Date()).sort((a,b)=>a.start_time.localeCompare(b.start_time)).slice(0,5).map(b=><p key={b.id}>{formatHourLabel(Number(b.start_time.slice(0,2)))} · {b.bookings?.guest_name||b.bookings?.users?.name||"Customer"}</p>)}{!bookings.some(b=>new Date(date+"T"+b.start_time+"+08:00")>new Date())&&<p className="berry-help">No upcoming bookings today.</p>}</section></div>
+    <section style={card}><h3 style={{marginTop:0}}>Quick actions</h3><div style={{display:"flex",flexWrap:"wrap",gap:10}}>{[["View reservations",onBookings],["Review payments",onPayments],["Manage court hours and closures",onSettings]].map(([label,fn])=><button key={label} className="cf-btn" style={{...action,background:COLORS.pineLight,color:COLORS.pine}} onClick={fn}>{label}</button>)}</div></section>
+  </div>;
+}
+
+function CustomerRestrictions({customer,onChanged}){
+ const [history,setHistory]=useState(null),[action,setAction]=useState("suspend"),[reason,setReason]=useState(""),[until,setUntil]=useState(""),[amount,setAmount]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ async function refresh(){const {data,error}=await supabaseAdmin.rpc("berry_admin_customer_history",{p_user:customer.id});if(error){setError(error.message);return;}setHistory(data||[]);}
+ useEffect(()=>{refresh();},[customer.id]);
+ const state=history?.[0]?.after_state||{};
+ const labels={suspend:"Temporary suspension",ban:"Permanent ban",reinstate:"Reinstate",freeze:"Freeze balance",unfreeze:"Unfreeze balance",credit:"Credit balance",deduct:"Deduct balance"};
+ async function submit(e){e.preventDefault();if(busy||!reason.trim()||!confirm(labels[action]+" for "+(customer.name||customer.email)+"?"))return;setBusy(true);setError("");try{const {error}=await supabaseAdmin.rpc("berry_admin_customer_action",{p_user:customer.id,p_action:action,p_reason:reason.trim(),p_until:action==="suspend"?new Date(until+":00+08:00").toISOString():null,p_amount:["credit","deduct"].includes(action)?amount:null});if(error)throw error;setReason("");setAmount("");await refresh();await onChanged();}catch(e){setError(e.message||"Action failed");}finally{setBusy(false);}}
+ const suspended=!!state.suspended_until&&new Date(state.suspended_until)>new Date();
+ const restricted=state.banned||suspended;
+ const field={display:"grid",gap:7,fontSize:13,fontWeight:600};
+ const tile={padding:16,border:"1px solid "+COLORS.border,borderRadius:12,background:"#fff"};
+ const money=n=>Number(n||0).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+ return <section style={{borderTop:"1px solid "+COLORS.border,marginTop:28,paddingTop:24,display:"grid",gap:20}}>
+ <div><h3 style={{fontSize:20,margin:"0 0 5px"}}>Account controls</h3><p style={{fontSize:13,color:COLORS.muted,margin:0}}>Manage booking privileges and account credit. Existing paid reservations are retained.</p></div>
+ <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
+ <div style={tile}><small style={{color:COLORS.muted}}>Booking access</small><div style={{fontWeight:700,fontSize:16,marginTop:8,color:restricted?"#a33b32":COLORS.pine}}>{history===null?"Loading…":state.banned?"Permanently banned":suspended?"Suspended":"Active"}</div>{suspended&&<small>Until {new Date(state.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</small>}</div>
+ <div style={tile}><small style={{color:COLORS.muted}}>Account balance</small><div style={{fontWeight:700,fontSize:22,marginTop:5}}>{money(customer.balance)}</div><small style={{color:state.balance_frozen?"#a33b32":COLORS.pine}}>{history===null?"Loading…":state.balance_frozen?"Frozen":"Available"}</small></div></div>
+ <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))",gap:16,alignItems:"start"}}>
+ <form onSubmit={submit} style={{...tile,background:"#f7faf9",display:"grid",gap:14}}><div><h4 style={{margin:"0 0 4px",fontSize:16}}>Manage account</h4><small style={{color:COLORS.muted}}>All changes require a reason and are recorded.</small></div>
+ <label style={field}>Action<select className="cf-input" value={action} disabled={busy} onChange={e=>setAction(e.target.value)}>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+ {action==="suspend"&&<label style={field}>Suspension ends (Philippine time)<input className="cf-input" type="datetime-local" required value={until} onChange={e=>setUntil(e.target.value)}/></label>}
+ {["credit","deduct"].includes(action)&&<label style={field}>Amount (PHP)<input className="cf-input" type="number" min="0.01" step="0.01" required value={amount} onChange={e=>setAmount(e.target.value)}/></label>}
+ <label style={field}>Reason <textarea className="cf-input" style={{minHeight:88,padding:12,resize:"vertical"}} placeholder="Explain why this action is necessary…" required maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+ <div style={{display:"flex",justifyContent:"flex-end"}}><button className="cf-btn" style={{background:["ban","deduct","suspend","freeze"].includes(action)?"#a33b32":COLORS.pine,color:"#fff",padding:"11px 18px",borderRadius:8,fontWeight:600,opacity:busy||history===null||!reason.trim()?0.5:1}} disabled={busy||history===null||!reason.trim()} type="submit">{busy?"Saving…":labels[action]}</button></div>{error&&<p role="alert" style={{color:"#a33b32",margin:0,fontSize:13}}>{error}</p>}</form>
+ <div style={tile}><h4 style={{margin:"0 0 5px",fontSize:16}}>Activity history</h4><p style={{fontSize:12,color:COLORS.muted,margin:"0 0 16px"}}>Administrative changes to this account</p>{history===null&&<p>Loading history…</p>}{history?.length===0&&<div style={{textAlign:"center",padding:"32px 12px",background:"#f7faf9",borderRadius:8}}><strong style={{fontSize:14}}>No account changes yet</strong><p style={{fontSize:12,color:COLORS.muted,margin:"6px 0 0"}}>Future actions will appear here.</p></div>}<div style={{maxHeight:420,overflowY:"auto"}}>{history?.map(h=><div key={h.id} style={{borderTop:"1px solid "+COLORS.border,padding:"14px 0",overflowWrap:"anywhere"}}><strong style={{fontSize:14}}>{labels[h.action]||h.action}</strong><div style={{fontSize:12,color:COLORS.muted,margin:"4px 0 8px"}}>{new Date(h.created_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</div><div style={{fontSize:13}}>{h.reason}</div>{["credit","deduct"].includes(h.action)&&<div style={{fontSize:13,fontWeight:600,marginTop:6}}>{money(h.before_state.balance)} → {money(h.after_state.balance)}</div>}<small style={{color:COLORS.muted,fontSize:10}}>Admin: {h.admin_id}</small></div>)}</div></div></div></section>;
+}
+
+function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId,onChanged}){
+  const [selected,setSelected]=useState(null);
+  const [note,setNote]=useState("");
+  const [sort,setSort]=useState("recent");
+  const [page,setPage]=useState(0);
+  const money=n=>Number(n||0).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+  const customer=customers.find(c=>c.id===selected);
+  const filtered=customers.filter(c=>[c.name,c.email,c.phone].some(v=>String(v||"").toLowerCase().includes(search.trim().toLowerCase()))).sort((a,b)=>sort==="name"?String(a.name||"").localeCompare(String(b.name||"")):sort==="bookings"?b.orderCount-a.orderCount:String(b.created_at).localeCompare(String(a.created_at)));
+  const currentPage=Math.min(page,Math.max(0,Math.ceil(filtered.length/15)-1));
+  const panel={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:20,minWidth:0};
+  const primary={background:COLORS.pine,color:"#fff",padding:"10px 16px",borderRadius:8,fontWeight:600};
+  function choose(c){if(customer&&note!==(customer.notes||"")&&!confirm("Discard unsaved note changes?"))return;setSelected(c.id);setNote(c.notes||"");}
+  return <div style={{display:"grid",gap:20}}>
+    <div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Customer management</h2><p style={{margin:0,color:COLORS.muted}}>Customer directory, account balances and internal notes.</p></div>
+    <div className="berry-hub-metrics">{[["Customer records",customers.length],["Customers with bookings",customers.filter(c=>c.orderCount>0).length],["Recorded account balances",money(customers.reduce((s,c)=>s+Number(c.balance||0),0))]].map(([label,value])=><div key={label} style={panel}><div style={{fontSize:12,color:COLORS.muted}}>{label}</div><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div>
+    <section style={panel}><div className="berry-hub-heading" style={{marginBottom:18}}><div><h3 style={{margin:"0 0 4px"}}>Customer directory</h3><small style={{color:COLORS.muted}}>{filtered.length} matching records</small></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input aria-label="Search customers" className="cf-input" placeholder="Search name, email or phone" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/><select aria-label="Sort customers" className="cf-input" value={sort} onChange={e=>{setSort(e.target.value);setPage(0);}}><option value="recent">Newest first</option><option value="name">Name A–Z</option><option value="bookings">Most bookings</option></select></div></div>
+    {filtered.length===0?<div style={{padding:"40px 12px",textAlign:"center",color:COLORS.muted}}>No matching customer records.</div>:<div style={{overflowX:"auto"}}><table className="berry-directory-table"><thead><tr>{["Customer","Phone","Joined","Booking records","Account balance",""].map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{filtered.slice(currentPage*15,currentPage*15+15).map(c=><tr key={c.id}><td><div style={{display:"flex",alignItems:"center",gap:12}}><Avatar name={c.name} avatarUrl={c.avatar_url} size={36}/><div><strong>{c.name||"Unnamed customer"}</strong><div style={{fontSize:12,color:COLORS.muted}}>{c.email||"—"}</div></div></div></td><td>{c.phone||"—"}</td><td>{formatJoinDate(c.created_at)}</td><td>{c.orderCount}</td><td style={{fontVariantNumeric:"tabular-nums"}}>{money(c.balance)}</td><td><button className="cf-btn" style={{...primary,background:COLORS.pineLight,color:COLORS.pine}} onClick={()=>choose(c)}>View profile</button></td></tr>)}</tbody></table></div>}
+    <div className="berry-hub-heading" style={{marginTop:16,fontSize:12,color:COLORS.muted}}><span>{filtered.length?currentPage*15+1:0}–{Math.min((currentPage+1)*15,filtered.length)} of {filtered.length}</span><div style={{display:"flex",gap:12}}><button className="cf-btn" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Previous</button><button className="cf-btn" disabled={(currentPage+1)*15>=filtered.length} onClick={()=>setPage(currentPage+1)}>Next</button></div></div></section>
+    {customer&&<StudioModal title="Customer profile" busy={!!savingNoteId} onClose={()=>{if(note===(customer.notes||"")||confirm("Discard unsaved note changes?"))setSelected(null);}}><div style={{display:"flex",alignItems:"center",gap:16,paddingBottom:20}}><Avatar name={customer.name} avatarUrl={customer.avatar_url} size={60}/><div style={{minWidth:0}}><h3 style={{margin:"0 0 4px",fontSize:21}}>{customer.name||"Customer profile"}</h3><div style={{color:COLORS.muted,overflowWrap:"anywhere",fontSize:13}}>{customer.email}</div><small style={{color:COLORS.muted}}>Member since {formatJoinDate(customer.created_at)} · {customer.phone||"No phone recorded"}</small></div></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:24}}>{[["Booking records",customer.orderCount,"Recorded reservations"],["Paddle rentals","—","Tracking not yet enabled"],["Account balance",money(customer.balance),"Recorded credit"]].map(([label,value,description])=><div key={label} style={{background:"#f5f7f8",border:"1px solid "+COLORS.border,borderRadius:10,padding:14}}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:22,margin:"8px 0"}}>{value}</strong><small style={{color:COLORS.muted}}>{description}</small></div>)}</div><section style={{border:"1px solid "+COLORS.border,borderRadius:12,padding:18}}><h3 style={{margin:"0 0 6px",fontSize:16}}>Internal customer notes</h3><p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Visible to staff only.</p><textarea aria-label="Internal customer notes" className="cf-input" style={{display:"block",width:"100%",minHeight:100,padding:12,resize:"vertical"}} value={note} disabled={!!savingNoteId} onChange={e=>setNote(e.target.value)}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" style={primary} disabled={!!savingNoteId||note===(customer.notes||"")} onClick={()=>saveNote(customer.id,note)}>{savingNoteId?"Saving…":"Save note"}</button></div></section><CustomerRestrictions key={customer.id} customer={customer} onChanged={onChanged}/></StudioModal>}
+  </div>;
+}
+
+function RevenueReports({courtId}) {
+  const [date,setDate]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
+  const [period,setPeriod]=useState(1);
+  const from=addDays(date,1-period);
+  const [refresh,setRefresh]=useState(0);
+  const [report,setReport]=useState(null);
+  const [error,setError]=useState(false);
+  useEffect(()=>{
+    let active=true;setReport(null);setError(false);
+    async function load(){
+      try{
+        const [slots,payments]=await Promise.all([
+          supabaseAdmin.from("booking_slots").select("id,slot_date,price,status,bookings(payment_status,payment_method)").eq("court_id",courtId).gte("slot_date",from).lte("slot_date",date).eq("status","booked").limit(1000),
+          supabaseAdmin.from("berry_manual_payments").select("id,reviewed_at,amount,rental_amount,processing_fee,status,booking_id,bookings(payment_status)").eq("court_id",courtId).gte("reviewed_at",from+"T00:00:00+08:00").lt("reviewed_at",addDays(date,1)+"T00:00:00+08:00").eq("status","confirmed").limit(1000)
+        ]);
+        if(slots.error||payments.error||slots.data.length>=1000||payments.data.length>=1000||slots.data.some(s=>!s.bookings)||payments.data.some(p=>!p.bookings))throw Error("Incomplete report");
+        if(active)setReport({slots:slots.data.filter(s=>s.bookings.payment_status!=="test_void"),payments:payments.data.filter(p=>p.bookings.payment_status!=="test_void")});
+      }catch{if(active)setError(true);}
+    }
+    if(courtId)load();return()=>{active=false;};
+  },[courtId,date,period,refresh]);
+  const money=n=>Number(n).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+  const sum=(rows,key)=>rows.reduce((s,r)=>s+Number(r[key]||0),0);
+  const panel={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18};
+  const methods=[["cash","Cash walk-ins"],["manual","Manual payment"],["balance","Account balance"],["gcash","GCash gateway"],["qrph","QR Ph gateway"]];
+  return <div style={{display:"grid",gap:18}}>
+    <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Revenue &amp; reports</h2><p style={{margin:0,color:COLORS.muted}}>Operating summary · Philippine time</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><select aria-label="Report period" className="cf-input" style={{width:150}} value={period} onChange={e=>setPeriod(Number(e.target.value))}><option value={1}>Daily</option><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option></select><input aria-label="Report end date" type="date" className="cf-input" style={{width:155}} value={date} onChange={e=>{if(e.target.value)setDate(e.target.value);}}/><button className="cf-btn" onClick={()=>setRefresh(v=>v+1)}>Refresh</button></div></div>
+    {error?<p role="alert" style={panel}>Report could not be verified. Refresh to retry.</p>:!report?<p role="status">Loading report…</p>:<>
+      <section style={panel}><h3 style={{margin:"0 0 6px"}}>Verified manual payment activity</h3><p style={{fontSize:13,color:COLORS.muted,marginBottom:18}}>Amounts by verification date · not a complete cash ledger</p>{(()=>{const days=Array.from({length:period},(_,i)=>{const d=addDays(from,i);return {d,value:sum(report.payments.filter(p=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(p.reviewed_at))===d),"amount")};});const max=Math.max(1,...days.map(d=>d.value));return <div style={{overflowX:"auto"}}><div style={{display:"flex",alignItems:"end",gap:12,minWidth:Math.max(280,days.length*78),padding:"8px 4px"}}>{days.map(d=><div key={d.d} style={{flex:1,minWidth:64,textAlign:"center"}}><div style={{height:160,display:"flex",flexDirection:"column",justifyContent:"end",gap:6}}><small style={{fontSize:11,fontWeight:600}}>{money(d.value)}</small><div title={d.d+" · "+money(d.value)} style={{height:Math.max(2,d.value/max*125),background:COLORS.pine,borderRadius:"5px 5px 0 0"}}/></div><small style={{display:"block",borderTop:"1px solid "+COLORS.border,paddingTop:8,color:COLORS.muted}}>{d.d.slice(5)}</small></div>)}</div></div>;})()}</section>
+      <section style={panel}><h3 style={{marginTop:0}}>Court usage · {formatDateLabel(from)} – {formatDateLabel(date)}</h3><div className="berry-hub-metrics">{[["Reserved court value",money(sum(report.slots,"price"))],["Hours reserved",report.slots.length],["Cash walk-in rental value",money(sum(report.slots.filter(s=>s.bookings.payment_method==="cash"),"price"))]].map(([label,value])=><div key={label} style={panel}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div><p className="berry-help">Based on active booked slots for the selected playing dates, not the date money was received.</p>
+      <table style={{width:"100%",borderCollapse:"collapse",fontSize:14}}><thead><tr style={{textAlign:"left"}}><th>Payment method</th><th>Hours</th><th style={{textAlign:"right"}}>Rental value</th></tr></thead><tbody>{[...methods,["other","Unclassified method"]].map(([key,label])=>{const rows=report.slots.filter(s=>key==="other"?!methods.some(m=>m[0]===s.bookings.payment_method):s.bookings.payment_method===key);return <tr key={key} style={{borderTop:"1px solid "+COLORS.border}}><td style={{padding:"12px 0"}}>{label}</td><td>{rows.length}</td><td style={{textAlign:"right"}}>{money(sum(rows,"price"))}</td></tr>;})}</tbody></table></section>
+      <section style={panel}><h3 style={{marginTop:0}}>Manual payments verified in this period</h3><div className="berry-hub-metrics">{[["Verified payments",report.payments.length],["Rental component",money(sum(report.payments,"rental_amount"))],["Processing fees",money(sum(report.payments,"processing_fee"))],["Verified total",money(sum(report.payments,"amount"))]].map(([label,value])=><div key={label} style={panel}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div><p className="berry-help">Grouped by administrator verification date. Excludes simulated void transactions. Do not add these totals to court usage figures; the same booking may appear in both sections. This is not a bank reconciliation or complete cash ledger.</p></section>
+    </>}
+  </div>;
+}
+
+function AdminEvents({courtId}) {
+  const initial=()=>({title:"",description:"",event_type:"open_play",event_date:(()=>{const d=new Date(todayStr()+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})(),start_time:"08:00",end_time:"10:00",capacity:24,reserve_court:true,registration_mode:"free",fee:"",award_vip:false,vip_points:1});
+  const [form,setForm]=useState(initial),[view,setView]=useState("upcoming"),[events,setEvents]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+  const lock=useRef(false);
+  const [formOpen,setFormOpen]=useState(false);
+  function closeForm(){if(lock.current||!window.confirm("Discard unsaved event details?"))return;setForm(initial());clearPoster();setError("");setFormOpen(false);}
+  const [poster,setPoster]=useState(null),[posterPreview,setPosterPreview]=useState("");
+  const uploadedPoster=useRef(null);
+  useEffect(()=>{if(!poster){setPosterPreview("");return;}const url=URL.createObjectURL(poster);setPosterPreview(url);return ()=>URL.revokeObjectURL(url);},[poster]);
+  function choosePoster(e){const file=e.target.files?.[0];if(!file)return;if(!["image/jpeg","image/png"].includes(file.type)||file.size>5242880){setError("Choose a JPG or PNG image up to 5 MB.");e.target.value="";return;}setError("");uploadedPoster.current=null;setPoster(file);}
+  function clearPoster(){setPoster(null);uploadedPoster.current=null;}
+  const change=(key,value)=>setForm(f=>({...f,[key]:value}));
+  async function load(){setLoading(true);const {data,error}=await supabaseAdmin.from("berry_events").select("*").eq("court_id",courtId).order("event_date");if(error)setError(error.message);else setEvents(data||[]);setLoading(false);}
+  useEffect(()=>{load();},[courtId]);
+  async function publish(id){if(lock.current||!window.confirm("Publish this event? Reserved court hours will become unavailable for regular bookings."))return;lock.current=true;setBusy(true);setError("");try{const {error}=await supabaseAdmin.rpc("berry_publish_event",{p_id:id});if(error)throw error;setView("upcoming");await load();}catch(e){setError(e.message||"Unable to publish.");}finally{lock.current=false;setBusy(false);}}
+  async function save(e){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setError("");try{let path=uploadedPoster.current;if(poster&&!path){path=crypto.randomUUID()+(poster.type==="image/png"?".png":".jpg");const {error:uploadError}=await supabaseAdmin.storage.from("berry-event-posters").upload(path,poster,{contentType:poster.type,upsert:false});if(uploadError)throw uploadError;uploadedPoster.current=path;}const {error}=await supabaseAdmin.rpc("berry_save_event_draft",{p_event:{...form,poster_path:path||null,court_id:courtId,capacity:Number(form.capacity),fee:form.registration_mode==="paid"?Number(form.fee):0,vip_points:form.award_vip?Number(form.vip_points):0}});if(error)throw error;setForm(initial());clearPoster();setFormOpen(false);setView("drafts");await load();}catch(e){setError(e.message||"Unable to save draft.");}finally{lock.current=false;setBusy(false);}}
+  const panel={background:COLORS.card,border:"1px solid "+COLORS.border,borderRadius:12,padding:20};
+  const primary={background:COLORS.pine,color:"#fff",padding:"11px 16px",borderRadius:8};
+  const secondary={background:COLORS.card,color:COLORS.text,border:"1px solid "+COLORS.border,padding:"10px 14px",borderRadius:8};
+  const fields={display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:16};
+  const field=(label,key,type="text",extra={})=><label style={{display:"grid",gap:6,fontSize:14}}>{label}<input className="cf-input" type={type} value={form[key]} onChange={e=>change(key,e.target.value)} required {...extra}/></label>;
+  const visible=events.filter(e=>view==="drafts"?e.status==="draft":view==="upcoming"?e.status==="published"&&e.event_date>=todayStr():e.status==="completed"||e.status==="cancelled"||(e.status==="published"&&e.event_date<todayStr()));
+  return <section style={{maxWidth:960,display:"grid",gap:20}}>
+    <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Events</h2><p style={{margin:0,color:COLORS.muted}}>Plan and manage court events.</p></div>{!formOpen&&<button className="cf-btn" style={primary} onClick={()=>{setError("");setFormOpen(true);}}>+ Create event</button>}</header>
+    {error&&!formOpen&&<p role="alert" style={{color:COLORS.danger,margin:0}}>{error}</p>}
+    {formOpen&&<StudioModal title="Create event" busy={busy} onClose={closeForm} wide><form onSubmit={save} style={{display:"grid",gap:16}}>{error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}<fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:16}}> 
+      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Event details</h3><div style={fields}>{field("Event name","title","text",{maxLength:160})}<label style={{display:"grid",gap:6}}>Event type<select className="cf-input" value={form.event_type} onChange={e=>change("event_type",e.target.value)}>{[["open_play","Open play"],["tournament","Tournament"],["coaching_clinic","Coaching clinic"],["community","Community event"],["promotional","Promotional event"],["other","Other"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div><label style={{display:"grid",gap:6,marginTop:16}}>Description<textarea className="cf-input" rows={4} style={{minHeight:110,resize:"vertical"}} value={form.description} onChange={e=>change("description",e.target.value)}/></label></section>
+      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Event poster <span style={{fontWeight:400,fontSize:13,color:COLORS.muted}}>(optional)</span></h3>{posterPreview?<div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}><img src={posterPreview} alt="Selected event poster" style={{maxWidth:"100%",width:180,maxHeight:220,objectFit:"contain",borderRadius:8}}/><div><p style={{overflowWrap:"anywhere"}}>{poster?.name}</p><button type="button" className="cf-btn" style={secondary} disabled={busy} onClick={clearPoster}>Remove image</button></div></div>:<label style={{display:"grid",justifyItems:"center",gap:10,padding:24,border:"1px dashed "+COLORS.border,borderRadius:10,textAlign:"center",cursor:"pointer"}}><Camera size={26}/><strong>Choose event poster</strong><span style={{fontSize:13,color:COLORS.muted}}>JPG or PNG · Up to 5 MB</span><input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={choosePoster} style={{maxWidth:"100%"}}/></label>}</section><section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Schedule</h3><div style={fields}>{field("Date","event_date","date",{min:todayStr()})}{field("Start time","start_time","time",{step:3600})}{field("End time","end_time","time",{step:3600})}</div><label style={{display:"flex",gap:10,alignItems:"center",marginTop:18}}><input type="checkbox" checked={form.reserve_court} onChange={e=>change("reserve_court",e.target.checked)}/> Reserve the court for this event</label><p style={{color:COLORS.muted,fontSize:13}}>Court hours are blocked only when the event is published.</p></section>
+      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Registration</h3><div style={fields}>{field("Maximum participants","capacity","number",{min:1,step:1})}{form.registration_mode==="paid"&&field("Fee per participant (₱)","fee","number",{min:0.01,step:0.01})}</div><fieldset style={{border:0,padding:0,margin:"16px 0 0"}}><legend style={{fontSize:14,marginBottom:10}}>Registration type</legend><div style={fields}>{[["free","Free registration","Participants register without paying."],["paid","Paid registration","Participants pay an event fee."],["announcement","Announcement only","Share event details without registration."]].map(([v,l,d])=><label key={v} style={{display:"flex",alignItems:"flex-start",gap:10,padding:14,border:"1px solid "+(form.registration_mode===v?COLORS.pine:COLORS.border),borderRadius:8,background:form.registration_mode===v?COLORS.pineLight:COLORS.card,cursor:"pointer"}}><input type="radio" name="event-registration" checked={form.registration_mode===v} onChange={()=>change("registration_mode",v)}/><span><strong style={{fontSize:14}}>{l}</strong><span style={{display:"block",fontSize:13,color:COLORS.muted,marginTop:5}}>{d}</span></span></label>)}</div></fieldset><p style={{color:COLORS.muted,fontSize:13,marginTop:12}}>Online registration and payments are not enabled yet.</p></section>
+      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>VIP rewards</h3><label style={{display:"flex",gap:10,alignItems:"center"}}><input type="checkbox" checked={form.award_vip} onChange={e=>change("award_vip",e.target.checked)}/> Award VIP points for this event</label><p style={{fontSize:13,color:COLORS.muted,margin:"8px 0 0"}}>Eligible checked-in participants will earn points when the event is completed, once VIP rewards are enabled.</p>{form.award_vip&&<div style={{marginTop:16,maxWidth:240}}>{field("Points per participant","vip_points","number",{min:1,step:1})}</div>}</section>
+      </fieldset><div style={{display:"flex",gap:12,justifyContent:"flex-end",flexWrap:"wrap",position:"sticky",bottom:0,background:COLORS.card,padding:"12px 0"}}><button type="button" className="cf-btn" style={secondary} disabled={busy} onClick={closeForm}>Cancel</button><button className="cf-btn" style={primary} disabled={busy||!courtId}>{busy?"Saving…":"Save draft"}</button></div>
+    </form></StudioModal>}<><nav aria-label="Event status" style={{display:"flex",gap:8,flexWrap:"wrap"}}>{[["upcoming","Upcoming events"],["drafts","Drafts"],["past","Past events"]].map(([v,l])=><button key={v} className="cf-btn" aria-pressed={view===v} style={view===v?primary:secondary} onClick={()=>{setView(v);setError("");}}>{l}</button>)}</nav><div style={panel}>{loading?<p>Loading events…</p>:visible.length===0?<p style={{color:COLORS.muted,textAlign:"center",padding:24}}>No {view==="drafts"?"draft":view} events yet.</p>:visible.map(e=><article key={e.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",padding:"16px 0",borderBottom:"1px solid "+COLORS.border}}><div><strong>{e.title}</strong><p style={{margin:"6px 0",color:COLORS.muted,fontSize:14}}>{e.event_date} · {e.start_time.slice(0,5)}–{e.end_time.slice(0,5)} · {e.capacity} participants</p><span style={{fontSize:13}}>{e.registration_mode==="paid"?"Paid":e.registration_mode==="free"?"Free":"Announcement only"}</span></div>{e.status==="draft"&&<button className="cf-btn" style={primary} disabled={busy||e.registration_mode!=="announcement"} onClick={()=>publish(e.id)}>{e.registration_mode==="announcement"?"Publish event":"Registration pending"}</button>}</article>)}</div></>
+  </section>;
+}
+
+function StudioModal({title,busy=false,onClose,children,wide=false}){
+  const ref=useRef(null);
+  useEffect(()=>{const el=ref.current;const previous=document.activeElement;el.showModal();return()=>{el.close();previous?.focus?.();};},[]);
+  return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();if(!busy)onClose();}} style={{position:"fixed",inset:0,margin:"auto",height:"fit-content",border:0,borderRadius:18,padding:0,width:wide?"min(960px,94vw)":"min(680px,94vw)",maxHeight:"calc(100dvh - 48px)",overflow:"hidden",background:"#fff",color:COLORS.text,boxShadow:"0 24px 80px #102b3540"}}>
+    <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"20px 24px",borderBottom:"1px solid "+COLORS.border}}><h2 style={{margin:0,fontSize:19}}>{title}</h2><button type="button" className="cf-btn" aria-label="Close dialog" disabled={busy} onClick={onClose}><X size={18}/></button></header>
+    <div style={{padding:24,maxHeight:"calc(100dvh - 130px)",overflowY:"auto",overscrollBehavior:"contain"}}>{children}</div>
+  </dialog>;
+}
+
+function PaddleLaunchCampaignAdmin({settings}){
+ const [status,setStatus]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+ const lock=useRef(false);
+ async function load(){
+  try{
+   const campaign=await supabaseAdmin.from("berry_paddle_launch_campaign").select("confirmed_at").eq("id",1).maybeSingle();
+   if(campaign.error)throw campaign.error;
+   const states=["queued","sending","sent","skipped","review"];
+   const counts=await Promise.all(states.map(state=>supabaseAdmin.from("berry_paddle_launch_delivery").select("user_id",{count:"exact",head:true}).eq("status",state)));
+   if(counts.some(c=>c.error))throw Error("Delivery status unavailable");
+   setStatus({campaign:campaign.data,counts:Object.fromEntries(states.map((state,i)=>[state,counts[i].count||0]))});
+  }catch{setStatus(null);setNotice("Launch notification status is unavailable.");}
+ }
+ useEffect(()=>{load();},[]);
+ const ready=!!settings?.public_enabled&&!!settings?.booking_addon_enabled;
+ async function confirmLaunch(){
+  if(lock.current||!ready||!status||status.campaign)return;
+  if(!window.confirm("Confirm the official paddle rental launch? This queues a one-time announcement to eligible subscribers. This action cannot be repeated."))return;
+  lock.current=true;setBusy(true);setNotice("");
+  try{
+   const {data,error}=await supabaseAdmin.rpc("berry_confirm_paddle_launch");
+   if(error)throw error;
+   setNotice(data+" announcement(s) queued. Delivery depends on the configured email worker.");
+  }catch{setNotice("Launch could not be confirmed. Refresh the status before trying again.");}
+  finally{await load();setBusy(false);lock.current=false;}
+ }
+ return <section className="berry-rental-admin-catalog">
+  <div className="berry-rental-catalog-head"><div><h3>Launch announcement</h3><p>One-time email to eligible subscribers</p></div><button type="button" className="cf-btn" disabled={busy} onClick={load}>Refresh status</button></div>
+  <p>{status?.campaign?"Launch confirmed.":!ready?"Publish the catalog and enable rental checkout before confirming the announcement.":"Ready for administrator confirmation."}</p>
+  {status&&<div style={{display:"flex",flexWrap:"wrap",gap:16,margin:"12px 0"}}>{[["queued","Queued"],["sending","Sending"],["sent","Sent"],["skipped","Skipped"],["review","Needs review"]].map(([key,label])=><div key={key}><small>{label}</small><div><strong>{status.counts[key]}</strong></div></div>)}</div>}
+  <button type="button" className="cf-btn" disabled={busy||!ready||!status||!!status.campaign} onClick={confirmLaunch}>{busy?"Confirming…":status?.campaign?"Launch already confirmed":"Confirm launch announcement"}</button>
+  {notice&&<p role="status">{notice}</p>}
+ </section>;
+}
+
+function PaddleLaunchSubscribersAdmin(){
+ const [result,setResult]=useState({count:null,rows:[],error:""}),[busy,setBusy]=useState(false);
+ async function load(){
+  setBusy(true);
+  try{
+   const {data,error,count}=await supabaseAdmin.from("berry_paddle_launch_subscriptions").select("user_id,subscribed_at",{count:"exact"}).order("subscribed_at",{ascending:false}).limit(50);
+   if(error)throw error;
+   const ids=(data||[]).map(r=>r.user_id);
+   const profiles=ids.length?await supabaseAdmin.from("users").select("id,name,email").in("id",ids):{data:[]};
+   if(profiles.error)throw profiles.error;
+   const byId=new Map((profiles.data||[]).map(p=>[p.id,p]));
+   setResult({count,rows:(data||[]).map(r=>({...r,profile:byId.get(r.user_id)})),error:""});
+  }catch{setResult({count:null,rows:[],error:"Subscriber information is temporarily unavailable."});}
+  finally{setBusy(false);}
+ }
+ useEffect(()=>{load();},[]);
+ return <section className="berry-rental-admin-catalog">
+  <div className="berry-rental-catalog-head"><div><h3>Launch subscribers</h3><p>{result.count===null?"Account-based launch notifications":result.count+" subscribed customers"}</p></div><button type="button" className="cf-btn" disabled={busy} onClick={load}>{busy?"Loading…":"Refresh"}</button></div>
+  {result.error?<p role="alert">{result.error}</p>:result.count===0?<div className="berry-rental-empty">No subscribers yet.</div>:result.rows.length>0?<div style={{overflowX:"auto"}}><table style={{width:"100%",textAlign:"left",borderCollapse:"collapse"}}><thead><tr><th>Customer</th><th>Account email</th><th>Subscribed</th></tr></thead><tbody>{result.rows.map(r=><tr key={r.user_id}><td style={{padding:"10px 8px"}}>{r.profile?.name||"Customer"}</td><td style={{padding:"10px 8px"}}>{r.profile?.email||"Unavailable"}</td><td style={{padding:"10px 8px"}}>{new Date(r.subscribed_at).toLocaleDateString("en-PH",{timeZone:"Asia/Manila"})}</td></tr>)}</tbody></table>{result.count>50&&<p>Showing the latest 50 subscribers.</p>}</div>:null}
+  <p>Publishing the catalog alone does not send launch emails.</p>
+ </section>;
+}
+
+function PaddleRentalAdmin(){
+ const [settings,setSettings]=useState(null),[rows,setRows]=useState([]),[busy,setBusy]=useState(false),[editing,setEditing]=useState(null),[modalOpen,setModalOpen]=useState(false);
+ const empty={name:"",brand:"",model:"",description:"",image_url:"",price:"",pricing_unit:"hour",quantity:1,skill_level:"",play_style:"",face_material:"",core:"",weight:"",shape:"",rental_instructions:"",damage_fee:"",active:false};
+ const [form,setForm]=useState(empty);
+ async function load(){const [s,p]=await Promise.all([supabaseAdmin.from("berry_paddle_rental_settings").select("*").eq("id",1).single(),supabaseAdmin.from("berry_paddles").select("*").order("sort_order").order("name")]);if(!s.error)setSettings(s.data);if(!p.error)setRows(p.data||[]);}
+ useEffect(()=>{load();},[]);
+ async function toggle(key,value){setBusy(true);const {data,error}=await supabaseAdmin.from("berry_paddle_rental_settings").update({[key]:value,updated_at:new Date().toISOString()}).eq("id",1).select("*").single();setBusy(false);if(error){alert(error.message);return}setSettings(data);}
+ function add(){setEditing(null);setForm(empty);setModalOpen(true)}
+ function edit(row){setEditing(row.id);setForm({...row,play_style:(row.play_style||[]).join(", "),damage_fee:row.damage_fee??""});setModalOpen(true);}
+ async function save(e){e.preventDefault();if(busy||!form.name.trim())return;setBusy(true);const payload={...form,name:form.name.trim(),price:Number(form.price||0),quantity:Number(form.quantity||0),damage_fee:form.damage_fee===""?null:Number(form.damage_fee),play_style:String(form.play_style||"").split(",").map(x=>x.trim()).filter(Boolean),updated_at:new Date().toISOString()};delete payload.id;delete payload.created_at;const q=editing?supabaseAdmin.from("berry_paddles").update(payload).eq("id",editing):supabaseAdmin.from("berry_paddles").insert(payload);const {error}=await q;setBusy(false);if(error){alert(error.message);return}setModalOpen(false);setEditing(null);setForm(empty);await load();}
+ return <section className="berry-rental-admin"><div className="berry-hub-heading"><div><h2>Paddle Rentals</h2><p>Build the catalog privately. Publish only when equipment and pricing are ready.</p></div><button className="cf-btn berry-rental-add" onClick={add}>+ Add paddle</button></div>
+ <div className="berry-rental-admin-metrics"><div><small>Customer catalog</small><strong>{settings?.public_enabled?"Live":"Coming Soon"}</strong><button className="cf-btn" disabled={busy||!settings} onClick={()=>toggle("public_enabled",!settings.public_enabled)}>{settings?.public_enabled?"Hide catalog":"Publish catalog"}</button></div><div><small>Booking add-ons</small><strong>{settings?.booking_addon_enabled?"Enabled":"Disabled"}</strong><span>Locked until checkout integration</span></div><div><small>Prepared paddles</small><strong>{rows.length}</strong><span>{rows.filter(r=>r.active).length} marked active</span></div></div>
+ <PaddleLaunchSubscribersAdmin/>
+ <PaddleLaunchCampaignAdmin settings={settings}/>
+ <section className="berry-rental-admin-catalog"><div className="berry-rental-catalog-head"><div><h3>Rental catalog</h3><p>Product photos, pricing and inventory</p></div></div>{rows.length===0?<div className="berry-rental-empty"><strong>No paddles prepared yet</strong><p>Add the actual rental paddles here. Nothing is public until you publish the catalog.</p><button className="cf-btn" onClick={add}>Add first paddle</button></div>:<div className="berry-rental-admin-grid">{rows.map(r=><article key={r.id}>{r.image_url?<img src={r.image_url} alt=""/>:<div className="berry-rental-admin-placeholder">Photo</div>}<div><small>{r.brand||"No brand"}</small><h3>{r.name}</h3><p>₱{Number(r.price).toFixed(0)}/{r.pricing_unit} · Qty {r.quantity}</p><span className={r.active?"is-active":""}>{r.active?"Active":"Hidden"}</span></div><button className="cf-btn" onClick={()=>edit(r)}>Edit</button></article>)}</div>}</section>
+ {modalOpen&&<div className="berry-rental-modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setModalOpen(false)}}><div className="berry-rental-modal" role="dialog" aria-modal="true" aria-label={editing?"Edit paddle":"Add paddle"}><div className="berry-rental-modal-head"><div><small>RENTAL CATALOG</small><h2>{editing?"Edit paddle":"Add paddle"}</h2></div><button type="button" className="cf-btn" onClick={()=>!busy&&setModalOpen(false)} aria-label="Close">×</button></div><form onSubmit={save}><div className="berry-rental-form-grid">{[["name","Paddle name"],["brand","Brand"],["model","Model"],["image_url","Product image URL"],["skill_level","Skill level"],["play_style","Play styles"],["face_material","Face material"],["core","Core"],["weight","Weight"],["shape","Shape"]].map(([k,l])=><label key={k} className="cf-label">{l}<input className="cf-input" required={k==="name"} placeholder={k==="play_style"?"Control, Power, All-court":""} value={form[k]||""} onChange={e=>setForm(v=>({...v,[k]:e.target.value}))}/></label>)}</div><label className="cf-label">Description<textarea className="cf-input" value={form.description||""} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/></label><div className="berry-rental-form-grid berry-rental-form-three"><label className="cf-label">Rental price<input className="cf-input" type="number" min="0" step=".01" value={form.price} onChange={e=>setForm(v=>({...v,price:e.target.value}))}/></label><label className="cf-label">Price unit<select className="cf-input" value={form.pricing_unit} onChange={e=>setForm(v=>({...v,pricing_unit:e.target.value}))}><option value="hour">Per hour</option><option value="booking">Per booking</option><option value="session">Per session</option><option value="day">Per day</option></select></label><label className="cf-label">Quantity<input className="cf-input" type="number" min="0" value={form.quantity} onChange={e=>setForm(v=>({...v,quantity:e.target.value}))}/></label></div><div className="berry-rental-form-grid"><label className="cf-label">Damage / replacement fee<input className="cf-input" type="number" min="0" step=".01" value={form.damage_fee} onChange={e=>setForm(v=>({...v,damage_fee:e.target.value}))}/></label><label className="cf-label">Rental instructions<input className="cf-input" value={form.rental_instructions||""} onChange={e=>setForm(v=>({...v,rental_instructions:e.target.value}))}/></label></div><label className="berry-rental-active-check"><input type="checkbox" checked={!!form.active} onChange={e=>setForm(v=>({...v,active:e.target.checked}))}/><span><strong>Active paddle</strong><small>Show this paddle when the customer catalog is eventually published.</small></span></label><div className="berry-rental-modal-actions"><button type="button" className="cf-btn" onClick={()=>!busy&&setModalOpen(false)}>Cancel</button><button className="cf-btn" disabled={busy||!form.name.trim()}>{busy?"Saving…":editing?"Save changes":"Add paddle"}</button></div></form></div></div>}</section>;
+}
+
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
+  const [settingsPage,setSettingsPage]=useState(null);
+  const [bookingMode, setBookingMode] = useState(null);
+  const [savedMonths,setSavedMonths]=useState(null);
+  const [draftMonths,setDraftMonths]=useState(3);
+  const [windowSaving,setWindowSaving]=useState(false);
+  const [windowMessage,setWindowMessage]=useState("");
+  async function saveBookingWindow(){
+    if(windowSaving||savedMonths===null||draftMonths===savedMonths)return;
+    setWindowSaving(true);setWindowMessage("");
+    try{const {data,error}=await supabaseAdmin.rpc("berry_set_advance_booking_months",{p_months:draftMonths});if(error||data!==draftMonths)throw Error("Save failed");setSavedMonths(data);setWindowMessage("Booking window saved.");}catch{setWindowMessage("Unable to save. Reopen Settings and try again.");}finally{setWindowSaving(false);}
+  }
+  const [bookingModeError, setBookingModeError] = useState(false);
+  const [draftMode,setDraftMode]=useState(null);
+  const [modeSaving,setModeSaving]=useState(false);
+  const [modeMessage,setModeMessage]=useState("");
+  const modeLock=useRef(false);
+  async function saveBookingMode(){
+    if(modeLock.current||!draftMode||draftMode===bookingMode)return;
+    if(!window.confirm("Change booking mode? This affects new reservations. Existing reservations and payments remain unchanged."))return;
+    modeLock.current=true;setModeSaving(true);setModeMessage("");
+    try{
+      const {data,error}=await supabaseAdmin.functions.invoke("berry-set-booking-mode",{body:{mode:draftMode}});
+      if(error||data?.success!==true||data.mode!==draftMode)throw new Error("Save failed");
+      setBookingMode(data.mode);setModeMessage("Booking mode saved.");
+    }catch{
+      setModeMessage("Change could not be confirmed. Ensure a payment method is enabled for manual mode, then reopen Settings to check the current mode.");
+      setBookingModeError(true);
+    }finally{modeLock.current=false;setModeSaving(false);}
+  }
+  useEffect(() => {
+    if (adminTab !== "settings") return;
+    let active = true;
+    setBookingMode(null);
+    setBookingModeError(false);
+    supabaseAdmin.from("berry_booking_settings").select("mode,advance_booking_months").eq("id", 1).single().then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data) setBookingModeError(true);
+      else {setBookingMode(data.mode);setDraftMode(data.mode);setModeMessage("");setSavedMonths(data.advance_booking_months);setDraftMonths(data.advance_booking_months);setWindowMessage("");}
+    }, () => { if (active) setBookingModeError(true); });
+    return () => { active = false; };
+  }, [adminTab]);
 
   const [stats, setStats] = useState({ today: 0, week: 0, occupancy: 0, revenue: 0 });
   const [allBookings, setAllBookings] = useState([]);
@@ -2446,6 +3174,25 @@ function AdminView({ courtId }) {
   const [customerSearch, setCustomerSearch] = useState("");
   const [savingNoteId, setSavingNoteId] = useState(null);
   const [search, setSearch] = useState("");
+  const [bookingDate,setBookingDate]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
+  const [bookingFilter,setBookingFilter]=useState("all");
+  const [bookingLoad,setBookingLoad]=useState("loading");
+  const [bookingRefresh,setBookingRefresh]=useState(0);
+  const [bookingAvailability,setBookingAvailability]=useState(null);
+  const [bookingCourt,setBookingCourt]=useState(null);
+  const [bookingClosures,setBookingClosures]=useState([]);
+  useEffect(()=>{
+    if(adminTab!=="bookings"||!courtId)return;
+    let active=true;
+    setBookingLoad("loading");setBookingAvailability(null);
+    Promise.all([
+      supabaseAdmin.from("booking_slots").select("id, slot_date, start_time, end_time, price, status, bookings(payment_status, payment_method, guest_name, guest_phone, users(name, email))").eq("court_id",courtId).eq("slot_date",bookingDate).order("start_time").order("id"),
+      supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:bookingDate}),
+      supabaseAdmin.from("courts").select("hours_start,hours_end,status").eq("id",courtId).single(),
+      supabaseAdmin.from("closures").select("*").eq("court_id",courtId)
+    ]).then(([b,v,ct,cl])=>{if(!active)return;if(b.error||v.error||ct.error||cl.error||!ct.data){setBookingLoad("error");return;}setAllBookings(b.data||[]);setBookingAvailability(v.data||[]);setBookingCourt(ct.data);setBookingClosures(cl.data||[]);setBookingLoad("ready");}).catch(()=>{if(active)setBookingLoad("error");});
+    return()=>{active=false;};
+  },[adminTab,courtId,bookingDate,bookingRefresh]);
   const [closures, setClosures] = useState([]);
   const [newClosureOpen, setNewClosureOpen] = useState(false);
   const [newClosureType, setNewClosureType] = useState("single_date");
@@ -2460,16 +3207,49 @@ function AdminView({ courtId }) {
   const [walkInPhone, setWalkInPhone] = useState("");
   const [walkInDate, setWalkInDate] = useState(todayStr());
   const [walkInHour, setWalkInHour] = useState(6);
+  const [walkInDuration, setWalkInDuration] = useState(1);
+  const [walkInSaving,setWalkInSaving]=useState(false);
+  const walkInLock=useRef(false);
+  const [courtReady,setCourtReady]=useState(false);
+  const [savedHours,setSavedHours]=useState(null);
+  const [savedHourlyRate,setSavedHourlyRate]=useState(300);
+  const [draftHourlyRate,setDraftHourlyRate]=useState("300");
+  const [rateSaving,setRateSaving]=useState(false);
+  const [rateMessage,setRateMessage]=useState("");
+  const [rateSupported,setRateSupported]=useState(false);
 
   const [courtHoursStart, setCourtHoursStart] = useState("06:00");
   const [courtHoursEnd, setCourtHoursEnd] = useState("23:00");
   const [courtStatus, setCourtStatus] = useState("active");
   const [savingCourt, setSavingCourt] = useState(false);
   const [courtSaved, setCourtSaved] = useState(false);
+  const [maintenanceSaving, setMaintenanceSaving] = useState(false);
+  const [maintenanceSaved, setMaintenanceSaved] = useState(false);
+  const [testAccounts,setTestAccounts]=useState([]);
+  const [testEmail,setTestEmail]=useState("");
+  const [testAccountError,setTestAccountError]=useState("");
+  const [testAccountBusy,setTestAccountBusy]=useState(false);
+  async function loadTestAccounts(){
+    const {data,error}=await supabaseAdmin.from("berry_admin_view_test_accounts").select("email").order("email");
+    if(error){setTestAccountError(error.message);return;}
+    setTestAccounts(data||[]);
+  }
+  useEffect(()=>{loadTestAccounts();},[]);
+  async function changeTestAccount(email,remove=false){
+    if(testAccountBusy)return;
+    const normalized=email.trim().toLowerCase();
+    if(!normalized.includes("@")||normalized.length>254){setTestAccountError("Enter a valid email address.");return;}
+    setTestAccountBusy(true);setTestAccountError("");
+    try{
+      const table=supabaseAdmin.from("berry_admin_view_test_accounts");
+      const {error}=await (remove?table.delete().eq("email",normalized):table.insert({email:normalized}));
+      if(error){setTestAccountError(error.message);return;}
+      setTestEmail("");await loadTestAccounts();
+    }finally{setTestAccountBusy(false);}
+  }
 
   useEffect(() => {
     loadStats();
-    loadBookings();
     loadClosures();
     loadCustomers();
   }, []);
@@ -2479,10 +3259,11 @@ function AdminView({ courtId }) {
   }, [courtId]);
 
   async function loadCourtSettings() {
+    setCourtReady(false);
     if (!courtId) return;
     const { data, error } = await supabaseAdmin
       .from("courts")
-      .select("hours_start, hours_end, status")
+      .select("*")
       .eq("id", courtId)
       .single();
     if (error) {
@@ -2493,31 +3274,71 @@ function AdminView({ courtId }) {
       setCourtHoursStart(data.hours_start.slice(0, 5));
       setCourtHoursEnd(data.hours_end.slice(0, 5));
       setCourtStatus(data.status);
+      setSavedHourlyRate(Number(data.hourly_rate ?? 300));
+      setDraftHourlyRate(String(data.hourly_rate ?? 300));
+      setRateSupported(data.hourly_rate != null && data.rate_editing_enabled === true);
+      setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);
+      setCourtReady(true);
     }
+  }
+  const walkStart=savedHours?Math.ceil(Number(savedHours[0].slice(0,2))+Number(savedHours[0].slice(3))/60):0;
+  const walkEnd=savedHours?Math.min(23,Number(savedHours[1].slice(0,2))):0;
+  const walkHours=Array.from({length:Math.max(0,walkEnd-walkStart)},(_,i)=>i+walkStart);
+  useEffect(()=>{if(walkInOpen&&walkHours.length){setWalkInHour(h=>walkHours.includes(h)?h:walkHours[0]);setWalkInDuration(1);}},[walkInOpen,walkStart,walkEnd]);
+
+  async function saveHourlyRate() {
+    if (!courtReady || !rateSupported || rateSaving) return;
+    const rate=Number(draftHourlyRate);
+    if (!/^\d+(\.\d{1,2})?$/.test(draftHourlyRate.trim()) || !Number.isFinite(rate) || rate<=0) {setRateMessage("Enter a positive rate with up to two decimal places.");return;}
+    if(rate===savedHourlyRate)return;
+    if(!window.confirm("Change the hourly rate for new bookings to ₱"+rate.toFixed(2)+"? Existing payment quotations and bookings retain their recorded amounts."))return;
+    setRateSaving(true);setRateMessage("");
+    try {
+      const {data,error}=await supabaseAdmin.from("courts").update({hourly_rate:rate}).eq("id",courtId).eq("hourly_rate",savedHourlyRate).select("hourly_rate").single();
+      if(error||Number(data?.hourly_rate)!==rate){setRateMessage("Rate could not be saved. Refresh settings and try again.");return;}
+      setSavedHourlyRate(rate);setDraftHourlyRate(String(rate));setRateMessage("Hourly rate saved.");
+    } catch {setRateMessage("Rate could not be saved. Try again.");}
+    finally {setRateSaving(false);}
   }
 
   async function saveCourtHours() {
+    if(!courtReady||savingCourt)return;
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(courtHoursStart)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(courtHoursEnd)||courtHoursStart>=courtHoursEnd){alert("Closing time must be after opening time.");return;}
+    if(Number(courtHoursEnd.slice(0,2))>23||courtHoursEnd>"23:00"||openingHour(courtHoursStart)>=Number(courtHoursEnd.slice(0,2))){alert("Operating hours must include at least one full hourly slot and end by 11 PM.");return;}
     setSavingCourt(true);
-    const { error } = await supabaseAdmin
+    const { data,error } = await supabaseAdmin
       .from("courts")
       .update({ hours_start: courtHoursStart, hours_end: courtHoursEnd })
-      .eq("id", courtId);
+      .eq("id", courtId).select("hours_start,hours_end").single();
     setSavingCourt(false);
     if (error) {
       alert(error.message);
       return;
     }
+    if(data?.hours_start?.slice(0,5)!==courtHoursStart||data?.hours_end?.slice(0,5)!==courtHoursEnd){alert("Saved hours could not be verified.");await loadCourtSettings();return;}
+    setSavedHours([courtHoursStart,courtHoursEnd]);
     setCourtSaved(true);
     setTimeout(() => setCourtSaved(false), 2000);
   }
 
   async function setMaintenanceMode(mode) {
-    const { error } = await supabaseAdmin.from("courts").update({ status: mode }).eq("id", courtId);
+    if (!courtId || maintenanceSaving) return;
+    setMaintenanceSaving(true);
+    setMaintenanceSaved(false);
+    const { data, error } = await supabaseAdmin.from("courts").update({ status: mode }).eq("id", courtId).select("status").single();
+    setMaintenanceSaving(false);
     if (error) {
       alert(error.message);
       return;
     }
+    if (data?.status !== mode) {
+      alert("Maintenance mode could not be verified.");
+      await loadCourtSettings();
+      return;
+    }
     setCourtStatus(mode);
+    setMaintenanceSaved(true);
+    setTimeout(() => setMaintenanceSaved(false), 2500);
   }
 
   async function loadStats() {
@@ -2554,6 +3375,8 @@ function AdminView({ courtId }) {
       .from("booking_slots")
       .select("id, slot_date, start_time, end_time, price, status, bookings(payment_status, payment_method, guest_name, guest_phone, users(name, email))")
       .order("slot_date", { ascending: false })
+      .order("start_time", { ascending: true })
+      .order("id", { ascending: true })
       .limit(100);
 
     if (error) {
@@ -2625,7 +3448,7 @@ function AdminView({ courtId }) {
 
     const { data: bookingsData, error: bookingsErr } = await supabaseAdmin
       .from("bookings")
-      .select("user_id, total_amount")
+      .select("user_id, total_amount").neq("payment_status","test_void")
       .not("user_id", "is", null);
 
     if (bookingsErr) {
@@ -2647,9 +3470,10 @@ function AdminView({ courtId }) {
 
   async function saveCustomerNote(id, notes) {
     setSavingNoteId(id);
-    const { error } = await supabaseAdmin.from("users").update({ notes }).eq("id", id);
+    const { data, error } = await supabaseAdmin.from("users").update({ notes }).eq("id", id).select("id, notes").single();
     setSavingNoteId(null);
-    if (error) alert(error.message);
+    if (error) { alert("Note could not be saved: " + error.message); return; }
+    setCustomers((prev) => prev.map((c) => c.id === id ? { ...c, notes: data.notes } : c));
   }
 
   async function adminCancelBooking(booking) {
@@ -2659,56 +3483,27 @@ function AdminView({ courtId }) {
       alert(error.message);
       return;
     }
-    const email = booking.bookings?.users?.email;
-    if (email) {
-      fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/send-status-email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          name: booking.bookings?.guest_name || booking.bookings?.users?.name,
-          type: "cancelled",
-          dateLabel: booking.slot_date,
-          times: `${booking.start_time.slice(0, 5)}-${booking.end_time.slice(0, 5)}`,
-        }),
-      }).catch(() => {});
-    }
-    loadBookings();
+    setBookingRefresh(v=>v+1);
     loadStats();
   }
 
   async function addWalkIn() {
-    if (!walkInName || !courtId) return;
-    const { data: bookingRow, error: bookingErr } = await supabaseAdmin
-      .from("bookings")
-      .insert({
-        user_id: null,
-        guest_name: walkInName,
-        guest_phone: walkInPhone,
-        total_amount: 300,
-        payment_method: "cash",
-        payment_status: "paid",
-      })
-      .select()
-      .single();
-
-    if (bookingErr) {
-      alert(bookingErr.message);
-      return;
-    }
-
-    const { error: slotErr } = await supabaseAdmin.from("booking_slots").insert({
-      booking_id: bookingRow.id,
-      court_id: courtId,
-      slot_date: walkInDate,
-      start_time: `${String(walkInHour).padStart(2, "0")}:00:00`,
-      end_time: `${String(walkInHour + 1).padStart(2, "0")}:00:00`,
-      price: 300,
-      status: "booked",
-    });
-
-    if (slotErr) {
-      alert(slotErr.message);
+    if(walkInLock.current||!courtReady||courtStatus!=="active"||!walkInName.trim()||!courtId||!walkHours.includes(walkInHour)||walkInHour+walkInDuration>walkEnd)return;
+    walkInLock.current=true;setWalkInSaving(true);
+    try{
+    const args = {
+      p_court: courtId,
+      p_date: walkInDate,
+      p_hour: Number(walkInHour),
+      p_duration: Number(walkInDuration),
+      p_name: walkInName,
+      p_phone: walkInPhone || null,
+    };
+    let {error}=await supabaseAdmin.rpc("berry_admin_walkin_multi_quoted",{...args,p_expected:Math.round(savedHourlyRate*walkInDuration*100)/100});
+    if(error?.code==="PGRST202" && savedHourlyRate===300 && !rateSupported){({error}=await supabaseAdmin.rpc("berry_admin_walkin_multi",args));}
+    if(error?.message==="Payment price changed"){await loadCourtSettings();alert("The hourly rate changed. Review the cash total before submitting again.");return;}
+    if (error) {
+      alert(error.message);
       return;
     }
 
@@ -2716,10 +3511,12 @@ function AdminView({ courtId }) {
     setWalkInName("");
     setWalkInPhone("");
     loadStats();
-    loadBookings();
+    setBookingRefresh(v=>v+1);
+    }catch{alert("Booking result could not be verified. Check the calendar before retrying.");}finally{walkInLock.current=false;setWalkInSaving(false);}
   }
 
   const filteredBookings = allBookings.filter((b) => {
+    if(b.slot_date!==bookingDate||b.bookings?.payment_status==="test_void"||(bookingFilter!=="all"&&b.status!==bookingFilter))return false;
     if (!search) return true;
     const name = b.bookings?.guest_name || b.bookings?.users?.name || "";
     const email = b.bookings?.users?.email || "";
@@ -2728,47 +3525,40 @@ function AdminView({ courtId }) {
   });
 
   const tabs = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard", label: "Overview", icon: LayoutDashboard },
     { id: "bookings", label: "Bookings", icon: ListChecks },
+    { id: "requests", label: "Payments", icon: ListChecks },
+    { id: "events", label: "Events", icon: Calendar },
+    { id: "rentals", label: "Paddle Rentals", icon: ListChecks },
     { id: "customers", label: "Customers", icon: Users },
+    { id: "reports", label: "Revenue & Reports", icon: ListChecks },
+    { id: "feedback", label: "Feedback", icon: MessageSquare },
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
   return (
-    <div style={{ display: "flex" }}>
-      <div style={{ width: 200, borderRight: `1px solid ${COLORS.border}`, minHeight: "calc(100vh - 65px)", padding: "24px 12px" }}>
+    <div className="berry-admin-shell" style={{"--brand-primary":"#52796F","--brand-primary-dark":"#52796F","--brand-secondary-dark":"#52796F","--brand-secondary":"#D8E5D5"}}>
+      <nav className="berry-admin-nav" aria-label="Administration"><p className="berry-admin-nav-label">WORKSPACE</p>
         {tabs.map((t) => (
-          <div
+          <Fragment key={t.id}>
+          {t.id==="bookings"&&<p className="berry-admin-nav-label">DAILY OPERATIONS</p>}
+          {t.id==="customers"&&<p className="berry-admin-nav-label">BUSINESS MANAGEMENT</p>}
+          <button type="button"
             key={t.id}
-            onClick={() => setAdminTab(t.id)}
-            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? COLORS.pineLight : "transparent", color: adminTab === t.id ? COLORS.pine : COLORS.muted, fontSize: 14 }}
+            aria-current={adminTab===t.id?"page":undefined}
+            onClick={() => {setSettingsPage(null);setAdminTab(t.id);}}
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? "#B94B64" : "transparent", color: adminTab === t.id ? "#ffffff" : "#343D38", fontWeight: adminTab === t.id ? 600 : 400, fontSize: 14 }}
           >
             <t.icon size={16} />
             {t.label}
-          </div>
+          </button>
+          </Fragment>
         ))}
-      </div>
+      </nav>
 
-      <div style={{ flex: 1, padding: "32px 36px" }}>
-        {adminTab === "dashboard" && (
-          <div>
-            <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 20 }}>Dashboard</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 24 }}>
-              {[
-                { label: "Today's bookings", value: stats.today },
-                { label: "Next 7 days", value: stats.week },
-                { label: "Today's occupancy", value: `${stats.occupancy}%` },
-                { label: "Today's revenue", value: `₱${stats.revenue}`, gold: true },
-              ].map((m) => (
-                <div key={m.label} style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16 }}>
-                  <p style={{ fontSize: 12, color: COLORS.muted, margin: "0 0 6px" }}>{m.label}</p>
-                  <p style={{ fontSize: 22, fontWeight: 500, margin: 0, color: m.gold ? COLORS.goldDark : COLORS.onyx }}>{m.value}</p>
-                </div>
-              ))}
-            </div>
-
-            {walkInOpen ? (
-              <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, maxWidth: 360 }}>
+      <main className="berry-admin-main">
+{walkInOpen ? (
+              <StudioModal title="Walk-in booking" busy={walkInSaving} onClose={()=>{if(!walkInSaving&&window.confirm("Discard unsaved booking details?"))setWalkInOpen(false);}}>
                 <label className="cf-label">Customer name</label>
                 <input className="cf-input" style={{ marginBottom: 12 }} value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Juan Dela Cruz" />
                 <label className="cf-label">Phone</label>
@@ -2776,44 +3566,49 @@ function AdminView({ courtId }) {
                 <label className="cf-label">Date</label>
                 <input className="cf-input" style={{ marginBottom: 12 }} type="date" value={walkInDate} onChange={(e) => setWalkInDate(e.target.value)} />
                 <label className="cf-label">Start hour</label>
-                <select className="cf-input" style={{ marginBottom: 16 }} value={walkInHour} onChange={(e) => setWalkInHour(Number(e.target.value))}>
-                  {Array.from({ length: 17 }, (_, i) => i + 6).map((h) => (
-                    <option key={h} value={h}>{h % 12 === 0 ? 12 : h % 12}:00 {h < 12 ? "AM" : "PM"}</option>
+                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInHour} onChange={(e) => { setWalkInHour(Number(e.target.value)); setWalkInDuration(1); }}>
+                  {walkHours.map((h) => (
+                    <option key={h} value={h}>{formatHourLabel(h)}</option>
                   ))}
                 </select>
+                <label className="cf-label">Duration</label>
+                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInDuration} onChange={(e) => setWalkInDuration(Number(e.target.value))}>
+                  {[1, 2, 3].filter(n => walkInHour + n <= walkEnd).map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
+                </select>
+                <p style={{ fontSize: 13, marginBottom: 12 }}>End time: {formatHourLabel(walkInHour + walkInDuration)} · Cash total: ₱{(savedHourlyRate * walkInDuration).toFixed(2)}</p>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="cf-btn" onClick={addWalkIn} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
-                    Save booking
+                  <button className="cf-btn" onClick={addWalkIn} disabled={walkInSaving||!courtReady||courtStatus!=="active"||!walkInName.trim()||!walkHours.includes(walkInHour)||walkInHour+walkInDuration>walkEnd} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13 }}>
+                    {walkInSaving?"Saving…":"Save booking"}
                   </button>
-                  <button className="cf-btn" onClick={() => setWalkInOpen(false)} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
+                  <button className="cf-btn" disabled={walkInSaving} onClick={() => {if(window.confirm("Discard unsaved booking details?"))setWalkInOpen(false);}} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
                     Cancel
                   </button>
                 </div>
-              </div>
-            ) : (
-              <button className="cf-btn" onClick={() => setWalkInOpen(true)} style={{ height: 40, padding: "0 16px", borderRadius: 8, background: COLORS.pine, color: "#EFF3EC", fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
-                <Plus size={14} /> Add walk-in booking
-              </button>
-            )}
+              </StudioModal>
+            ) : null}
+        {adminTab === "dashboard" && (
+          <div>
+            <OperationsHub courtId={courtId} customers={customers} onPayments={()=>setAdminTab("requests")} onBookings={()=>{setBookingDate(todayStr());setBookingFilter("all");setSearch("");setAdminTab("bookings");}} onReports={()=>setAdminTab("reports")} onWalkIn={()=>setWalkInOpen(true)} onSettings={()=>setAdminTab("settings")} />
+            
           </div>
         )}
 
         {adminTab === "bookings" && (
           <div>
-            <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 16 }}>Bookings</h2>
-            <input
-              className="cf-input"
-              style={{ maxWidth: 280, marginBottom: 16 }}
-              placeholder="Search by customer name or email"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+            <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Bookings &amp; calendar</h2><p style={{color:COLORS.muted,margin:0}}>Manage hourly reservations by date · Philippine time</p></div><button className="cf-btn" style={{background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8}} onClick={()=>{setWalkInDate(bookingDate);setWalkInOpen(true);}}>+ Walk-in booking</button></div>
+            <section style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,margin:"20px 0"}}>
+              <div className="berry-hub-heading"><h3 style={{margin:0}}>Daily calendar</h3><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,-1))}>Previous</button><input aria-label="Booking date" type="date" className="cf-input" style={{width:155}} value={bookingDate} onChange={e=>{if(e.target.value)setBookingDate(e.target.value);}}/><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,1))}>Next</button><button className="cf-btn" onClick={()=>setBookingRefresh(v=>v+1)}>Refresh</button></div></div>
+              {bookingLoad==="ready"&&bookingAvailability&&bookingCourt?<><div className="berry-hub-slots">{calendarHours(bookingCourt,[...bookingAvailability,...allBookings.filter(b=>b.slot_date===bookingDate&&b.status==="booked")]).map(h=>{const booked=allBookings.some(b=>b.slot_date===bookingDate&&b.status==="booked"&&Number(b.start_time.slice(0,2))===h);const held=bookingAvailability.some(b=>Number(b.start_time.slice(0,2))===h);const time=String(h).padStart(2,"0")+":00:00",next=String(h+1).padStart(2,"0")+":00:00";const weekday=new Date(bookingDate+"T12:00:00+08:00").toLocaleDateString("en-US",{weekday:"long",timeZone:"Asia/Manila"});const closed=bookingCourt.status!=="active"||h<openingHour(bookingCourt.hours_start)||h>=Number(bookingCourt.hours_end.slice(0,2))||bookingClosures.some(c=>c.type==="recurring_weekly"?c.day_of_week===weekday:c.start_date<=bookingDate&&(c.end_date||c.start_date)>=bookingDate&&(c.type!=="partial_time"||!c.start_time||!c.end_time||c.start_time<next&&c.end_time>time));const elapsed=new Date(bookingDate+"T"+time+"+08:00")<=new Date();const status=booked?"Booked":held?"Reserved":closed?"Closed":elapsed?"Elapsed":"Available";return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:({Booked:"#477a63",Reserved:"#e8c68d",Closed:"#a0a8af",Elapsed:"#e5e7eb",Available:"#cce8d5"})[status],color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{status}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Availability is a snapshot. Refresh before booking; final validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
+            </section>
+            <div className="berry-hub-heading" style={{marginBottom:16}}><h3 style={{margin:0}}>Hourly reservations</h3><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input className="cf-input" style={{width:240,maxWidth:"100%"}} placeholder="Search name or email" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Reservation status" className="cf-input" style={{width:155}} value={bookingFilter} onChange={e=>setBookingFilter(e.target.value)}><option value="all">All statuses</option><option value="booked">Booked</option><option value="cancelled">Cancelled</option><option value="converted">Converted</option></select></div></div>
+            {bookingLoad==="ready"&&<div style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,overflowX:"auto"}}>{filteredBookings.length===0?<p>No matching reservations for this date.</p>:
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr style={{ textAlign: "left", color: COLORS.muted, borderBottom: `1px solid ${COLORS.border}` }}>
                   <th style={{ padding: "8px 0" }}>Date / time</th>
                   <th>Customer</th>
-                  <th>Amount</th>
+                  <th>Court amount</th>
+                  <th>Payment method</th>
                   <th>Status</th>
                   <th></th>
                 </tr>
@@ -2822,18 +3617,22 @@ function AdminView({ courtId }) {
                 {filteredBookings.map((b) => {
                   const customerName = b.bookings?.guest_name || b.bookings?.users?.name || "—";
                   const cancelled = b.status === "cancelled";
+                  const booked = b.status === "booked";
+                  const statusLabel = ({booked:"Booked",cancelled:"Cancelled",converted:"Converted to balance"})[b.status] || b.status || "Unknown";
+                  const methodLabel = ({qrph:"QR Ph",gcash:"GCash",balance:"Account balance",cash:"Cash",manual:"Manual payment"})[b.bookings?.payment_method] || b.bookings?.payment_method || "—";
                   return (
                     <tr key={b.id} style={{ borderBottom: `1px solid ${COLORS.border}` }}>
-                      <td style={{ padding: "10px 0" }}>{b.slot_date} · {b.start_time.slice(0, 5)}–{b.end_time.slice(0, 5)}</td>
+                      <td style={{ padding: "10px 0" }}>{b.slot_date} · {formatHourLabel(Number(b.start_time.slice(0, 2)))} – {formatHourLabel(Number(b.end_time.slice(0, 2)))}</td>
                       <td>{customerName}</td>
                       <td>₱{b.price}</td>
+                      <td>{methodLabel}</td>
                       <td>
-                        <span style={{ background: cancelled ? COLORS.dangerBg : COLORS.successBg, color: cancelled ? COLORS.danger : COLORS.success, fontSize: 11, padding: "2px 8px", borderRadius: 6 }}>
-                          {cancelled ? "Cancelled" : "Booked"}
+                        <span style={{ background: booked ? COLORS.successBg : cancelled ? COLORS.dangerBg : COLORS.warnBg, color: booked ? COLORS.success : cancelled ? COLORS.danger : COLORS.warn, fontSize: 11, padding: "2px 8px", borderRadius: 6 }}>
+                          {statusLabel}
                         </span>
                       </td>
                       <td>
-                        {!cancelled && (
+                        {booked && (
                           <button
                             className="cf-btn"
                             onClick={() => adminCancelBooking(b)}
@@ -2847,69 +3646,49 @@ function AdminView({ courtId }) {
                   );
                 })}
               </tbody>
-            </table>
+            </table>}</div>}
           </div>
         )}
 
-        {adminTab === "customers" && (
-          <div>
-            <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 16 }}>Customers</h2>
-            <input
-              className="cf-input"
-              style={{ maxWidth: 280, marginBottom: 16 }}
-              placeholder="Search by name or email"
-              value={customerSearch}
-              onChange={(e) => setCustomerSearch(e.target.value)}
-            />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
-              {customers
-                .filter((c) => {
-                  if (!customerSearch) return true;
-                  const q = customerSearch.toLowerCase();
-                  return (c.name || "").toLowerCase().includes(q) || (c.email || "").toLowerCase().includes(q);
-                })
-                .map((c) => (
-                  <div key={c.id} className="cf-card" style={{ border: `1px solid ${COLORS.border}`, padding: 16, background: "#fff", display: "flex", flexDirection: "column" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-                      <Avatar name={c.name} avatarUrl={c.avatar_url} size={48} />
-                      <div style={{ minWidth: 0 }}>
-                        <p style={{ fontSize: 14, fontWeight: 500, color: COLORS.onyx, margin: "0 0 2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name || "—"}</p>
-                        <p style={{ fontSize: 12, color: COLORS.muted, margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.email}</p>
-                      </div>
-                    </div>
+        {adminTab === "events" && <AdminEvents courtId={courtId} />}
+        {adminTab === "rentals" && <PaddleRentalAdmin />}
+        {adminTab === "reports" && <RevenueReports courtId={courtId} />}
+        {adminTab === "customers" && <CustomerDirectory customers={customers} search={customerSearch} setSearch={setCustomerSearch} saveNote={saveCustomerNote} savingNoteId={savingNoteId} onChanged={loadCustomers} />}
 
-                    <p style={{ fontSize: 11, color: COLORS.muted, margin: "0 0 10px" }}>Joined {formatJoinDate(c.created_at)}</p>
-
-                    <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-                      <div style={{ flex: 1, background: COLORS.ivory, borderRadius: 8, padding: "8px 10px" }}>
-                        <p style={{ fontSize: 10, color: COLORS.muted, margin: "0 0 2px" }}>Bookings</p>
-                        <p style={{ fontSize: 15, fontWeight: 600, color: COLORS.onyx, margin: 0 }}>{c.orderCount}</p>
-                      </div>
-                      <div style={{ flex: 1, background: COLORS.ivory, borderRadius: 8, padding: "8px 10px" }}>
-                        <p style={{ fontSize: 10, color: COLORS.muted, margin: "0 0 2px" }}>Balance</p>
-                        <p style={{ fontSize: 15, fontWeight: 600, color: COLORS.goldDark, margin: 0 }}>₱{Number(c.balance || 0).toFixed(2)}</p>
-                      </div>
-                    </div>
-
-                    <textarea
-                      defaultValue={c.notes || ""}
-                      placeholder="Add a note about this customer..."
-                      onBlur={(e) => saveCustomerNote(c.id, e.target.value)}
-                      style={{ width: "100%", minHeight: 60, borderRadius: 8, border: `1px solid ${COLORS.border}`, padding: 8, fontSize: 12, fontFamily: "inherit", boxSizing: "border-box", resize: "vertical", marginTop: "auto" }}
-                    />
-                    {savingNoteId === c.id && <p style={{ fontSize: 11, color: COLORS.muted, marginTop: 4 }}>Saving...</p>}
-                  </div>
-                ))}
-            </div>
-            {customers.length === 0 && <p style={{ fontSize: 13, color: COLORS.muted }}>No customers yet.</p>}
-          </div>
-        )}
-
+        {adminTab === "requests" && <PaymentVerification customers={customers} courtId={courtId} />}
+        {adminTab === "feedback" && <FeedbackInbox />}
         {adminTab === "settings" && (
-          <div>
-            <h2 style={{ fontSize: 20, color: COLORS.onyx, marginBottom: 20 }}>Availability and closures</h2>
-
-            <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 360 }}>
+          <div className="berry-settings"><header><h2 style={{fontSize:26,margin:"0 0 6px"}}>Settings</h2><p style={{color:COLORS.muted,margin:"0 0 24px"}}>Manage how your court operates.</p></header>
+{!settingsPage?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:16}}>
+{[["booking","Booking preferences","Choose how customers reserve your court.",Calendar,bookingMode==="automatic"?"Automatic booking":bookingMode==="manual_approval"?"Manual payment verification":bookingMode==="admin_only"?"Admin-only booking":"View settings"],["payments","Payment methods","Choose where customers send payments.",CreditCard,"Manage payments"],["hours","Operating hours","Set opening and closing times.",Clock,courtHoursStart+" – "+courtHoursEnd],["closures","Scheduled closures","Plan private events, tournaments and other closures.",Calendar,closures.length+" scheduled"],["maintenance","Maintenance mode","Temporarily limit access to the website.",Lock,courtStatus==="active"?"Off":"Active"]].map(([id,name,description,Icon,status])=><button key={id} type="button" className="cf-btn" onClick={()=>setSettingsPage(id)} style={{display:"flex",flexDirection:"column",alignItems:"stretch",textAlign:"left",gap:12,padding:22,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,minHeight:170,color:COLORS.onyx}}><span style={{display:"grid",placeItems:"center",width:44,height:44,borderRadius:10,background:COLORS.pineLight,color:COLORS.pine}}><Icon size={23}/></span><strong style={{fontSize:17}}>{name}</strong><span style={{fontSize:14,color:COLORS.muted,flex:1}}>{description}</span><span style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid "+COLORS.border,paddingTop:12,fontSize:13}}>{status}<ChevronRight size={16}/></span></button>)}</div>:<button type="button" className="cf-btn" onClick={()=>setSettingsPage(null)} style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",border:"1px solid "+COLORS.border,borderRadius:8,background:"#fff"}}><ChevronLeft size={16}/> All settings</button>}
+{settingsPage==="booking"&&<><section style={{background:COLORS.card,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:20,marginBottom:24,maxWidth:760}}><h2 style={{fontSize:20,color:COLORS.onyx,margin:"0 0 8px"}}>Advance booking</h2><p style={{fontSize:13,color:COLORS.muted}}>Choose how far ahead customers can reserve. Existing reservations stay unchanged.</p><label style={{display:"block",marginTop:16,fontSize:13}}>Booking window<select disabled={savedMonths===null||bookingModeError||windowSaving} value={draftMonths} onChange={e=>setDraftMonths(Number(e.target.value))} style={{display:"block",marginTop:8,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8,width:"100%",maxWidth:260}}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} {n===1?"month":"months"}</option>)}</select></label><p style={{fontSize:13,color:COLORS.muted,margin:"12px 0"}}>Bookable through {formatJoinDate(addMonths(todayStr(),draftMonths)+"T00:00:00")}</p><button className="cf-btn" disabled={savedMonths===null||bookingModeError||windowSaving||draftMonths===savedMonths} onClick={saveBookingWindow} style={{background: COLORS.pine, color: "#fff",padding:"10px 14px",borderRadius:8}}>{windowSaving?"Saving…":"Save booking window"}</button>{windowMessage&&<p role="status">{windowMessage}</p>}</section><section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 760 }}>
+              <h2 style={{ fontSize: 20, color: COLORS.onyx, margin: "0 0 8px" }}>Booking mode</h2>
+              <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Manage how customers reserve your court.</p>
+              {bookingModeError ? <p role="alert">Unable to load booking mode. Reopen Settings to retry.</p> : !bookingMode ? <p>Loading current mode...</p> : null}
+              {[
+                ["automatic", "Automatic booking", "Customers select schedules and complete available checkout options."],
+                ["manual_approval", "Manual payment verification", "Customers send payment and staff verify receipt before confirming."],
+                ["admin_only", "Admin-only booking", "Customers view availability; staff create reservations."]
+              ].map(([value, label, description]) => (
+                <label key={value} style={{ display: "flex", gap: 12, alignItems: "flex-start", border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 12, marginBottom: 8 }}>
+                  <input type="radio" name="booking-mode-preview" checked={draftMode === value} disabled={modeSaving||bookingModeError||!bookingMode} onChange={()=>setDraftMode(value)} />
+                  <span><strong>{label}{bookingMode === value ? " — Current" : ""}</strong><span style={{ display: "block", fontSize: 13, color: COLORS.muted, marginTop: 4 }}>{description}</span></span>
+                </label>
+              ))}
+              <p style={{fontSize:12,color:COLORS.muted,marginTop:12}}>Changes apply to new reservations only. Enable a payment method before selecting manual mode. Automatic gateway payments are currently unavailable.</p>
+              {modeMessage&&<p role="status">{modeMessage}</p>}
+              <button className="cf-btn" disabled={modeSaving||bookingModeError||!bookingMode||!draftMode||draftMode===bookingMode} onClick={saveBookingMode} style={{background: COLORS.pine, color: "#fff",padding:"10px 14px",borderRadius:8,opacity:modeSaving||bookingModeError||draftMode===bookingMode?0.5:1}}>{modeSaving?"Saving...":"Save booking mode"}</button>
+            </section>
+            </>}
+{settingsPage==="payments"&&<><h3 style={{marginBottom:16}}>Payment methods</h3><PaymentSettings/></>}
+{settingsPage==="hours"&&<><div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 640 }}>
+              <p className="cf-label">Hourly court rate</p>
+              <label className="cf-label" htmlFor="court-hourly-rate">Rate per hour (PHP)</label>
+              <input id="court-hourly-rate" className="cf-input" type="number" min="0.01" step="0.01" value={draftHourlyRate} onChange={e=>{setDraftHourlyRate(e.target.value);setRateMessage("");}} disabled={!courtReady||!rateSupported||rateSaving} />
+              <p style={{fontSize:12,color:COLORS.muted,marginTop:8}}>Current rate: ₱{savedHourlyRate.toFixed(2)} per hour. New bookings only.</p>
+              {!rateSupported&&<p style={{fontSize:12,color:COLORS.muted}}>Rate editing is unavailable until the pricing database update is enabled.</p>}
+              <button className="cf-btn" style={{height:36,padding:"0 14px",borderRadius:8,background:COLORS.pine,color:"#fff",marginBottom:16}} disabled={!courtReady||!rateSupported||rateSaving||Number(draftHourlyRate)===savedHourlyRate} onClick={saveHourlyRate}>{rateSaving?"Saving…":"Save hourly rate"}</button>
+              {rateMessage&&<p role="status">{rateMessage}</p>}
               <p className="cf-label">Operating hours</p>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
                 <input className="cf-input" type="time" value={courtHoursStart} onChange={(e) => setCourtHoursStart(e.target.value)} />
@@ -2920,20 +3699,21 @@ function AdminView({ courtId }) {
                 className="cf-btn"
                 onClick={saveCourtHours}
                 disabled={savingCourt}
-                style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, opacity: savingCourt ? 0.6 : 1 }}
+                style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13, opacity: savingCourt ? 0.6 : 1 }}
               >
                 {savingCourt ? "Saving..." : courtSaved ? "Saved" : "Save hours"}
               </button>
               <p style={{ fontSize: 11, color: COLORS.muted, marginTop: 8 }}>Changes apply immediately to the homepage calendar.</p>
             </div>
 
-            <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 20, maxWidth: 360 }}>
+            </>}
+{settingsPage==="maintenance"&&<><div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 20, maxWidth: 640 }}>
               <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, margin: "0 0 12px" }}>Maintenance mode</p>
               {[
                 { value: "active", label: "Off", desc: "Site operates normally." },
-                { value: "maintenance_booking", label: "Booking calendar only", desc: "Hides the booking calendar from customers." },
-                { value: "maintenance_full", label: "Full maintenance (complete lockout)", desc: "Entire site is inaccessible to customers, including login. Admin access is unaffected." },
-                { value: "maintenance_login_only", label: "Full maintenance (login accessible)", desc: "Booking is hidden site-wide, but customers can still log in to their account. Admin access is unaffected." },
+                { value: "maintenance_booking", label: "Admin View", desc: "Public visitors see maintenance while this authorized admin can privately test the customer website." },
+                { value: "maintenance_full", label: "Full Maintenance", desc: "Customer website and accounts are locked. Admin dashboard remains accessible." },
+                { value: "maintenance_login_only", label: "Login Only", desc: "Customers can log in and view their account. Booking is disabled." },
               ].map((opt, i) => (
                 <label
                   key={opt.value}
@@ -2946,8 +3726,22 @@ function AdminView({ courtId }) {
                   </span>
                 </label>
               ))}
+              <p style={{ fontSize: 12, margin: "12px 0 0", color: maintenanceSaved ? COLORS.pine : COLORS.muted, fontWeight: maintenanceSaved ? 600 : 400 }}>
+                {maintenanceSaving ? "Saving maintenance mode…" : maintenanceSaved ? "✓ Maintenance mode saved" : "Changes are saved immediately when you select a mode."}
+              </p>
             </div>
-
+            <div style={{background:"#fff",border:`1px solid ${COLORS.border}`,borderRadius:10,padding:16,maxWidth:640}}>
+              <h3 style={{margin:"0 0 8px",fontSize:14}}>Authorized test accounts</h3>
+              <p style={{fontSize:12,color:COLORS.muted}}>Manage approved customer emails for Admin View. Login enforcement is pending deployment.</p>
+              {testAccounts.map(account=><div key={account.email} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"10px 0",borderBottom:`1px solid ${COLORS.border}`}}><span style={{overflowWrap:"anywhere"}}>{account.email}</span><button className="cf-btn" disabled={testAccountBusy} onClick={()=>changeTestAccount(account.email,true)}>Remove</button></div>)}
+              <form onSubmit={e=>{e.preventDefault();changeTestAccount(testEmail);}} style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:12}}>
+                <input type="email" required value={testEmail} onChange={e=>setTestEmail(e.target.value)} placeholder="Test account email" style={{flex:1,minWidth:160,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8}}/>
+                <button className="cf-btn" disabled={testAccountBusy} style={{background:COLORS.pine,color:"#fff",padding:"8px 14px",borderRadius:8}}>Add test account</button>
+              </form>
+              {testAccountError&&<p role="alert" style={{fontSize:12,color:"#b91c1c"}}>{testAccountError}</p>}
+            </div>
+            </>}
+{settingsPage==="closures"&&<><h3 style={{margin:"24px 0 12px"}}>Scheduled closures</h3>{closures.length===0&&<p style={{color:COLORS.muted}}>No scheduled closures.</p>}
             {closures.map((c) => {
               const label =
                 c.type === "recurring_weekly"
@@ -2969,7 +3763,7 @@ function AdminView({ courtId }) {
             })}
 
             {newClosureOpen ? (
-              <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginTop: 8, maxWidth: 360 }}>
+              <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginTop: 8, maxWidth: 640 }}>
                 <label className="cf-label">Type</label>
                 <select className="cf-input" style={{ marginBottom: 12 }} value={newClosureType} onChange={(e) => setNewClosureType(e.target.value)}>
                   <option value="single_date">Single date (full day)</option>
@@ -3005,9 +3799,13 @@ function AdminView({ courtId }) {
                 )}
 
                 <label className="cf-label">Reason (shown to customers)</label>
-                <input className="cf-input" style={{ marginBottom: 12 }} value={newClosureReason} onChange={(e) => setNewClosureReason(e.target.value)} placeholder="Closed for maintenance" />
+                <select className="cf-input" aria-label="Public reason for closure" style={{ marginBottom: 12 }} value={newClosureReason} onChange={(e) => setNewClosureReason(e.target.value)}>
+                  <option value="">Select a reason</option>
+                  {["Private event", "Exclusive booking", "Tournament", "Open play", "Maintenance", "Holiday", "Other"].map(reason => <option key={reason} value={reason}>{reason}</option>)}
+                </select>
+                {newClosureReason && <p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Public notice: Court closed {newClosureType==="partial_time"?"during selected hours":"for the day"} due to: {newClosureReason}.</p>}
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="cf-btn" onClick={addClosure} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13 }}>
+                  <button className="cf-btn" disabled={!newClosureReason} onClick={addClosure} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13 }}>
                     Add closure
                   </button>
                   <button className="cf-btn" onClick={() => setNewClosureOpen(false)} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
@@ -3020,9 +3818,10 @@ function AdminView({ courtId }) {
                 <Plus size={14} /> Add closure
               </button>
             )}
+            </>}
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }
@@ -3036,9 +3835,18 @@ function AdminApp() {
   const [loading, setLoading] = useState(false);
   const [courtId, setCourtId] = useState(null);
 
-  async function checkAdmin(userId) {
-    const { data } = await supabaseAdmin.from("users").select("is_admin").eq("id", userId).single();
-    return !!data?.is_admin;
+  async function checkAdmin() {
+    const { data: authData, error: authError } = await supabaseAdmin.auth.getUser();
+    const userId = authData?.user?.id;
+    if (authError || !userId) return false;
+
+    const { data, error: profileError } = await supabaseAdmin
+      .from("users")
+      .select("is_admin")
+      .eq("id", userId)
+      .single();
+
+    return !profileError && data?.is_admin === true;
   }
 
   useEffect(() => {
@@ -3053,13 +3861,35 @@ function AdminApp() {
   }, []);
 
   useEffect(() => {
-    supabaseAdmin.auth.getSession().then(async ({ data }) => {
-      if (data.session) {
-        const isAdmin = await checkAdmin(data.session.user.id);
-        setAuthorized(isAdmin);
+    let active = true;
+
+    let generation = 0;
+    async function refreshAdmin() {
+      const request = ++generation;
+      try {
+        const isAdmin = await checkAdmin();
+        if (active && request === generation) setAuthorized(isAdmin);
+      } catch {
+        if (active && request === generation) setAuthorized(false);
+      } finally {
+        if (active && request === generation) setChecking(false);
       }
-      setChecking(false);
+    }
+    const { data: listener } = supabaseAdmin.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        generation++;
+        if (active) { setAuthorized(false); setChecking(false); }
+      }
     });
+    refreshAdmin();
+    window.addEventListener("focus", refreshAdmin);
+    const timer = setInterval(refreshAdmin, 30000);
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+      window.removeEventListener("focus", refreshAdmin);
+      clearInterval(timer);
+    };
   }, []);
 
   async function handleAdminLogin(e) {
@@ -3072,7 +3902,7 @@ function AdminApp() {
       setError(signInError.message);
       return;
     }
-    const isAdmin = await checkAdmin(data.user.id);
+    const isAdmin = await checkAdmin();
     setLoading(false);
     if (!isAdmin) {
       await supabaseAdmin.auth.signOut();
@@ -3093,25 +3923,25 @@ function AdminApp() {
 
   if (!authorized) {
     return (
-      <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.onyx, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ width: 360, background: COLORS.ivory, borderRadius: 16, padding: 28 }}>
-          <p style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, marginBottom: 4 }}>CourtFlow admin</p>
-          <p style={{ fontSize: 12, color: COLORS.muted, marginBottom: 20 }}>Staff access only.</p>
+      <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: "#FFF5F4", padding:24, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ width: 400, maxWidth:"100%", background: "#fff", border:"1px solid #D8E5D5", borderRadius: 16, padding: 32, boxShadow:"0 12px 40px #343D380d" }}>
+          <p style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "#343D38", marginBottom: 8, lineHeight:1.3 }}>The Berry Smash admin</p>
+          <p style={{ fontSize: 13, color: "#52796F", marginBottom: 28, lineHeight:1.5 }}>Staff access only.</p>
           <form onSubmit={handleAdminLogin}>
             {error && (
               <div style={{ background: COLORS.dangerBg, color: COLORS.danger, fontSize: 12, borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>
                 {error}
               </div>
             )}
-            <label className="cf-label">Email</label>
-            <input className="cf-input" style={{ marginBottom: 12 }} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            <label className="cf-label">Password</label>
-            <input className="cf-input" style={{ marginBottom: 20 }} type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <label className="cf-label" htmlFor="admin-email">Email</label>
+            <input className="cf-input" style={{ marginBottom: 20 }} id="admin-email" autoComplete="username" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label className="cf-label" htmlFor="admin-password">Password</label>
+            <input className="cf-input" style={{ marginBottom: 24 }} id="admin-password" autoComplete="current-password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             <button
               type="submit"
               className="cf-btn"
               disabled={loading}
-              style={{ width: "100%", height: 42, borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 14, fontWeight: 500, opacity: loading ? 0.6 : 1 }}
+              style={{ width: "100%", height: 46, borderRadius: 8, background: "#52796F", color: "#fff", fontSize: 14, fontWeight: 500, opacity: loading ? 0.6 : 1 }}
             >
               {loading ? "Please wait..." : "Log in"}
             </button>
@@ -3119,7 +3949,7 @@ function AdminApp() {
           <style>{`
             .cf-btn { cursor: pointer; border: none; font-family: inherit; }
             .cf-input { width: 100%; height: 40px; border-radius: 8px; border: 1px solid ${COLORS.border}; padding: 0 12px; font-size: 14px; box-sizing: border-box; background: #fff; font-family: inherit; }
-            .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
+            .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 8px; }
           `}</style>
         </div>
       </div>
@@ -3133,13 +3963,48 @@ function AdminApp() {
         .cf-input { width: 100%; height: 40px; border-radius: 8px; border: 1px solid ${COLORS.border}; padding: 0 12px; font-size: 14px; box-sizing: border-box; background: #fff; font-family: inherit; }
         .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
       `}</style>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 32px", borderBottom: `1px solid ${COLORS.border}` }}>
-        <div style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, letterSpacing: 0.5 }}>CourtFlow admin</div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 32px", background:"#ffffff", borderBottom: `1px solid ${COLORS.border}` }}>
+        <div style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, letterSpacing: 0.5 }}>The Berry Smash admin</div>
         <button className="cf-btn" onClick={handleAdminLogout} style={{ background: "none", fontSize: 13, color: COLORS.muted }}>
           Log out
         </button>
       </div>
-      <AdminView courtId={courtId} />
+      <style>{`
+dialog::backdrop{background:#102b3599}
+.berry-overview-card{transition:box-shadow .15s,border-color .15s}.berry-overview-card:hover{border-color:#52796F!important;box-shadow:0 5px 18px #142e3212}.berry-overview-card:focus-visible{outline:2px solid #52796F;outline-offset:3px}
+.berry-admin-shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 65px);width:100%;max-width:none}
+.berry-admin-nav{background:#FFF5F4;border-right:1px solid #D8E5D5;padding:26px 16px;min-width:0}
+.berry-admin-nav-label{font-size:10px;letter-spacing:1.4px;color:#52796F;margin:26px 14px 12px}.berry-admin-nav-label:first-child{margin-top:0}.berry-admin-nav button:hover{background:#D8E5D5!important;color:#343D38!important}.berry-admin-nav button[aria-current="page"]:hover{background:#B94B64!important;color:#fff!important}.berry-admin-nav button:focus-visible{outline:2px solid #52796F;outline-offset:2px}
+.berry-admin-nav button{width:100%;border:0;text-align:left;font-family:inherit;white-space:nowrap}
+.berry-admin-main{min-width:0;padding:32px;overflow-x:auto;background:#FFF5F4}
+.berry-admin-main section,.berry-admin-main details{box-sizing:border-box}
+.berry-admin-main p{line-height:1.55;margin-block:8px 12px}.berry-admin-main h2,.berry-admin-main h3,.berry-admin-main h4{line-height:1.35;margin-bottom:10px}.berry-admin-main label{line-height:1.5}.berry-admin-main label>strong{display:block;margin-bottom:6px}.berry-admin-main .cf-label{margin-bottom:8px}.berry-admin-main .cf-input{min-height:42px}.berry-admin-main p+table{margin-top:12px}.berry-admin-main p+.cf-btn{margin-top:6px}.berry-admin-main p.berry-help{font-size:12px;line-height:1.6;color:#52796F;margin:10px 0 14px}
+.berry-settings{max-width:1100px}
+.berry-settings-group{background:#fff;border:1px solid ${COLORS.border};border-radius:12px;margin-bottom:16px;overflow:hidden}
+.berry-settings-group>summary{cursor:pointer;list-style:none;padding:20px 48px 20px 22px;position:relative}
+.berry-settings-group>summary::-webkit-details-marker{display:none}
+.berry-settings-group>summary:after{content:"+";position:absolute;right:22px;top:24px;font-size:22px;color:${COLORS.pine}}
+.berry-settings-group[open]>summary:after{content:"−"}
+.berry-settings-group>summary strong{display:block;font-size:16px;margin-bottom:5px}
+.berry-settings-group>summary span{font-size:13px;color:${COLORS.muted}}
+.berry-settings-body{padding:22px;border-top:1px solid ${COLORS.border};background:#f8faf9}
+.berry-settings-body .cf-btn:disabled{cursor:not-allowed;opacity:.55}
+@media(max-width:760px){.berry-settings-body{padding:12px}.berry-settings-group>summary{padding:16px 42px 16px 16px}}
+.berry-payment-workspace{display:grid;grid-template-columns:minmax(190px,0.8fr) minmax(0,2.2fr);gap:16px;align-items:start}
+.berry-payment-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:1100px){.berry-payment-detail{grid-template-columns:1fr}}
+@media(max-width:760px){.berry-payment-workspace{grid-template-columns:1fr}}
+.berry-directory-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;min-width:760px}
+.berry-directory-table th{font-size:11px;font-weight:600;color:${COLORS.muted};background:${COLORS.ivory};padding:12px}
+.berry-directory-table td{padding:16px 12px;border-bottom:1px solid ${COLORS.border};vertical-align:middle}
+.berry-directory-table tbody tr:hover{background:#f6f9f7}
+.berry-hub-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.berry-hub-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.berry-hub-columns{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.berry-hub-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:16px 0}
+@media(max-width:760px){.berry-hub-columns{grid-template-columns:1fr}}
+@media(max-width:760px){.berry-admin-shell{grid-template-columns:minmax(0,1fr)}.berry-admin-nav{display:flex;overflow-x:auto;gap:4px;padding:8px;border-right:0;border-bottom:1px solid ${COLORS.border}}.berry-admin-nav-label{display:none}.berry-admin-nav button{width:auto;flex-shrink:0}.berry-admin-main{padding:16px}.berry-admin-main table{min-width:620px}}
+`}</style><AdminView courtId={courtId} />
     </div>
   );
 }
@@ -3149,47 +4014,66 @@ function PaymentReturn() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    let stopped = false;
+    let timer;
+    let attempts = 0;
+    const controller = new AbortController();
+    const intentId = sessionStorage.getItem("cf_pending_intent");
+
     async function run() {
-      const intentId = sessionStorage.getItem("cf_pending_intent");
+      if (stopped) return;
       if (!intentId) {
         setStatus("failed");
         setMessage("No pending payment was found. If you completed a payment, check My bookings before contacting support.");
         return;
       }
-
-      let result;
+      attempts += 1;
       try {
+        const { data } = await supabase.auth.getSession();
+        if (stopped) return;
+        const token = data.session?.access_token;
+        if (!token) {
+          setStatus("failed");
+          setMessage("Sign in to check your booking. Do not pay again until the payment status is resolved.");
+          return;
+        }
         const res = await fetch(
-          "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking",
+          "https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/finalize-booking-v2",
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
             body: JSON.stringify({ intentId }),
+            signal: controller.signal,
           }
         );
-        result = await res.json();
-      } catch (err) {
-        setStatus("failed");
-        setMessage("Could not verify payment status. Please contact support.");
-        return;
+        const result = await res.json();
+        if (stopped) return;
+        if (res.ok && result.success === true) {
+          if (sessionStorage.getItem("cf_pending_intent") === intentId) sessionStorage.removeItem("cf_pending_intent");
+          setStatus("success");
+          return;
+        }
+        if (!(res.status === 202 || res.status >= 500 || res.status === 429 || (res.ok && ["pending", "not_paid"].includes(result.status)))) {
+          setStatus("failed");
+          setMessage("Payment status needs review. Check My bookings or contact support before paying again.");
+          return;
+        }
+      } catch {
+        if (stopped) return;
       }
-
-      if (result.status === "completed") {
-        sessionStorage.removeItem("cf_pending_intent");
-        setStatus("success");
-        return;
+      if (attempts < 8) {
+        timer = setTimeout(run, 4000);
+      } else {
+        setStatus("pending");
+        setMessage("Your payment may still be processing. Check My bookings or check the payment status again. Do not make another payment until this one is resolved.");
       }
-
-      if (result.status === "not_paid") {
-        setStatus("failed");
-        setMessage("Payment was not completed. Your slots were not booked.");
-        return;
-      }
-
-      setStatus("failed");
-      setMessage(result.message || "Something went wrong confirming your payment.");
     }
     run();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, []);
 
   return (
@@ -3210,13 +4094,16 @@ function PaymentReturn() {
             </a>
           </>
         )}
-        {status === "failed" && (
+        {(status === "failed" || status === "pending") && (
           <>
-            <p style={{ fontSize: 16, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Payment not completed</p>
+            <p style={{ fontSize: 16, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>{status === "pending" ? "Payment confirmation pending" : "Payment status not confirmed"}</p>
             <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 24 }}>{message}</p>
-            <a href="/" style={{ display: "inline-block", height: 42, lineHeight: "42px", padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, textDecoration: "none" }}>
-              Back to home
+            <a href="/account" style={{ display: "inline-block", height: 42, lineHeight: "42px", padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, textDecoration: "none" }}>
+              View my bookings
             </a>
+            <button className="cf-btn" onClick={() => window.location.reload()} style={{ display: "block", margin: "12px auto 0", background: "transparent", color: COLORS.onyx, fontSize: 13 }}>
+              Check payment status again
+            </button>
           </>
         )}
       </div>
@@ -3234,8 +4121,8 @@ function ResetPassword() {
   async function handleReset(e) {
     e.preventDefault();
     setError("");
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < MIN_NEW_PASSWORD_LENGTH) {
+      setError(NEW_PASSWORD_ERROR);
       return;
     }
     if (password !== confirmPassword) {
@@ -3265,7 +4152,7 @@ function ResetPassword() {
           <>
             <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Your password has been updated.</p>
             <a href="/" style={{ display: "inline-block", height: 42, lineHeight: "42px", padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, textDecoration: "none" }}>
-              Go to CourtFlow
+              Go to The Berry Smash
             </a>
           </>
         ) : (
@@ -3283,7 +4170,7 @@ function ResetPassword() {
               type="submit"
               className="cf-btn"
               disabled={loading}
-              style={{ width: "100%", height: 42, borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 14, fontWeight: 500, opacity: loading ? 0.6 : 1 }}
+              style={{ width: "100%", height: 42, borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 14, fontWeight: 500, opacity: loading ? 0.6 : 1 }}
             >
               {loading ? "Saving..." : "Set new password"}
             </button>
@@ -3294,6 +4181,423 @@ function ResetPassword() {
   );
 }
 
+function FeedbackWidget() {
+  const [open, setOpen] = useState(false);
+  useEffect(()=>{const show=()=>{setCategory("problem");setStatus("");setOpen(true);};window.addEventListener("berry:open-dispute-form",show);return()=>window.removeEventListener("berry:open-dispute-form",show);},[]);
+  const [category, setCategory] = useState("problem");
+  const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState("");
+  useEffect(()=>{if(!open)return;let active=true;supabase.auth.getSession().then(({data})=>{if(active&&data?.session?.user?.email)setEmail(v=>v||data.session.user.email);}).catch(()=>{});return()=>{active=false;};},[open]);
+  const busy = useRef(false);
+  const [images, setImages] = useState([]);
+  const [errorText, setErrorText] = useState("");
+  const [previews, setPreviews] = useState([]);
+  useEffect(() => {
+    const urls = images.map(file => URL.createObjectURL(file));
+    setPreviews(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [images]);
+  async function chooseImages(e) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (busy.current) return;
+    setErrorText("");
+    if (images.length + files.length > 3 || files.some(f => !["image/jpeg","image/png","image/webp"].includes(f.type) || f.size > 5242880 || !f.size)) {
+      setErrorText("Choose up to 3 JPG, PNG or WebP images, each no larger than 5 MB."); return;
+    }
+    const { data } = await supabase.auth.getSession();
+    if (!data?.session) { setErrorText("Please log in to attach images. You can still send text feedback."); return; }
+    setImages(current => current.length + files.length <= 3 ? [...current, ...files] : current);
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (busy.current || !message.trim()) return;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){setErrorText("Enter a valid email address so we can respond.");return;}
+    busy.current = true;
+    setStatus("sending"); setErrorText("");
+    try {
+      if (images.length) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData?.session) throw new Error("Please log in again to attach images.");
+        const form = new FormData();
+        form.append("category", category); form.append("message", message.trim()); form.append("email", email.trim());
+        images.forEach(file => form.append("images", file));
+        const { data, error } = await supabase.functions.invoke("berry-submit-feedback-images", { body: form });
+        if (error || !data?.success) {
+          let detail;
+          try { detail = await error?.context?.json(); } catch {}
+          throw new Error(detail?.error || "Could not upload images. Please try again later.");
+        }
+      } else {
+        const { error } = await supabase.from("berry_feedback").insert({ category, message: message.trim(), email: email.trim() });
+        if (error) throw error;
+      }
+      setImages([]);
+      setMessage(""); setEmail(""); setStatus("sent");
+    } catch (error) { setErrorText(images.length ? error.message : "Could not send feedback. Please try again later."); setStatus("error"); }
+    finally { busy.current = false; }
+  }
+  const field = { width: "100%", boxSizing: "border-box", padding: 10, border: `1px solid ${COLORS.border}`, borderRadius: 8, font: "inherit", minWidth:0, maxWidth:"100%", display:"block", marginTop:5 };
+  return <div style={{ position: "fixed", right: 16, bottom: 16, zIndex: 40, fontFamily: "Inter, system-ui, sans-serif" }}>
+    {open && <section aria-label="Feedback form" style={{ width: "min(380px, calc(100vw - 32px))", maxHeight: "min(75vh, 680px)", overflowY: "auto", overflowX: "hidden", background: COLORS.card, color: COLORS.text, padding: 20, boxSizing: "border-box", border: `1px solid ${COLORS.border}`, borderRadius: 14, boxShadow: "0 8px 30px #0002", marginBottom: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><strong style={{fontSize:18}}>Contact us</strong><button type="button" aria-label="Close feedback" onClick={() => setOpen(false)} style={{ border: 0, background: "transparent", cursor: "pointer" }}><X size={20}/></button></div>
+      {status === "sent" ? <div role="status" style={{ textAlign: "center", padding: "20px 4px 4px" }}>
+        <div style={{ width: 52, height: 52, borderRadius: "50%", background: COLORS.pineLight, color: COLORS.pine, display: "grid", placeItems: "center", margin: "0 auto 14px" }}><Check size={27} strokeWidth={2.5} /></div>
+        <h3 style={{ fontSize: 19, color: COLORS.onyx, margin: "0 0 8px" }}>Message sent</h3>
+        <p style={{ fontSize: 13, lineHeight: 1.6, color: COLORS.muted, margin: "0 0 20px" }}>Thank you for reaching out.</p>
+        <button type="button" onClick={() => { setOpen(false); setStatus(""); }} style={{ width: "100%", padding: "12px 16px", border: 0, borderRadius: 8, background: COLORS.pine, color: "#fff", font: "inherit", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Done</button>
+        <button type="button" onClick={() => setStatus("")} style={{ background: "transparent", border: 0, color: COLORS.pine, font: "inherit", fontSize: 12, cursor: "pointer", padding: "12px 8px 2px" }}>Send another response</button>
+      </div> :
+      <form onSubmit={submit} style={{ display: "grid", gap: 14, marginTop: 16, fontSize: 13, minWidth: 0, gridTemplateColumns:"minmax(0,1fr)" }}>
+        <label>Category<select style={field} value={category} onChange={e => setCategory(e.target.value)}><option value="problem">Report a problem</option><option value="suggestion">Suggestion</option><option value="general">General feedback</option></select></label>
+        <label>Message<textarea style={field} rows={4} placeholder="How can we help?" required maxLength={2000} value={message} onChange={e => setMessage(e.target.value)} /></label>
+        <div>
+          <label style={{ display: "block", marginBottom: 5 }}>Attachments (optional)</label>
+          <label style={{ display: "flex", alignItems:"center", justifyContent:"center", gap: 8, padding: 12, position:"relative", border: `1px dashed ${COLORS.border}`, borderRadius: 9, color: COLORS.pine, cursor: "pointer", textAlign: "center" }}>
+            <Camera size={17}/><strong>Add images</strong>
+            <input aria-label="Add feedback images" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={status === "sending" || images.length >= 3} onChange={chooseImages} style={{ position:"absolute", inset:0, width:"100%", height:"100%", opacity:0, cursor:"pointer" }}/>
+          </label>
+          <small style={{ color: COLORS.muted }}>Up to 3 images · 5 MB each · Login required</small>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>{images.map((file,index) => <div key={index} style={{ position: "relative" }}><img src={previews[index]} alt={file.name} style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 7 }}/><button type="button" disabled={status === "sending"} aria-label={`Remove image ${index+1}`} onClick={() => setImages(v => v.filter((_,i) => i !== index))} style={{ position: "absolute", top: 2, right: 2, background: COLORS.card, border: 0, borderRadius: "50%", cursor: "pointer", padding: 3 }}><X size={14}/></button></div>)}</div>
+        </div>
+        <label>Email address<input required style={field} type="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label>
+        <small style={{color:COLORS.muted}}>We will use this email address to respond to your message.</small>
+        <small><span style={{color:COLORS.muted,fontSize:11}}>For your privacy, avoid sharing sensitive information.</span></small>
+        {errorText && <p role="alert" style={{ color: COLORS.danger, margin: 0 }}>{errorText}</p>}
+        <button disabled={status === "sending" || !message.trim()} style={{ padding: 12, border: 0, borderRadius: 8, background: COLORS.pine, color: "#fff", fontWeight:600, opacity:status==="sending"||!message.trim()?0.5:1, cursor: "pointer" }}>{status === "sending" ? "Sending..." : "Send message"}</button>
+      </form>}
+    </section>}
+    <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", padding: "10px 15px", borderRadius: 24, border: 0, background: COLORS.pine, color: "#fff", cursor: "pointer", boxShadow: "0 2px 12px #0002" }}><MessageSquare size={17}/> Feedback</button>
+  </div>;
+}
+
+function PaymentHelp({children}) {
+  const [open,setOpen]=useState(false);
+  return <span style={{display:"inline-flex",position:"relative",verticalAlign:"middle",marginLeft:8}}><button type="button" aria-label="More information" aria-expanded={open} onClick={()=>setOpen(!open)} style={{border:"1px solid "+COLORS.border,borderRadius:"50%",width:22,height:22,background:"#fff",color:COLORS.muted,cursor:"pointer"}}>i</button>{open&&<span role="note" style={{position:"absolute",top:28,right:0,width:"min(250px,65vw)",zIndex:5,background:COLORS.onyx,color:"#fff",padding:12,borderRadius:8,fontSize:13,fontWeight:400,boxShadow:"0 4px 16px #0002"}}>{children}</span>}</span>;
+}
+
+function PaymentSettings() {
+  const [channels, setChannels] = useState([]);
+  const [expanded,setExpanded]=useState(null);
+  const [minutes, setMinutes] = useState("15");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [ready, setReady] = useState(false);
+  async function load() {
+    setLoading(true); setError(""); setReady(false); setNotice("");
+    try {
+      const [a,b] = await Promise.all([
+        supabaseAdmin.from("berry_payment_channels").select("id,label,kind,enabled,account_name,account_number,instructions,qr_path,fee_type,fee_value").order("label"),
+        supabaseAdmin.from("berry_booking_settings").select("manual_payment_minutes").eq("id",1).single()
+      ]);
+      if(a.error || b.error || !b.data) throw new Error("Load failed");
+      setChannels(a.data || []); setMinutes(String(b.data.manual_payment_minutes)); setReady(true);
+    } catch { setError("Unable to load payment settings. Please retry."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+  function edit(id,key,value) {
+    setNotice(""); setChannels(prev => prev.map(c => c.id === id ? {...c,[key]:value} : c));
+  }
+  async function save(key,body) {
+    if(busy || !ready) return;
+    setBusy(key); setNotice(""); setError("");
+    try {
+      const {data,error:err} = await supabaseAdmin.functions.invoke("berry-save-payment-settings",{body});
+      if(err || data?.success !== true) throw new Error("Save failed");
+      if(body.action==="fee"){
+        if(data.fee?.id!==body.id||data.fee?.fee_type!==body.feeType||Number(data.fee?.fee_value)!==body.feeValue)throw new Error("Fee verification failed");
+        setChannels(prev=>prev.map(c=>c.id===body.id?{...c,fee_type:data.fee.fee_type,fee_value:data.fee.fee_value}:c));
+        setNotice("Processing fee saved and verified: "+(body.feeType==="none"?"No fee":body.feeType==="fixed"?"₱"+body.feeValue.toFixed(2):body.feeValue+"%"));
+      }else setNotice(key === "deadline" ? "Payment time limit saved." : "Payment method saved.");
+    } catch { setError("Save could not be confirmed. Check the details and reload before retrying."); }
+    finally { setBusy(""); }
+  }
+  async function changeQr(id,action,file) {
+    if(busy || !ready) return false;
+    setBusy("qr:"+id); setNotice(""); setError("");
+    try {
+      const body=new FormData();
+      body.append("channelId",id); body.append("action",action);
+      if(file) body.append("file",file);
+      const {data,error:err}=await supabaseAdmin.functions.invoke("berry-manage-payment-qr",{body});
+      if(err || data?.success!==true) throw new Error("QR change failed");
+      setChannels(prev=>prev.map(c=>c.id===id?{...c,qr_path:data.qrPath}:c));
+      setNotice(action==="remove"?"QR code removed.":"QR code saved.");
+      return true;
+    } catch {setError("QR change could not be confirmed. Reload settings before retrying. To remove a QR code, first save an account number or disable the payment method.");return false;}
+    finally {setBusy("");}
+  }
+  const panel = {background:"#fff",border:`1px solid ${COLORS.border}`,borderRadius:10,padding:16,marginBottom:16};
+  return <div style={{maxWidth:900,width:"100%"}}>
+    <p className="berry-help">Manage where customers send manual payments. These settings do not activate manual booking.</p>
+    {error && <p role="alert">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {loading ? <p>Loading payment settings...</p> : !ready ? <button className="cf-btn" onClick={load}>Retry</button> : <>
+      {channels.map(c => <section key={c.id} style={{...panel,padding:20}}>
+<div style={{display:"flex",alignItems:"center",gap:14,flexWrap:"wrap"}}><div style={{width:46,height:46,borderRadius:12,background:COLORS.pineLight,color:COLORS.pine,display:"grid",placeItems:"center"}}><CreditCard size={23}/></div><div style={{flex:1,minWidth:120}}><strong style={{fontSize:16}}>{c.label}</strong><div style={{fontSize:13,color:COLORS.muted,marginTop:4}}>{c.enabled?"Enabled (save to apply edits)":"Disabled"}</div></div><button type="button" className="cf-btn" disabled={!!busy} aria-expanded={expanded===c.id} style={{border:"1px solid "+COLORS.border,borderRadius:8,padding:"10px 16px",background:"#fff",color:COLORS.onyx}} onClick={()=>{setNotice("");setError("");setExpanded(c.id);}}>Configure</button></div>
+{expanded===c.id&&<StudioModal title={"Configure "+c.label} busy={!!busy} onClose={()=>{if(busy)return;if(!window.confirm("Close configuration? Unsaved changes will be discarded. Saved changes are retained."))return;setExpanded(null);load();}}>{error&&<p role="alert" style={{color:COLORS.danger,marginBottom:12}}>{error}</p>}{notice&&<p role="status" style={{marginBottom:12}}>{notice}</p>}
+<label style={{display:"flex",gap:8,alignItems:"center",marginBottom:12}}><input type="checkbox" checked={c.enabled} disabled={!!busy} onChange={e=>edit(c.id,"enabled",e.target.checked)}/> Accept payments</label>
+        {[["label","Payment method name",80],["account_name","Account holder name",150],["account_number","Account number",100]].map(([key,label,max])=><label key={key} style={{display:"block",marginBottom:12}}><span className="cf-label">{label}</span><input className="cf-input" style={{width:"100%",boxSizing:"border-box"}} maxLength={max} disabled={!!busy} value={c[key]||""} onChange={e=>edit(c.id,key,e.target.value)}/></label>)}
+        <PaymentQrControl path={c.qr_path} disabled={!!busy} onChange={(action,file)=>changeQr(c.id,action,file)}/><details style={{margin:"16px 0",borderTop:`1px solid ${COLORS.border}`,paddingTop:12}}><summary style={{cursor:"pointer",fontWeight:600,marginBottom:12}}>Advanced settings — fees and instructions</summary><label style={{display:"block",marginBottom:12}}><span className="cf-label">Payment instructions (optional)</span><textarea className="cf-input" style={{width:"100%",boxSizing:"border-box",minHeight:64}} maxLength={2000} disabled={!!busy} value={c.instructions||""} onChange={e=>edit(c.id,"instructions",e.target.value)}/></label>
+        <section style={{borderTop:"1px solid "+COLORS.border,paddingTop:12,marginBottom:16}}>
+          <div style={{display:"flex",alignItems:"center",marginBottom:14}}><strong>Processing fee</strong><PaymentHelp>Optional charge added to court rental. Save the fee separately. Applies to new reservations only.</PaymentHelp></div>
+          <div style={{display:"grid",gap:8,marginBottom:16}}>{[["none","No additional fee"],["fixed","Fixed amount (₱)"],["percentage","Percentage (%)"]].map(([type,label])=><label key={type} style={{display:"flex",alignItems:"center",gap:10,padding:"12px 14px",border:"1px solid "+(c.fee_type===type?COLORS.pine:COLORS.border),background:c.fee_type===type?COLORS.pineLight:"#fff",borderRadius:8}}><input type="radio" name={"fee-"+c.id} checked={c.fee_type===type} disabled={!!busy} onChange={()=>{setNotice("");setChannels(prev=>prev.map(x=>x.id===c.id?{...x,fee_type:type,fee_value:0}:x));}}/>{label}</label>)}</div>
+{c.fee_type!=="none"&&<label style={{display:"block",marginBottom:16}}>{c.fee_type==="fixed"?"Fee amount (₱)":"Fee percentage (%)"}<input className="cf-input" type="number" min="0" max={c.fee_type==="fixed"?900:100} step="0.01" value={c.fee_value} disabled={!!busy} onChange={e=>edit(c.id,"fee_value",e.target.value)}/></label>}
+{(()=>{const value=Number(c.fee_value);const valid=c.fee_type==="none"||(String(c.fee_value).trim()!==""&&Number.isFinite(value)&&value>=0&&value<=(c.fee_type==="fixed"?900:100));const fee=c.fee_type==="none"?0:Math.round((c.fee_type==="fixed"?value:500*value/100)*100)/100;return <div style={{background:"#f4f7f6",borderRadius:10,padding:16,marginBottom:16,maxWidth:480}}><p style={{fontSize:12,color:COLORS.muted,margin:"0 0 12px"}}>Example customer payment</p>{[["Court rental",500],["Processing fee",fee],["Total payment",500+fee]].map(([label,amount],i)=><div key={label} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderTop:i===2?"1px solid "+COLORS.border:"none",fontWeight:i===2?700:400}}><span>{label}</span><span>{valid||i===0?"₱"+amount.toFixed(2):"—"}</span></div>)}</div>;})()}
+<button className="cf-btn" type="button" style={{padding:"10px 14px",borderRadius:8,background: COLORS.pine, color: "#fff",opacity:busy?0.6:1}} disabled={!!busy || !["none","fixed","percentage"].includes(c.fee_type) || (c.fee_type!=="none" && (String(c.fee_value).trim()==="" || !Number.isFinite(Number(c.fee_value)) || Number(c.fee_value)<0 || Number(c.fee_value)>(c.fee_type==="fixed"?900:100) || Math.abs(Number(c.fee_value)*100-Math.round(Number(c.fee_value)*100))>0.000001))} onClick={()=>{const value=c.fee_type==="none"?0:Number(c.fee_value);if(value>0&&!window.confirm("Save this processing fee for future reservations? Customers will pay this in addition to court rental."))return;save("fee:"+c.id,{action:"fee",id:c.id,feeType:c.fee_type,feeValue:value});}}>{busy==="fee:"+c.id?"Saving...":"Save processing fee"}</button>
+          {notice.startsWith("Processing fee saved and verified:")&&<p role="status" style={{fontSize:13,color:COLORS.muted}}>{notice}</p>}
+          
+        </section></details>
+        <button className="cf-btn" style={{padding:"10px 14px",borderRadius:8,background: COLORS.pine, color: "#fff"}} disabled={!!busy || !c.label.trim() || (c.enabled && ((!c.account_name?.trim() && !(c.kind==="gcash" && c.qr_path)) || (!c.account_number?.trim() && !c.qr_path)))} onClick={()=>save(c.id,{action:"channel",id:c.id,label:c.label,accountName:c.account_name||"",accountNumber:c.account_number||"",instructions:c.instructions||"",enabled:c.enabled})}>{busy===c.id?"Saving...":"Save payment method"}</button>
+      </StudioModal>}</section>)}
+      <section style={panel}>
+        <label style={{display:"block"}}><strong>Payment submission time limit</strong><p className="berry-help">How long customers have to send payment and submit proof.</p><input className="cf-input" type="number" min={5} max={60} step={1} value={minutes} disabled={!!busy} onChange={e=>{setMinutes(e.target.value);setNotice("");}}/> minutes</label>
+        <button className="cf-btn" style={{marginTop:12,padding:"10px 14px",borderRadius:8}} disabled={!!busy || !Number.isInteger(Number(minutes)) || Number(minutes)<5 || Number(minutes)>60} onClick={()=>save("deadline",{action:"deadline",minutes:Number(minutes)})}>{busy==="deadline"?"Saving...":"Save time limit"}</button>
+      </section>
+    </>}
+  </div>;
+}
+
+function PaymentQrControl({path,disabled,onChange}) {
+  const [file,setFile]=useState(null);
+  const [preview,setPreview]=useState("");
+  const [savedUrl,setSavedUrl]=useState("");
+  const [error,setError]=useState("");
+  const [confirmRemove,setConfirmRemove]=useState(false);
+  const inputRef=useRef(null);
+  useEffect(()=>{
+    if(!file){setPreview("");return;}
+    const url=URL.createObjectURL(file);setPreview(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[file]);
+  useEffect(()=>{
+    let active=true;setSavedUrl("");setConfirmRemove(false);
+    if(path) supabaseAdmin.storage.from("berry-payment-qr").createSignedUrl(path,300).then(({data,error})=>{
+      if(active){if(error)setError("Unable to display saved QR code. Reopen Settings to retry.");else setSavedUrl(data.signedUrl);}
+    }).catch(()=>{if(active)setError("Unable to display saved QR code.");});
+    return ()=>{active=false;};
+  },[path]);
+  function clear(){setFile(null);if(inputRef.current)inputRef.current.value="";}
+  function choose(e){
+    const f=e.target.files?.[0];setError("");setConfirmRemove(false);
+    if(!f){clear();return;}
+    if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>5242880){clear();setError("Choose a PNG, JPEG or WebP image up to 5 MB.");return;}
+    setFile(f);
+  }
+  return <section style={{borderTop:`1px solid ${COLORS.border}`,paddingTop:12,marginBottom:16}}>
+    <div style={{display:"flex",alignItems:"center",marginBottom:12}}><strong>Payment QR code</strong><PaymentHelp>Upload the QR code for your receiving account. Verify the recipient before saving. PNG, JPEG or WebP, up to 5 MB.</PaymentHelp></div>
+    {(preview||savedUrl)&&<img src={preview||savedUrl} alt={file?"New QR code preview":"Saved payment QR code"} style={{display:"block",maxWidth:"100%",width:200,maxHeight:240,objectFit:"contain",margin:"12px 0"}} onError={()=>setError("Image preview unavailable. Check the file or reopen Settings.")}/>}
+    <p style={{fontSize:12,color:COLORS.muted}}>{file?"New image — not saved":path?"QR code saved":"No QR code configured"}</p>
+    {error&&<p role="alert">{error}</p>}
+    <label style={{display:"flex",flexDirection:"column",alignItems:"center",gap:8,fontSize:13,margin:"12px 0",border:"1px dashed "+COLORS.border,borderRadius:12,padding:20,background:"#f8faf9",cursor:disabled?"not-allowed":"pointer"}}><CreditCard size={28} color={COLORS.muted}/><strong>{path?"Replace payment QR":"Upload payment QR"}</strong><span style={{color:COLORS.muted,fontSize:12}}>PNG, JPG or WebP · up to 5 MB</span><span style={{display:"inline-block",border:"1px solid "+COLORS.border,borderRadius:8,padding:"10px 16px",cursor:disabled?"not-allowed":"pointer",background:"#fff"}}>{path?"Replace QR image":"Choose QR image"}</span><input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled} onChange={choose} style={{position:"absolute",width:1,height:1,opacity:0}}/></label>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+      {file&&<><p style={{fontSize:13,color:COLORS.warn,width:"100%"}}>Verify the recipient before saving.</p><button className="cf-btn" style={{minHeight:42,padding:"10px 18px",borderRadius:8,fontSize:13,fontWeight:600,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.6:1,background:"#52796F",color:"#fff",border:"1px solid #52796F"}} disabled={disabled} onClick={async()=>{if(await onChange("upload",file)){clear();setError("");}}}>Save QR code</button><button className="cf-btn" style={{minHeight:42,padding:"10px 18px",borderRadius:8,fontSize:13,fontWeight:600,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.6:1,background:"#fff",color:"#343D38",border:"1px solid #D8E5D5"}} disabled={disabled} onClick={clear}>Cancel image</button></>}
+      {path&&!file&&<button className="cf-btn" style={{minHeight:42,padding:"10px 18px",borderRadius:8,fontSize:13,fontWeight:600,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.6:1,background:"#fff",color:"#9D334A",border:"1px solid #E5B9C3"}} disabled={disabled} onClick={()=>setConfirmRemove(true)}>Remove QR code</button>}
+    </div>
+    {confirmRemove&&<div><p>Remove the current payment QR code?</p><button className="cf-btn" disabled={disabled} onClick={async()=>{if(await onChange("remove")){setConfirmRemove(false);setError("");}}}>Confirm removal</button> <button className="cf-btn" disabled={disabled} onClick={()=>setConfirmRemove(false)}>Cancel</button></div>}
+  </section>;
+}
+
+function PaymentVerification({customers,courtId}) {
+  const [rows,setRows]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [selected,setSelected]=useState(null);
+  const [receipt,setReceipt]=useState("");
+  const [amount,setAmount]=useState("");
+  const [verified,setVerified]=useState(false);
+  const [reason,setReason]=useState("");
+  const lock=useRef(false);
+  async function api(body) {
+    const {data,error}=await supabaseAdmin.functions.invoke("berry-review-manual-payment",{body});
+    if(error||data?.success!==true)throw new Error("Request unsuccessful");
+    return data;
+  }
+  async function load(){
+    setLoading(true);setError("");setSelected(null);setReceipt("");setVerified(false);setAmount("");setReason("");
+    try{const data=await api({action:"list"});setRows(data.payments||[]);}
+    catch{setRows([]);setError("Unable to load payments. Please refresh.");}
+    finally{setLoading(false);}
+  }
+  useEffect(()=>{load();},[]);
+  async function open(row){
+    if(lock.current)return;lock.current=true;setBusy(true);setError("");setNotice("");setSelected(row.id);setReceipt("");setAmount("");setVerified(false);setReason("");
+    try{const data=await api({action:"receipt",paymentId:row.id});setReceipt(data.receiptUrl);}
+    catch{setError("Unable to display receipt. Reopen the payment to retry.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function review(row,confirm){
+    if(lock.current)return;
+    if(confirm&&(!verified||!amount||Number(amount)!==Number(row.amount)||!receipt))return;
+    if(!confirm&&(reason.trim().length<3||!window.confirm("Reject this payment and release the reserved slots? Only proceed if funds were not received.")))return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      await api(confirm?{action:"confirm",paymentId:row.id,receivedAmount:Number(amount),fundsVerified:true}:{action:"reject",paymentId:row.id,reason:reason.trim()});
+      await load();setNotice(confirm?"Payment verified and booking confirmed.":"Payment rejected and reserved slots released.");
+    }catch{setError("Review could not be confirmed. Refresh before retrying.");setVerified(false);}
+    finally{lock.current=false;setBusy(false);}
+  }
+  const money=n=>Number(n).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
+  const hour=h=> (h%12||12)+":00 "+(h<12?"AM":"PM");
+  const row=rows.find(p=>p.id===selected);
+  const customer=p=>customers.find(c=>c.id===p.user_id);
+  const dateLabel=d=>new Date(d+"T12:00:00+08:00").toLocaleDateString("en-PH",{timeZone:"Asia/Manila",weekday:"short",month:"short",day:"numeric",year:"numeric"});
+  const panel={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,minWidth:0,overflowWrap:"anywhere"};
+  const primary={background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8,fontWeight:600};
+  const canConfirm=!!row&&!busy&&!!receipt&&verified&&!!amount&&Number(amount)===Number(row.amount);
+  return <section style={{minWidth:0,color:COLORS.text}}>
+    <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 8px"}}>Payment verification</h2><p style={{fontSize:13,color:COLORS.muted,margin:0}}>Verify actual funds received before confirming a booking.</p></div><button className="cf-btn" style={primary} disabled={busy||loading} onClick={()=>{setNotice("");load();}}>Refresh queue</button></div>
+    <div style={{...panel,background:rows.length?"#f5e7ce":"#fff",margin:"18px 0"}}><strong>{loading?"Loading queue…":error&&!rows.length?"Queue unavailable":rows.length+(rows.length===100?"+":"")+" awaiting verification"}</strong></div>
+    {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
+    {notice&&<p role="status">{notice}</p>}
+    {!loading&&!error&&rows.length===0&&<div style={{...panel,textAlign:"center",padding:"48px 20px"}}><div style={{margin:"0 auto 16px",width:48,height:48,borderRadius:"50%",background:COLORS.pineLight,color:COLORS.pine,display:"grid",placeItems:"center"}}><Check size={24}/></div><h3 style={{margin:"0 0 8px"}}>You’re all caught up</h3><p style={{color:COLORS.muted,margin:0}}>New payment submissions will appear here when customers upload their receipts.</p></div>}
+    {!loading&&(rows.length>0||error)&&<div>
+      <aside style={panel} aria-label="Pending payments"><h3 style={{marginTop:0}}>Pending review</h3>{!rows.length&&!error&&<p className="berry-help">No payments awaiting verification.</p>}{rows.map(p=><button key={p.id} type="button" className="cf-btn" disabled={busy} aria-pressed={selected===p.id} onClick={()=>open(p)} style={{display:"block",width:"100%",textAlign:"left",padding:12,marginBottom:8,borderRadius:8,background:selected===p.id?COLORS.pineLight:COLORS.ivory,color:COLORS.onyx,border:"1px solid "+COLORS.border}}><strong>{customer(p)?.name||"Customer"}</strong><div style={{marginTop:5}}>{money(p.amount)} · {p.payment_details?.label||"Manual payment"}</div><small>{dateLabel(p.slot_date)}</small></button>)}</aside>
+      {row&&<StudioModal title="Review payment" wide busy={busy} onClose={()=>{if(lock.current)return;if((amount||verified||reason)&&!window.confirm("Discard unsaved review details?"))return;setSelected(null);setReceipt("");setAmount("");setVerified(false);setReason("");setError("");}}>{error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
+        <div className="berry-hub-heading"><div><h3 style={{margin:"0 0 6px"}}>{customer(row)?.name||"Customer"}</h3><small>{customer(row)?.email||""} {customer(row)?.phone||""}</small></div><strong style={{fontSize:22}}>{money(row.amount)}</strong></div>
+        <div className="berry-payment-detail">
+          <div><h4>Submitted receipt</h4>{receipt?<a href={receipt} target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center"}}><img src={receipt} alt="Submitted payment receipt" style={{width:"100%",maxHeight:420,objectFit:"contain",background:COLORS.ivory,borderRadius:8}}/><span>Open full receipt</span></a>:<p>{busy?"Loading receipt…":"Receipt unavailable"}</p>}<button className="cf-btn" disabled={busy} style={{...primary,marginTop:12}} onClick={()=>open(row)}>Reload receipt</button></div>
+          <div><h4>Reservation details</h4><p>{row.court_id===courtId?"Court 1":"Court reference: "+row.court_id} · {dateLabel(row.slot_date)}</p><p>{(row.hours||[]).map(h=>hour(h)+" – "+hour(h+1)).join(", ")}</p><p>Method: {row.payment_details?.label||"Manual payment"}</p><p>Reference: {row.transaction_reference}</p><p style={{fontSize:12}}>Submitted: {new Date(row.submitted_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} (PHT)</p><details style={{fontSize:12,marginBottom:16}}><summary>Technical references</summary><p>Reservation: {row.id}</p><p>Customer: {row.user_id}</p></details>
+          <div style={{background:COLORS.ivory,padding:12,borderRadius:8,marginBottom:12}}>Expected total <strong style={{float:"right"}}>{money(row.amount)}</strong></div>
+          <label className="cf-label">Actual amount received (PHP)<input className="cf-input" type="number" min="0" step="0.01" value={amount} disabled={busy} onChange={e=>{setAmount(e.target.value);setVerified(false);}}/></label>
+          {amount&&Number(amount)!==Number(row.amount)&&<p role="status" style={{color:COLORS.danger,fontSize:12}}>Amount must match the expected total.</p>}
+          <label style={{display:"flex",gap:8,alignItems:"flex-start",margin:"14px 0",fontSize:13}}><input type="checkbox" checked={verified} disabled={busy} onChange={e=>setVerified(e.target.checked)}/>I checked the receiving account and verified that the funds were received.</label>
+          <button className="cf-btn" disabled={!canConfirm} style={{...primary,width:"100%",opacity:canConfirm?1:0.45}} onClick={()=>review(row,true)}>Confirm payment &amp; booking</button>
+          <details style={{marginTop:20}}><summary style={{color:COLORS.danger,cursor:"pointer"}}>Reject payment</summary><label className="cf-label" style={{marginTop:10}}>Rejection reason<textarea className="cf-input" style={{height:90,padding:10}} maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label><button className="cf-btn" disabled={busy||reason.trim().length<3} onClick={()=>review(row,false)} style={{color:COLORS.danger,padding:10,background:COLORS.dangerBg,borderRadius:8}}>Reject payment &amp; release slots</button></details>
+          </div>
+        </div>
+      </StudioModal>}
+    </div>}
+  </section>;
+}
+
+function FeedbackInbox() {
+  const [rows, setRows] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setStatus("loading");
+    supabaseAdmin.from("berry_feedback").select("id,category,message,email,created_at,read_at,attachment_paths").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(100).then(({ data, error }) => {
+      if (!active) return;
+      setRows(error ? [] : data || []);
+      setStatus(error ? "error" : "ready");
+    }).catch(() => { if (active) setStatus("error"); });
+    return () => { active = false; };
+  }, [refresh]);
+  const categories = { problem: { label: "Problem", bg: COLORS.dangerBg, color: COLORS.danger }, suggestion: { label: "Suggestion", bg: COLORS.pineLight, color: COLORS.pine }, general: { label: "General feedback", bg: COLORS.ivory, color: COLORS.muted } };
+  const [opened, setOpened] = useState(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [categoryFilter,setCategoryFilter]=useState("all");
+  const [readError, setReadError] = useState("");
+  async function openMessage(row) {
+    setOpened(row.id);
+    setReadError("");
+    if (row.read_at) return;
+    try {
+      const { data, error } = await supabaseAdmin.from("berry_feedback").update({ read_at: new Date().toISOString() }).eq("id", row.id).is("read_at", null).select("id,read_at");
+      if (error) throw error;
+      if (data?.length) setRows(v => v.map(item => item.id === row.id ? { ...item, read_at: data[0].read_at } : item));
+      else setRefresh(v => v + 1);
+    } catch { setReadError("Unable to save read status. Reopen the message to retry."); }
+  }
+  const selected = rows.find(row => row.id === opened);
+  const [response,setResponse]=useState("");
+  const [replyState,setReplyState]=useState({status:"loading",record:null});
+  const [replyRefresh,setReplyRefresh]=useState(0);
+  const [replyError,setReplyError]=useState("");
+  const replyLock=useRef(false);
+  useEffect(()=>{
+    setResponse("");setReplyError("");
+  },[opened]);
+  useEffect(()=>{
+    let active=true;setReplyState({status:"loading",record:null});
+    if(!opened)return;
+    supabaseAdmin.from("berry_feedback_replies").select("id,message,status,created_at,accepted_at,recipient").eq("feedback_id",opened).maybeSingle().then(({data,error})=>{
+      if(active)setReplyState({status:error?"error":"ready",record:error?null:data});
+    }).catch(()=>{if(active)setReplyState({status:"error",record:null});});
+    return()=>{active=false;};
+  },[opened,replyRefresh]);
+  const canReply=!!selected?.email&&replyState.status==="ready"&&!replyState.record;
+  async function sendReply(){
+    if(replyLock.current||!canReply||!response.trim())return;
+    if(!confirm("Send this response to "+selected.email+"?"))return;
+    replyLock.current=true;setReplyError("");setReplyState(v=>({...v,status:"sending"}));
+    try{
+      const {data,error}=await supabaseAdmin.functions.invoke("berry-reply-feedback",{body:{feedback_id:selected.id,message:response.trim()}});
+      if(error||data?.success!==true)throw Error("Unconfirmed");
+      setResponse("");
+    }catch{setReplyError("Sending could not be confirmed. Check the recorded status before attempting another response.");}
+    finally{replyLock.current=false;setReplyRefresh(v=>v+1);}
+  }
+
+  const [attachments, setAttachments] = useState({ id: null, urls: [], status: "idle" });
+  useEffect(() => {
+    let active = true;
+    const paths = selected?.attachment_paths || [];
+    if (!paths.length) { setAttachments({ id: opened, urls: [], status: "idle" }); return; }
+    setAttachments({ id: opened, urls: [], status: "loading" });
+    supabaseAdmin.storage.from("berry-feedback-images").createSignedUrls(paths, 300).then(({data,error}) => {
+      if (!active) return;
+      const urls = (data || []).filter(item => item.signedUrl && !item.error).map(item => item.signedUrl);
+      setAttachments({ id: opened, urls, status: error || urls.length !== paths.length ? "error" : "ready" });
+    }).catch(() => { if (active) setAttachments({ id: opened, urls: [], status: "error" }); });
+    return () => { active = false; };
+  }, [opened, selected?.attachment_paths]);
+  const visible = rows.filter(row => (filter === "all" || !row.read_at) && (categoryFilter==="all"||row.category===categoryFilter) && [row.email || "Anonymous", categories[row.category]?.label, row.message].join(" ").toLowerCase().includes(search.toLowerCase()));
+  const buttonStyle = { padding: "8px 12px", border: `1px solid ${COLORS.border}`, borderRadius: 7, background: COLORS.card, color: COLORS.pine, font: "inherit", fontSize: 13, cursor: "pointer" };
+  const formatTime = value => new Date(value).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
+  return <section style={{ minWidth: 0, color: COLORS.text }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 16 }}><div><h2 style={{ fontSize: 26, color: COLORS.onyx, margin: "0 0 6px" }}>Feedback inbox</h2><p style={{margin:0,color:COLORS.muted,fontSize:13}}>Review customer concerns, suggestions and submitted images.</p></div><button type="button" style={buttonStyle} disabled={status === "loading"} onClick={() => setRefresh(v => v + 1)}>Refresh</button></div>
+    {status==="ready"&&<div className="berry-hub-metrics" style={{marginBottom:20}}>{[["Recent submissions",rows.length],["Unread",rows.filter(r=>!r.read_at).length],["Reported problems",rows.filter(r=>r.category==="problem").length]].map(([label,value])=><div key={label} style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18}}><div style={{fontSize:12,color:COLORS.muted}}>{label}</div><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div>}
+    {readError && <p role="alert" style={{ color: COLORS.danger, fontSize: 13 }}>{readError}</p>}
+    {selected && <StudioModal title="Customer feedback" busy={replyState.status==="sending"} onClose={()=>{if(!response.trim()||confirm("Discard your unsent response?"))setOpened(null);}}>
+
+      <div style={{display:"flex",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:24}}>
+        <div aria-hidden="true" style={{width:44,height:44,borderRadius:"50%",background:COLORS.pineLight,color:COLORS.pine,display:"grid",placeItems:"center",fontWeight:700,flexShrink:0}}>{(selected.email||"A").charAt(0).toUpperCase()}</div>
+        <div style={{flex:"1 1 180px",minWidth:0}}><strong style={{display:"block",overflowWrap:"anywhere",fontSize:15}}>{selected.email||"Anonymous"}</strong><time style={{display:"block",fontSize:12,color:COLORS.muted,marginTop:4}} dateTime={selected.created_at}>{formatTime(selected.created_at)}</time></div>
+        <span style={{fontSize:12,fontWeight:600,padding:"5px 10px",borderRadius:20,color:(categories[selected.category]||categories.general).color,background:(categories[selected.category]||categories.general).bg}}>{categories[selected.category]?.label||"Feedback"}</span>
+      </div>
+      <section style={{marginBottom:16}}><h3 style={{fontSize:14,marginBottom:8}}>Customer's message</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.7,background:"#f5f7f8",borderRadius:10,padding:16,margin:0}}>{selected.message}</p></section>
+      {!!selected.attachment_paths?.length && <section style={{ borderTop: `1px solid ${COLORS.border}`, paddingTop: 12 }}><strong style={{ fontSize: 13 }}>Attachments ({selected.attachment_paths.length})</strong>{attachments.id === opened && <><div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>{attachments.urls.map((url,index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" style={{ color: COLORS.pine, fontSize: 12 }}><img src={url} alt={`Feedback attachment ${index+1}`} style={{ display: "block", width: 120, height: 90, objectFit: "cover", borderRadius: 8, border: `1px solid ${COLORS.border}` }}/><span>View image {index+1}</span></a>)}</div>{attachments.status === "loading" && <p role="status">Loading images...</p>}{attachments.status === "error" && <p role="alert">Some images could not be loaded. Reopen the message to retry.</p>}</>}</section>}
+      <section style={{borderTop:"1px solid "+COLORS.border,marginTop:24,paddingTop:20}}>
+        <h3 style={{fontSize:16,marginBottom:8}}>Your response</h3>
+        {!selected.email?<p style={{color:COLORS.muted,fontSize:13}}>No email address was provided with this submission.</p>:<p style={{fontSize:13,color:COLORS.muted,overflowWrap:"anywhere"}}>Recipient: {selected.email}</p>}
+        {replyState.status==="loading"&&<p role="status">Checking response history…</p>}
+        {replyState.status==="error"&&<p role="alert">Response service unavailable. <button className="cf-btn" onClick={()=>setReplyRefresh(v=>v+1)}>Retry</button></p>}
+        {replyState.record&&<div style={{marginTop:16}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:10}}><span style={{fontSize:12,fontWeight:600,color:replyState.record.status==="accepted"?"#166534":"#92400e"}}>{replyState.record.status==="accepted"?"✓ Accepted by email server":"Sending outcome requires verification"}</span><time style={{fontSize:12,color:COLORS.muted}}>{formatTime(replyState.record.accepted_at||replyState.record.created_at)}</time></div><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.7,border:"1px solid "+COLORS.border,borderRadius:10,padding:16,margin:0}}>{replyState.record.message}</p></div>}
+        {(canReply||replyState.status==="sending")&&<><textarea aria-label="Email response" className="cf-input" placeholder="Write your response to the customer…" maxLength={4000} value={response} disabled={replyState.status==="sending"} onChange={e=>setResponse(e.target.value)} style={{width:"100%",minHeight:140,marginTop:12,padding:12}}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" disabled={!canReply||!response.trim()} style={{background:COLORS.pine,color:"#fff",padding:"10px 18px",borderRadius:8}} onClick={sendReply}>{replyState.status==="sending"?"Sending…":"Send email response"}</button></div></>}
+        {replyError&&<p role="alert" style={{color:COLORS.danger,fontSize:13}}>{replyError}</p>}
+      </section>
+    </StudioModal>}
+    <>
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}><input aria-label="Search feedback" placeholder="Search feedback..." value={search} onChange={e => setSearch(e.target.value)} style={{ flex: "1 1 180px", minWidth: 0, padding: "9px 12px", border: `1px solid ${COLORS.border}`, borderRadius: 7, font: "inherit", fontSize: 13 }}/><select aria-label="Feedback category" className="cf-input" style={{width:180}} value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="all">All categories</option>{Object.entries(categories).map(([key,v])=><option key={key} value={key}>{v.label}</option>)}</select>{["all","unread"].map(f => <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} style={{ ...buttonStyle, background: filter === f ? COLORS.pineLight : COLORS.card }}>{f === "all" ? `All (${rows.length})` : `Unread (${rows.filter(row => !row.read_at).length})`}</button>)}</div>
+      <div style={{ background: COLORS.card, border: `1px solid ${COLORS.border}`, borderRadius: 10, overflow: "hidden" }}>
+        {status !== "ready" || !visible.length ? <p role="status" style={{ padding: "40px 20px", textAlign:"center", color: COLORS.muted, fontSize: 13 }}>{status === "loading" ? "Loading feedback..." : status === "error" ? "Unable to load feedback. Try refreshing." : rows.length===0?"No feedback yet. Customer submissions will appear here.":"No matching feedback. Try changing the filters."}</p> : visible.map(row => {
+          const unread = !row.read_at;
+          const category = categories[row.category] || categories.general;
+          return <button key={row.id} type="button" onClick={() => openMessage(row)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minWidth: 0, textAlign: "left", border: 0, borderBottom: `1px solid ${COLORS.border}`, padding: "16px", flexWrap:"wrap", background: unread ? COLORS.pineLight : COLORS.card, color: COLORS.text, font: "inherit", fontSize: 13, cursor: "pointer" }}>
+            <span aria-label={unread ? "Unread" : "Read"} style={{ width: 7, height: 7, flexShrink: 0, borderRadius: "50%", background: unread ? COLORS.pine : "transparent" }}/>
+            <span style={{ flex: "0 1 140px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: unread ? 600 : 400 }}>{row.email || "Anonymous"}</span>
+            <span style={{ flexShrink: 0, fontSize: 11, color: category.color, background: category.bg, borderRadius: 12, padding: "3px 7px" }}>{category.label}</span>
+            <span style={{ flex: "1 1 100px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: unread ? 600 : 400 }}>{row.message}</span>
+            {!!row.attachment_paths?.length && <span title={`${row.attachment_paths.length} attachments`} style={{ display: "inline-flex", alignItems: "center", gap: 3, flexShrink: 0, color: COLORS.muted }}><Paperclip size={13}/>{row.attachment_paths.length}</span>}
+            <time dateTime={row.created_at} style={{ fontSize: 11, color: COLORS.muted, flexShrink: 0 }}>{formatTime(row.created_at)}</time>
+          </button>;
+        })}
+      </div><p style={{ fontSize: 11, color: COLORS.muted }}>Private · Latest 100 submissions · Read status shared across administrators</p>
+    </>
+  </section>;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -3301,7 +4605,7 @@ export default function App() {
         <Route path="/admin/*" element={<AdminApp />} />
         <Route path="/payment-return" element={<PaymentReturn />} />
         <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/*" element={<CustomerApp />} />
+        <Route path="/*" element={<><CustomerApp /><FeedbackWidget /></>} />
       </Routes>
     </BrowserRouter>
   );

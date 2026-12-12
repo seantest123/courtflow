@@ -1,0 +1,213 @@
+# Master Development Roadmap v2.0
+Approved sequential execution. Existing work receives credit after evidence review. Status: Not started, In progress, Blocked, Awaiting verification, Completed, Deferred. Phase 1 completed; task 2.14 active; earlier backend acceptance gates tracked in dated notes. Task-specific acceptance criteria must be established before execution; phase gates below are mandatory.
+
+## Phase 1 — Business requirements and scope
+Phase gate: Fixed agreed delivery scope.
+
+| ID | Task | Status |
+|---|---|---|
+| 1.1 | Confirm business objectives | Completed |
+| 1.2 | Define customer capabilities | Completed |
+| 1.3 | Define administrator capabilities | Completed |
+| 1.4 | Finalize booking and cancellation policies | Completed |
+| 1.5 | Finalize payment and account balance policies | Completed |
+| 1.6 | Confirm turnover deliverables | Completed |
+| 1.7 | Establish feature freeze and future development backlog | Completed |
+
+## Phase 2 — Backend and business logic
+Phase gate: Required rules enforced server-side.
+
+| ID | Task | Status |
+|---|---|---|
+| 2.1 | Database structure and data integrity | Awaiting verification |
+| 2.2 | Customer authentication and account security | Awaiting verification |
+| 2.3 | Administrator authentication and authorization | Awaiting verification |
+| 2.4 | Court availability and booking engine | Awaiting verification |
+| 2.5 | Booking conflict and double-booking prevention | Awaiting verification |
+| 2.6 | Pricing and operating hours logic | Awaiting verification |
+| 2.7 | Semi-automated GCash payment verification and admin booking confirmation | Awaiting verification |
+| 2.8 | Account balance and transaction integrity | Awaiting verification |
+| 2.9 | Rescheduling and cancellation rules | Awaiting verification |
+| 2.10 | Customer restrictions and account management | Completed |
+| 2.11 | Maintenance modes and Admin View authorization | Awaiting verification |
+| 2.12 | Email automation and scheduled jobs | Awaiting verification |
+| 2.13 | Paddle Rentals subscription and notification backend | Awaiting verification |
+| 2.14 | Backend security and error handling | In progress |
+
+## Phase 3 — Functional implementation
+Phase gate: Agreed workflows usable end to end.
+
+| ID | Task | Status |
+|---|---|---|
+| 3.1 | Customer registration and account management | Awaiting verification |
+| 3.2 | Customer booking experience | Awaiting verification |
+| 3.3 | Checkout and payment experience | Awaiting verification |
+| 3.4 | Customer booking management | Awaiting verification |
+| 3.5 | Customer account balance | Awaiting verification |
+| 3.6 | Admin dashboard operations | Awaiting verification |
+| 3.7 | Manual and walk-in bookings | Awaiting verification |
+| 3.8 | Customer management and restrictions | Awaiting verification |
+| 3.9 | Court, schedule and pricing management | Awaiting verification |
+| 3.10 | Financial and booking records | Awaiting verification |
+| 3.11 | Maintenance mode controls | Awaiting verification |
+| 3.12 | Admin View and test accounts | Awaiting verification |
+| 3.13 | Paddle Rentals Coming Soon and subscriptions | Awaiting verification |
+| 3.14 | Functional error messages and feedback | Awaiting verification |
+
+## Phase 4 — UI/UX and visual design
+Phase gate: Consistent professional Strawberry Sage design.
+
+| ID | Task | Status |
+|---|---|---|
+| 4.1 | Brand identity and design system | Awaiting verification |
+| 4.2 | Customer website layout | Awaiting verification |
+| 4.3 | Booking and checkout design | Awaiting verification |
+| 4.4 | Customer account interface | Awaiting verification |
+| 4.5 | Admin dashboard design | Awaiting verification |
+| 4.6 | Buttons, forms and input consistency | Awaiting verification |
+| 4.7 | Tables, dialogs and notifications | Awaiting verification |
+| 4.8 | Email template design | Awaiting verification |
+| 4.9 | Mobile, tablet and desktop responsiveness | Awaiting verification |
+| 4.10 | Accessibility and visual consistency | Awaiting verification |
+
+## Phase 5 — Quality assurance and testing
+Phase gate: Required workflows pass; no critical or high-risk issues.
+
+| ID | Task | Status |
+|---|---|---|
+| 5.1 | Customer journey testing | Awaiting verification |
+| 5.2 | Administrator journey testing | Awaiting verification |
+| 5.3 | Successful and failed payment testing | Awaiting verification |
+| 5.4 | Booking conflict and concurrency testing | Awaiting verification |
+| 5.5 | Account balance and financial testing | Awaiting verification |
+| 5.6 | Email delivery and automation testing | Awaiting verification |
+| 5.7 | Maintenance mode testing | Awaiting verification |
+| 5.8 | Security and authorization testing | Awaiting verification |
+| 5.9 | Device and browser compatibility | Awaiting verification |
+| 5.10 | Performance and reliability testing | Awaiting verification |
+| 5.11 | Regression testing | Awaiting verification |
+| 5.12 | Client acceptance testing | Awaiting verification |
+
+## Phase 6 — Production readiness and deployment
+Phase gate: Safe live operation with explicit deployment approval.
+
+| ID | Task | Status |
+|---|---|---|
+| 6.1 | Production environment configuration | Awaiting verification |
+| 6.2 | Domain and SSL verification | Awaiting verification |
+| 6.3 | Live manual GCash payment configuration | Awaiting verification |
+| 6.4 | Production email configuration | Awaiting verification |
+| 6.5 | Database backup and recovery | Awaiting verification |
+| 6.6 | Credentials and access security | Awaiting verification |
+| 6.7 | Monitoring and error logging | Awaiting verification |
+| 6.8 | Temporary testing resource cleanup | Awaiting verification |
+| 6.9 | Production deployment approval | Awaiting verification |
+| 6.10 | Post-deployment verification | Awaiting verification |
+
+## Phase 7 — Client turnover
+Phase gate: Client can operate independently and understands support scope.
+
+| ID | Task | Status |
+|---|---|---|
+| 7.1 | Client account and ownership verification | Awaiting verification |
+| 7.2 | Administrator operating manual | Awaiting verification |
+| 7.3 | Technical documentation | Awaiting verification |
+| 7.4 | Client training and demonstration | Awaiting verification |
+| 7.5 | Maintenance and support responsibilities | Awaiting verification |
+| 7.6 | Final deliverables checklist | Awaiting verification |
+| 7.7 | Formal acceptance and turnover | Awaiting verification |
+
+
+### 2026-12-12 — Booking privacy deployment dependency
+Main App.jsx lines 712 and 2224 query booking_slots directly for availability; development uses berry_calendar_availability. User approved deferring activation until compatible production frontend is deployed. Migration 1bdb4aeaac3f5d530225f2a9fdc71263acaf4403 remains unapplied. Mandatory phase 6 deployment gate: verify compatible frontend, apply policy, verify public availability, customer own-only and admin access, rescheduling and walk-ins; record results before turnover. Task 2.1 continues with Issue 2 financial integrity constraints; Issue 1 remains open pending deployment. No production changes.
+
+
+### 2026-12-12 — Pricing dependency (2.6 / 3.9)
+Verified both berry_validate_booking overloads calculate base as 300 times selected hours; both berry_pay_balance overloads persist 300 per slot. No dedicated hourly rate column found in public catalog. Historical rationale and other payment paths unverified. Owner confirms admin-configurable hourly pricing is core scope. Acceptance: authorized admin rate changes, server-authoritative consistent GCash/balance/walk-in pricing, historical confirmed amounts preserved, accurate revenue records, unauthorized edits blocked. Audit existing controls and all consumers in 2.6; admin UX in 3.9. No pricing changes now; active task remains 2.1 Issue 2 financial constraints.
+
+
+### 2026-12-12 — Task 2.1 Issue 2 financial constraints
+User approved shared database activation. Migration financial_value_constraints from commit b1b7ba8d99fd5dd5cb35dd8ade08ed2ea75a7276 applied successfully; all six CHECK constraints verified validated. Rollback-only tests rejected invalid values and accepted unchanged valid values. Existing manual amount/fee checks retained; signed ledger amounts preserved. No frontend deployment or pricing change. Full workflow testing remains for 2.7/2.8 and phase 5. User clarified original PHP300 was their chosen standard hourly rate; investigate configurable replacement in 2.6. Issue 2 constraint remediation complete; next Issue 3 overlapping booking protection. Issue 1 remains deferred to phase 6 compatibility gate.
+
+
+### 2026-12-12 — Task 2.1 Issue 3 remediation
+User approved activation with full concurrency verification deferred to mandatory tasks 2.5 and 5.4. Preflight found zero invalid slots, invalid holds or active conflicts. Migration hourly_booking_and_reciprocal_hold_guard applied successfully from commits 32274e6fa04b08813140db2479bc3a49daaccb42 and 4f0f49ac6877b9a6527f64fa877b124b0c256fa1. Both hourly constraints validated; both reciprocal triggers enabled. No frontend deployment. Prior rollback tests passed; full concurrent and end-to-end balance/reschedule verification remain outstanding. Issue 3 remediation applied; next Issue 4 status constraints audit. Issue 1 production compatibility gate unchanged.
+
+
+### 2026-12-12 — Task 2.1 Issue 4 status integrity
+User approved activation. Inspected existing records, database functions, development frontend and relevant deployed legacy payment functions. Rollback tests validated existing records and rejected invalid values in bookings, booking_slots and balance_transactions. Migration booking_status_constraints from commit 76e3697b1d23a4849d5b25ca357737bb804fc4f7 applied successfully; all three constraints validated. Existing manual payment and hold constraints retained. No frontend deployment or payment activation. Status transition and end-to-end workflow verification remain in later roadmap tasks. Issue 4 remediation complete; next Issue 5 anonymous database permissions.
+
+
+### 2026-12-12 — Task 2.1 Issue 5
+User approved narrow shared database migration restrict_table_administrative_privileges; applied successfully. Rollback-only pretest showed zero ordinary CRUD privilege changes for anon/authenticated/service_role across 28 public tables. Postcheck zero effective TRUNCATE/TRIGGER/REFERENCES table privileges for anon/authenticated; anonymous courts, closures, booking_slots and settings reads succeeded. SQL and reversal committed under supabase/pending and supabase/recovery. Preserve legacy booking reads; broader anonymous CRUD review remains pending, full workflow QA pending. Next: finish 2.1 foreign key and migration baseline audit, then 2.2. No frontend deployment or data deletion.
+
+
+### 2026-12-12 — Task 2.1 audit exit
+Verified 33 validated foreign keys, 38 recorded migrations (including four recent corrections), zero orphan profiles, bookings without slots, invalid balances, confirmed manual payments without booking IDs, and overlapping booked intervals. No additional schema changes justified by these checks. Audit implementation exit accepted with outstanding gates: booking privacy activation at compatible production deployment, broader anonymous CRUD/security review in 2.14, full concurrency 2.5/5.4, workflow QA and backup/restore 6.5. Migration history is an inventory, not a reproducible clean restore baseline. Missing auth FK on public.users deferred to account lifecycle review 2.2; no current orphans. Next active task 2.2 customer authentication and account security. Do not mark deferred gates complete.
+
+
+### 2026-12-12 — Task 2.2 SMTP deferral
+Dashboard screenshots confirm custom Auth SMTP disabled, mandatory email confirmation and anonymous sign-ins disabled, secure email change enabled, minimum password length 6, secure password change disabled, production reset redirect configured. Signup toggle and fourth redirect not verified. Owner approved deferring Auth SMTP and recovery testing because client Gmail access unavailable. Mandatory completion gate before turnover (2.2 outstanding, 5.8/6.4 verification); preserve existing Edge Function SMTP. No settings changed. Next align frontend password validation and assess secure password change compatibility before shared Auth settings changes.
+
+
+### 2026-12-12 — approved transition to Task 2.3
+Owner approved deferral of remaining 2.2 browser authentication tests to Phase 5 (5.8), SMTP/recovery and backend password settings to mandatory pre-turnover gates (6.4/6.9). Task 2.2 implementation reviewed, not fully complete. Active task 2.3 administrator authentication and authorization; verify internal RPC authorization, admin session and payment approval protections. No configuration changes.
+
+
+### 2026-12-12 — approved transition to 2.4
+Owner approved moving remaining 2.3 browser login/logout/revocation, live endpoint and signed URL tests to mandatory Phase 5 QA (5.2/5.8). Task 2.3 backend audit passed tested scope, not fully complete. Active task 2.4 court availability and booking engine. Preserve approved booking and manual GCash rules.
+
+
+### 2026-12-12 — booking overload correction activated
+Owner explicitly approved shared Supabase migration booking_overload_defaults. Preflight matched five original definitions and ACLs to staged recovery and migration scripts; apply returned success. Postcheck all ten signatures have zero defaults, anon/authenticated execute denied; service_role retained for recreated signatures, shorter submit_request remains denied. Both validator signatures returned 900 for three nonconsecutive hours (explicit false on longer). Rollback-only negative tests rejected duplicate, outside-hours, invalid hour, four slots and past dates. No frontend deployment or booking data changes. Task 2.4 remains active; next verify closures, advance limit, active holds and actual booking RPC workflows, including Admin View true; recovery script retained.
+
+
+### Task 2.4 — backend verification exit
+Rollback test maintenance_booking status rejects ordinary validator and permits explicit trusted Admin View true, returns 300. Deployed berry-manual-checkout shared requireBookingAccess source validates admin token, admin role, confirmed customer email and allowlist before passing flag; live HTTP/browser tests remain 2.11/5.7/5.8. Task 2.4 backend scope verified; no persistent changes. Proceed to 2.5 conflict prevention; actual concurrency remains outstanding, payment settlement 2.7, pricing 2.6. Inactive automatic payment hold path not exercised; automated payments deferred by approved scope. No claim of full end-to-end completion.
+
+
+### Task 2.5 exit / 2.6 entry
+Owner approved retaining simultaneous booking test as mandatory 5.4 QA; existing unique indexes and reciprocal triggers verified active, zero current booked/hold conflicts. Concurrency not certified. Active task 2.6 pricing and operating hours; owner-approved customizable hourly rate, initial 300, historical amounts preserved. Audit before changes.
+
+
+### Task 2.6 — approved shared database activation
+Owner explicitly approved four staged database updates with rate locked. Applied migration locked_configurable_pricing_and_operating_hours successfully to uxmhsigqahdsgianqlof. Postcheck rate 300, rate_editing_enabled false, hours 10–17, three validated guards and two quoted RPCs installed. No frontend promotion or automated payment activation. Next verify legacy compatibility and deploy compatible balance endpoint after recovery preparation; frontend build/browser verification remains blocked by Vercel quota. Keep variable rate locked until production compatibility and explicit rollout approval. Task 2.6 remains open.
+
+
+### Approved transition 2.6 → 2.7
+Owner approved advancing to 2.7 semi-automated GCash verification. Task 2.6 backend implementation verified within tested scope; final acceptance remains open. Mandatory Phase 5 QA: authenticated balance endpoint, stale quotes, walk-in and customer calendar browser tests, build verification. Rate stays locked at 300 until approved compatible production rollout. Active task 2.7: audit manual payment state transitions, proof ownership, amount matching, expiry and duplicate confirmation before changes.
+
+
+### 2026-12-12 — Approved transition 2.8 → 2.9
+Owner approved deferring independent simultaneous financial transaction testing to mandatory Phase 5.4 (also financial QA 5.5). Task 2.8 backend milestone exit accepted: sequential financial safeguards, administrator audit/ledger and customer/admin balance UI checks passed as recorded; full acceptance remains awaiting concurrency verification. Test isolated simultaneous spending and duplicate conversion, reconcile ledger and booking outcomes before turnover. Active task 2.9 rescheduling and cancellation rules; inspect existing server enforcement of ownership, 12-hour cutoff, atomic slot movement, availability and historical amounts before changes. No production changes.
+
+
+### Approved transition 2.9 → 2.10
+Owner authorized milestone advancement. 2.9 backend verified within recorded scope, cancellation source restored and prior cancellation/conversion tests credited. Full acceptance remains open: exact upcoming cutoff, held-slot rejection (tool blocked), authenticated HTTP/browser integration mandatory 5.1/5.4/5.5; Admin View maintenance mismatch investigate in 2.11. Active task 2.10 customer restrictions and account management; credit prior 2.8 tests and inspect remaining enforcement paths. No production changes.
+
+
+### Task 2.10 backend exit / 2.11 entry
+Owner authorized independent verification and advancement. Rollback-only actual quoted checkout RPC tests passed: banned GCash and balance denied, suspended GCash denied, frozen balance denied, expired suspension with frozen balance ordinary booking eligibility allowed. Prior 2.8 restriction/admin audit tests and 2.10 ACL/source audit credited. Full positive GCash checkout with freeze, restricted reschedule/conversion runtime and authenticated browser tests remain mandatory Phase 5. Backend milestone exit within tested scope; active 2.11 maintenance modes and Admin View authorization, investigate reschedule trigger mismatch. No persistent database changes or production promotion.
+
+
+### Owner-directed 2.10 completion gate
+Owner clarified that 2.10 must be completed before advancing. Restore 2.10 as active; 2.11 awaits verification. Preserve all verified evidence. Outstanding positive GCash checkout with frozen balance, restricted reschedule/conversion runtime and authenticated workflow verification must be resolved before advancement unless owner explicitly approves a revised gate.
+
+
+### 2.10 acceptance closure / 2.11 entry
+Owner confirmed corrected browser behavior after requested freeze/unfreeze retest (interpreted as passing both and GCash availability). Prior owner first four checks passed; rollback database acceptance tests passed. Fix ddd1c41 deployed to preview dpl_A4vpRCMcnQ71tQuGTGyjREVmdMB1, READY verified. Automatic deployment trigger cause unresolved; manual preview successful. 2.10 complete within acceptance scope; general Phase 5 regression remains. Active 2.11 maintenance modes and Admin View authorization. No production promotion. Test account cleanup after final retest not explicitly confirmed.
+
+### Approved transition 2.11 → 2.12
+Owner approved deferral of 2.11 remaining runtime, security, activation and browser acceptance to mandatory Phase 5.7/5.8 before turnover. Staged correction remains inactive; SQL ACL rollback test passed, behavioral tests outstanding. Active task 2.12 email automation and scheduled jobs.
+
+### 2.11 backend activation / 2.12 security remediation
+Owner requested completing 2.11 and correcting 2.12 defects. 2.11 rollback runtime tests passed approved maintenance movement, non-admin/unapproved/foreign/banned rejection, booked overlap, expired and actual upcoming under-12-hour rejection, operating hours, direct customer maintenance bypass rejection, full/login-only rejection and ordinary active path. Previously approved migration restricted_admin_view_rescheduling installed; reschedule-booking v10 ACTIVE, verify_jwt true, entrypoint/shared source exact match, live ACLs verified. Court left active. Backend implementation/verification complete within tested scope; 2.11 remains Awaiting verification for authenticated browser/HTTP workflow, exact cutoff equality and held-slot/concurrency QA. No frontend promotion. 2.12 remains In progress: staged booking email outbox, restricted worker, legacy sender retirement and cron cutover; rollback tests and 11 local mock tests passed. Activation requires explicit shared-backend approval and safe cutover; SMTP delivery remains mandatory. No advancement to 2.13 yet.
+
+### 2026-12-12 — 2.12 secure email activation
+Owner explicitly approved shared Supabase email cutover and verification. Preflight: no upcoming reminders, no pending/sending manual confirmations, one existing worker secret, two legacy pending payments dated July 2–3 with none in preceding hour; left all financial records unchanged. Applied migrations secure_booking_email_outbox and secure_booking_email_scheduler successfully. Deployed berry-send-booking-events v1 and notification-only finalize-booking v23; exact source matches staged proposals. Retired send-status-email v18, send-confirmation v25, send-reminders v19 using inert HTTP 410 stubs; source readback matched and actual unauthenticated requests returned 410 (request IDs 30607–30609). Worker without secret rejected 401 (30605); authorized empty-queue worker HTTP 200 (30612), accepted/uncertain/skipped/recordFailures all zero. New cron every minute active; old reminder cron inactive; first cron run succeeded and corresponding HTTP 200 (30611). Existing manual GCash confirmation v9 and its cron unchanged and active; reconciliation remains active and paddle launch inactive. Live ACL: authenticated queue read false, anon claim false, service update true. Post-activation rollback test passed actual authenticated rescheduling, booking price/reminder reset, event generation, duplicate no-op/claim suppression and customer queue-read denial. No test mail sent or fixture persisted; zero outbox rows afterward. Canonical GitHub sources synchronized: status 0856e10, confirmation f4ad70e, reminder d8f04e3, finalizer 7c1bd3c. Older frontend still calls retired status endpoint (harmless 410; notifications now generated from database); remove obsolete requests during functional cleanup. No production frontend promotion. Two identified email defects remediated at implementation and tested scope; independent concurrency, controlled actual SMTP/inbox delivery, failure recovery monitoring and browser integration remain mandatory. 2.12 awaiting verification, not fully complete; next controlled approved test-account delivery. 2.11 browser acceptance still outstanding. No 2.13 advancement yet.
+
+### Backend verification progress — email and existing Paddle Rentals
+2.12 live scheduler now 8/8 successful; no outbox rows. SMTP diagnostic endpoint is intentionally retired (v10), and approved non-admin test account has zero eligible upcoming paid slots; controlled real delivery still outstanding. No test mail sent or booking created. While frontend deployments deferred, inspected existing 2.13 implementation and ran rollback-only tests: unverified subscription denied, verified own subscription succeeds, duplicate rejected, foreign insert/read/delete denied, own unsubscribe succeeds, non-admin launch denied, admin premature launch denied; temporary test-only enabled flags allowed admin launch queue, excluded approved test account, rejected second launch. All rolled back; final public_enabled=false, booking_addon_enabled=false, campaign/delivery counts zero, launch cron inactive. Worker v9 source validates secret, explicit enable flag, campaign/readiness, atomic conditional claim, live subscription/verification and test-account exclusion, no automatic repeat after attempted SMTP. No live launch or feature expansion. 2.13 existing backend verified within this database scope; full browser/SMTP acceptance pending. 2.12 remains awaiting actual delivery; no formal phase advancement. Next combine controlled email delivery and 2.11 browser acceptance with next permitted preview milestone; obtain confirmation of a controlled inbox before sending a test email. No production changes.
+
+### Approved 2.12 QA deferral / 2.14 active
+Owner approved moving actual SMTP delivery and independent email concurrency verification to mandatory Phase 5.6 and 5.4/5.8, not waiving them. Existing 2.13 subscription backend rollback tests credited; browser and launch delivery remain deferred QA, actual rentals and launch inactive. Active 2.14 backend security and error handling, last Phase 2 task. Initial audit: all 29 public ordinary tables have RLS enabled; security advisor reports 8 intentional no-policy tables, pg_net extension placement warning, 1 intentional anonymous calendar definer, 16 authenticated definer warnings requiring function-by-function review, leaked-password protection disabled (Auth preturnover gate). Anonymous private table query failed permission denied is_admin, not a data disclosure; excess anonymous table-level grants remain defense-in-depth issue. Profile protected fields trigger inspected and retains restrictions. Calendar RPC returns only start_time/is_mine. Staged 2.14-anon-least-privilege.sql removes unnecessary anonymous private table reads/writes and public-table writes; rollback test passed, retaining public courts, closures, legacy booking slots, paddle catalog/settings and calendar RPC. Not applied. Next: review exact ACL recovery, compatibility and sensitive RPC authorization/legacy Edge endpoints before shared migration approval. No production change. Booking-slot privacy gate remains at compatible production release. Do not claim Phase 2 completed.
