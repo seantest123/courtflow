@@ -89,3 +89,7 @@ Owner explicitly approved four staged database updates with rate locked. Applied
 
 ### Task 2.6 — balance endpoint activation
 Legacy and current validators returned 900 for three nonconsecutive slots after migration. Owner approved shared pay-with-balance replacement. Preflight deployed v21 entrypoint matched recovery source and helper matched staged helper. Deployed v22 ACTIVE, source and helper readback exact, verify_jwt false unchanged (function authenticates bearer token). No frontend promotion or rate unlock. Runtime HTTP/authenticated booking QA outstanding; Vercel quota remains blocker. Next verify endpoint runtime and development build, then assess 2.6 exit with rate unlock deferred to approved production rollout.
+
+
+### Approved transition 2.6 → 2.7
+Owner approved advancing to 2.7 semi-automated GCash verification. Task 2.6 backend implementation verified within tested scope; final acceptance remains open. Mandatory Phase 5 QA: authenticated balance endpoint, stale quotes, walk-in and customer calendar browser tests, build verification. Rate stays locked at 300 until approved compatible production rollout. Active task 2.7: audit manual payment state transitions, proof ownership, amount matching, expiry and duplicate confirmation before changes.
