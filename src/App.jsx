@@ -781,6 +781,14 @@ function CustomerApp() {
   const [step, setStep] = useState("details");
   const [loggedIn, setLoggedIn] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const sessionIdentity = useRef({ id: null, generation: 0 });
+  function syncSessionIdentity(id) {
+    if (sessionIdentity.current.id !== id) {
+      sessionIdentity.current = { id, generation: sessionIdentity.current.generation + 1 };
+      setProfile({ name: "", email: "", phone: "", balance: 0, avatar_url: null });
+      setBookings([]);
+    }
+  }
   const [restriction,setRestriction]=useState(null);
   const [adminViewAuthorized,setAdminViewAuthorized]=useState(false);
   const [adminViewToken,setAdminViewToken]=useState(null);
@@ -882,6 +890,7 @@ function CustomerApp() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
+      syncSessionIdentity(data.session?.user.id ?? null);
       if (data.session) {
         setLoggedIn(true);
         setCurrentUserId(data.session.user.id);
@@ -889,6 +898,7 @@ function CustomerApp() {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncSessionIdentity(session?.user.id ?? null);
       if (session) {
         setLoggedIn(true);
         setCurrentUserId(session.user.id);
@@ -902,12 +912,14 @@ function CustomerApp() {
   }, []);
 
   async function reloadProfile() {
-    if (!currentUserId) return;
+    const identity = sessionIdentity.current;
+    if (!currentUserId || identity.id !== currentUserId) return;
     const { data, error } = await supabase
       .from("users")
       .select("name, email, phone, balance, avatar_url")
       .eq("id", currentUserId)
       .single();
+    if (sessionIdentity.current !== identity) return;
     if (data) setProfile(data);
     if (error) console.error("Could not load profile:", error.message);
   }
@@ -944,6 +956,8 @@ function CustomerApp() {
   }, [currentUserId]);
 
   async function loadMyBookings() {
+    const identity = sessionIdentity.current;
+    if (!currentUserId || identity.id !== currentUserId) return;
     const { data, error } = await supabase
       .from("booking_slots")
       .select("id, slot_date, start_time, end_time, price, status, bookings!inner(user_id)")
@@ -972,7 +986,7 @@ function CustomerApp() {
         hoursUntil,
       };
     });
-    setBookings(mapped);
+    if (sessionIdentity.current === identity) setBookings(mapped);
   }
 
   useEffect(() => {
