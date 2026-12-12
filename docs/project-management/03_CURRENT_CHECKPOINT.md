@@ -42,3 +42,7 @@ Created and read-back verified four targeted rollback scripts and recovery runbo
 
 ### Recovery metadata snapshot — 2026-12-12
 Read-only export committed and read-back verified under supabase/recovery/schema-2026-12-12: 137 constraints, 231 columns, 48 policies, 49 indexes, 5 triggers, 28 relation ACL/RLS records, 5 column ACLs, 27 default ACLs, 51 public function ACLs. Partial metadata inventory, not restorable backup. Next: securely archive function definitions after secret review, Edge Functions, verify Vercel rollback and private data export/restore. No database changes. Issue 5 remains paused.
+
+
+### Recovery function archive and deployment check
+All 51 public and 2 berry_private application function definitions archived and read-back verified. Worker verifier references Vault by name, no embedded secret value observed. Screening is not comprehensive. Vercel returned three READY production-target deployments from feature/admin-studio, all isRollbackCandidate=false; actual alias and safe recovery target not verified. No promotion or rollback. Prioritize secure manual data export and isolated restore over exhaustive inventory; Edge Function archive pending. Issue 5 paused.
