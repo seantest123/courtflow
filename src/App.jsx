@@ -490,40 +490,49 @@ function Avatar({ name, avatarUrl, size = 44 }) {
 // (account page, admin customer cards).
 function AvatarUploader({ name, avatarUrl, userId, onUploaded, emailVerified=false }) {
   const [uploading, setUploading] = useState(false);
+  const uploadLock=useRef(false),avatarMounted=useRef(false);
+  useEffect(()=>{avatarMounted.current=true;return()=>{avatarMounted.current=false;};},[]);
   const inputRef = useRef(null);
   const size = 84;
 
   async function handleFileChange(e) {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file || !userId) return;
-    if (!file.type.startsWith("image/")) {
+    if (!file || !userId||!emailVerified||uploadLock.current||!avatarMounted.current) return;
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
       alert("Please choose an image file (JPG, PNG, or WEBP).");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
+    if (!file.size||file.size > 5 * 1024 * 1024) {
       alert("Image must be smaller than 5MB.");
       return;
     }
-    setUploading(true);
+    uploadLock.current=true;setUploading(true);
     try {
+      const {data:sessionData}=await supabase.auth.getSession();
+      if(!avatarMounted.current||sessionData?.session?.user.id!==userId||!sessionData.session.access_token)throw Error("Session changed");
+      const {data:verified,error:verificationError}=await supabase.rpc("berry_my_email_verified");
+      if(!avatarMounted.current||verificationError||verified!==true)throw Error("Email verification unavailable");
       // Fixed key per user (not timestamped) — combined with upsert:true this
       // makes every re-upload replace the same storage object rather than
       // creating a new file, and it's what the RLS policy path-check expects.
       const path = `${userId}`;
       const { error: uploadError } = await supabase.storage.from("avatars").upload(path, file, { upsert: true, cacheControl: "3600", contentType: file.type });
       if (uploadError) throw uploadError;
+      if(!avatarMounted.current)return;
+      const {data:currentSession}=await supabase.auth.getSession();
+      if(!avatarMounted.current||currentSession?.session?.user.id!==userId)throw Error("Session changed");
       const { data: publicUrlData } = supabase.storage.from("avatars").getPublicUrl(path);
       // Cache-bust so the browser doesn't keep showing the old cached image
       // at the same URL after an overwrite.
       const freshUrl = `${publicUrlData.publicUrl}?v=${Date.now()}`;
-      const { error: updateError } = await supabase.from("users").update({ avatar_url: freshUrl }).eq("id", userId);
-      if (updateError) throw updateError;
-      await onUploaded();
+      const { data:updated,error: updateError } = await supabase.from("users").update({ avatar_url: freshUrl }).eq("id", userId).select("id,avatar_url").maybeSingle();
+      if (updateError||updated?.id!==userId||updated.avatar_url!==freshUrl) throw Error("Update unconfirmed");
+      if(avatarMounted.current&&await onUploaded()!==true&&avatarMounted.current)alert("Profile photo saved. Refresh your profile to see the change.");
     } catch (err) {
-      alert("Profile photo change could not be confirmed. Refresh your profile before trying again.");
+      if(avatarMounted.current)alert("Profile photo change could not be confirmed. Refresh your profile before trying again.");
     } finally {
-      setUploading(false);
+      uploadLock.current=false;if(avatarMounted.current)setUploading(false);
     }
   }
 
@@ -974,6 +983,7 @@ function CustomerApp() {
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotError, setForgotError] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotSentEmail,setForgotSentEmail]=useState("");
 
   const [memberFirstName, setMemberFirstName] = useState("");
   const [memberLastName, setMemberLastName] = useState("");
@@ -1273,16 +1283,19 @@ function CustomerApp() {
 
   async function handleForgotPassword(e) {
     e.preventDefault();
-    setForgotError("");
+    if(authActionLock.current)return;
+    const requestedEmail=forgotEmail.trim();
+    if(requestedEmail.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedEmail)){setForgotError("Enter a valid email address.");return;}
+    authActionLock.current=true;setForgotError("");
     setForgotLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
+      const { error } = await supabase.auth.resetPasswordForEmail(requestedEmail, {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) { setForgotError("Unable to request a reset link. Please try again."); return; }
-      setForgotSent(true);
+      setForgotSentEmail(requestedEmail);setForgotSent(true);
     } catch { setForgotError("Unable to request a reset link. Please try again."); }
-    finally { setForgotLoading(false); }
+    finally { authActionLock.current=false;setForgotLoading(false); }
   }
 
   async function approvedTestEmail(email) {
@@ -2565,7 +2578,7 @@ function CustomerApp() {
               forgotSent ? (
                 <div>
                   <p style={{ fontSize: 13, color: COLORS.text, marginBottom: 16 }}>
-                    If an account exists for {forgotEmail}, a password reset link has been sent.
+                    If an account exists for {forgotSentEmail}, a password reset link has been sent.
                   </p>
                   <button
                     className="cf-btn"
@@ -2893,8 +2906,21 @@ function ProfileRestrictionStatus({restriction}){
 
 function NotificationPreferences({userId,emailVerified=false,onVerify}) {
  const [enabled,setEnabled]=useState(null),[saved,setSaved]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
- useEffect(()=>{let active=true;setEnabled(null);setSaved(null);setNotice("");supabase.from("berry_notification_preferences").select("booking_reminders").eq("user_id",userId).maybeSingle().then(({data,error})=>{if(!active)return;if(error){setNotice("Unable to load preferences. Refresh to try again.");return;}const value=data?.booking_reminders===true;setEnabled(value);setSaved(value);});return()=>{active=false;};},[userId]);
- async function save(){if(busy||enabled===null)return;setBusy(true);setNotice("");try{const {data,error}=await supabase.from("berry_notification_preferences").upsert({user_id:userId,booking_reminders:enabled}).select("booking_reminders").single();if(error||data?.booking_reminders!==enabled)throw Error("Save failed");setSaved(enabled);setNotice("Preferences saved.");}catch{setNotice("Could not save preferences. Please try again.");}finally{setBusy(false);}}
+ const lock=useRef(false),mounted=useRef(false);
+ useEffect(()=>{mounted.current=true;setEnabled(null);setSaved(null);setNotice("");async function load(){try{const {data,error}=await supabase.from("berry_notification_preferences").select("booking_reminders").eq("user_id",userId).maybeSingle();if(!mounted.current)return;if(error||(data&&typeof data.booking_reminders!=="boolean"))throw Error("Unavailable");const value=data?.booking_reminders===true;setEnabled(value);setSaved(value);}catch{if(mounted.current)setNotice("Unable to load preferences. Refresh to try again.");}}load();return()=>{mounted.current=false;};},[userId]);
+ async function save(){
+  if(lock.current||!mounted.current||!emailVerified||typeof enabled!=="boolean"||enabled===saved)return;
+  lock.current=true;setBusy(true);setNotice("");
+  try{
+   const {data:sessionData}=await supabase.auth.getSession();
+   if(!mounted.current||sessionData?.session?.user.id!==userId||!sessionData.session.access_token)throw Error("Session changed");
+   const {data,error}=await supabase.from("berry_notification_preferences").upsert({user_id:userId,booking_reminders:enabled}).select("user_id,booking_reminders").single();
+   if(!mounted.current)return;
+   if(error||data?.user_id!==userId||data.booking_reminders!==enabled)throw Error("Save failed");
+   setSaved(enabled);setNotice("Preferences saved.");
+  }catch{if(mounted.current){setEnabled(null);setSaved(null);setNotice("Preference change could not be confirmed. Refresh your account before retrying.");}}
+  finally{lock.current=false;if(mounted.current)setBusy(false);}
+ }
  return <section className="berry-notification-compact"><div><h3>Email notifications</h3><p>{emailVerified?"Booking reminder · about 1 hour before":"Verify email to unlock reminders"}</p></div><label className="berry-notification-toggle"><input type="checkbox" checked={emailVerified&&enabled===true} disabled={!emailVerified||busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}}/><span>{enabled?"On":"Off"}</span></label>{!emailVerified&&<button className="cf-btn berry-verify-small" onClick={onVerify}>Verify</button>}{emailVerified&&enabled!==saved&&<button className="cf-btn" disabled={busy||enabled===null} onClick={save}>{busy?"Saving…":"Save"}</button>}{notice&&<small role="status">{notice}</small>}</section>;
 }
 
@@ -4556,10 +4582,11 @@ function ResetPassword() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const resetLock=useRef(false);
 
   async function handleReset(e) {
     e.preventDefault();
-    if(loading)return;
+    if(resetLock.current||done)return;
     setError("");
     if (password.length < MIN_NEW_PASSWORD_LENGTH) {
       setError(NEW_PASSWORD_ERROR);
@@ -4569,13 +4596,14 @@ function ResetPassword() {
       setError("Passwords do not match.");
       return;
     }
-    setLoading(true);
+    resetLock.current=true;setLoading(true);
     try {
-      const { error: updateErr } = await supabase.auth.updateUser({ password });
+      const {data,error: updateErr } = await supabase.auth.updateUser({ password });
       if (updateErr) { setError(authFailureMessage(updateErr,"reset")); return; }
+      if(!data?.user?.id){setError("Password update could not be confirmed. Request a new reset link if needed.");return;}
       setPassword("");setConfirmPassword("");setDone(true);
     } catch { setError("Unable to update your password. Request a new reset link if necessary."); }
-    finally { setLoading(false); }
+    finally { resetLock.current=false;setLoading(false); }
   }
 
   return (
