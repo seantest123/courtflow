@@ -89,3 +89,7 @@ Commit 2dffc22c6c24c11c1919d1d63b1d579a5c8cd65d adds session identity guard for 
 
 ### Task 2.2 — customer authorization tests
 Rollback-only SQL under authenticated non-admin identity: zero other profiles, bookings, ledger rows visible; direct own balance increase and is_admin escalation blocked. No persistent changes. Booking-slot public privacy gate remains deferred as documented. Next manual Auth configuration review and browser login/logout/account-switch/password recovery checks; connector does not expose Auth configuration or interactive browser. Task remains active.
+
+
+### 2026-12-12 — Task 2.2 SMTP deferral
+Dashboard screenshots confirm custom Auth SMTP disabled, mandatory email confirmation and anonymous sign-ins disabled, secure email change enabled, minimum password length 6, secure password change disabled, production reset redirect configured. Signup toggle and fourth redirect not verified. Owner approved deferring Auth SMTP and recovery testing because client Gmail access unavailable. Mandatory completion gate before turnover (2.2 outstanding, 5.8/6.4 verification); preserve existing Edge Function SMTP. No settings changed. Next align frontend password validation and assess secure password change compatibility before shared Auth settings changes.
