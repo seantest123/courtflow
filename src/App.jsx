@@ -4601,6 +4601,10 @@ function PaymentVerification({customers,courtId}) {
   const [verified,setVerified]=useState(false);
   const [reason,setReason]=useState("");
   const lock=useRef(false);
+  const [reviewUncertain,setReviewUncertain]=useState(false);
+  const [receiptUntil,setReceiptUntil]=useState(0);
+  const [clock,setClock]=useState(Date.now());
+  useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[]);
   async function api(body) {
     const {data,error}=await supabaseAdmin.functions.invoke("berry-review-manual-payment",{body});
     if(error||data?.success!==true)throw new Error("Request unsuccessful");
@@ -4608,26 +4612,26 @@ function PaymentVerification({customers,courtId}) {
   }
   async function load(){
     setLoading(true);setError("");setSelected(null);setReceipt("");setVerified(false);setAmount("");setReason("");
-    try{const data=await api({action:"list"});setRows(data.payments||[]);}
+    try{const data=await api({action:"list"});if(!Array.isArray(data.payments))throw Error("Queue unavailable");setRows(data.payments);setReviewUncertain(false);}
     catch{setRows([]);setError("Unable to load payments. Please refresh.");}
     finally{setLoading(false);}
   }
   useEffect(()=>{load();},[]);
   async function open(row){
-    if(lock.current)return;lock.current=true;setBusy(true);setError("");setNotice("");setSelected(row.id);setReceipt("");setAmount("");setVerified(false);setReason("");
-    try{const data=await api({action:"receipt",paymentId:row.id});setReceipt(data.receiptUrl);}
+    if(lock.current||reviewUncertain||loading)return;lock.current=true;setBusy(true);setError("");setNotice("");setSelected(row.id);setReceipt("");setAmount("");setVerified(false);setReason("");
+    try{const requestedAt=Date.now();const data=await api({action:"receipt",paymentId:row.id});if(typeof data.receiptUrl!=="string"||!data.receiptUrl)throw Error("Receipt unavailable");setReceipt(data.receiptUrl);setReceiptUntil(requestedAt+295000);setClock(Date.now());}
     catch{setError("Unable to display receipt. Reopen the payment to retry.");}
     finally{lock.current=false;setBusy(false);}
   }
   async function review(row,confirm){
-    if(lock.current)return;
-    if(confirm&&(!verified||!amount||Number(amount)!==Number(row.amount)||!receipt))return;
+    if(lock.current||reviewUncertain||loading||row.id!==selected||row.status!=="awaiting_verification")return;
+    if(confirm&&(!verified||!amount||Number(amount)!==Number(row.amount)||!receipt||Date.now()>=receiptUntil))return;
     if(!confirm&&(reason.trim().length<3||!window.confirm("Reject this payment and release the reserved slots? Only proceed if funds were not received.")))return;
     lock.current=true;setBusy(true);setError("");setNotice("");
     try{
       await api(confirm?{action:"confirm",paymentId:row.id,receivedAmount:Number(amount),fundsVerified:true}:{action:"reject",paymentId:row.id,reason:reason.trim()});
       await load();setNotice(confirm?"Payment verified and booking confirmed.":"Payment rejected and reserved slots released.");
-    }catch{setError("Review could not be confirmed. Refresh before retrying.");setVerified(false);}
+    }catch{setReviewUncertain(true);setError("Review could not be confirmed. Close this review and refresh the queue before retrying.");setVerified(false);setReceipt("");}
     finally{lock.current=false;setBusy(false);}
   }
   const money=n=>Number(n).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
@@ -4637,7 +4641,7 @@ function PaymentVerification({customers,courtId}) {
   const dateLabel=d=>new Date(d+"T12:00:00+08:00").toLocaleDateString("en-PH",{timeZone:"Asia/Manila",weekday:"short",month:"short",day:"numeric",year:"numeric"});
   const panel={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,minWidth:0,overflowWrap:"anywhere"};
   const primary={background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8,fontWeight:600};
-  const canConfirm=!!row&&!busy&&!!receipt&&verified&&!!amount&&Number(amount)===Number(row.amount);
+  const canConfirm=!!row&&!busy&&!loading&&!reviewUncertain&&!!receipt&&clock<receiptUntil&&verified&&!!amount&&Number(amount)===Number(row.amount);
   return <section style={{minWidth:0,color:COLORS.text}}>
     <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 8px"}}>Payment verification</h2><p style={{fontSize:13,color:COLORS.muted,margin:0}}>Verify actual funds received before confirming a booking.</p></div><button className="cf-btn" style={primary} disabled={busy||loading} onClick={()=>{setNotice("");load();}}>Refresh queue</button></div>
     <div style={{...panel,background:rows.length?"#f5e7ce":"#fff",margin:"18px 0"}}><strong>{loading?"Loading queue…":error&&!rows.length?"Queue unavailable":rows.length+(rows.length===100?"+":"")+" awaiting verification"}</strong></div>
@@ -4645,18 +4649,18 @@ function PaymentVerification({customers,courtId}) {
     {notice&&<p role="status">{notice}</p>}
     {!loading&&!error&&rows.length===0&&<div style={{...panel,textAlign:"center",padding:"48px 20px"}}><div style={{margin:"0 auto 16px",width:48,height:48,borderRadius:"50%",background:COLORS.pineLight,color:COLORS.pine,display:"grid",placeItems:"center"}}><Check size={24}/></div><h3 style={{margin:"0 0 8px"}}>You’re all caught up</h3><p style={{color:COLORS.muted,margin:0}}>New payment submissions will appear here when customers upload their receipts.</p></div>}
     {!loading&&(rows.length>0||error)&&<div>
-      <aside style={panel} aria-label="Pending payments"><h3 style={{marginTop:0}}>Pending review</h3>{!rows.length&&!error&&<p className="berry-help">No payments awaiting verification.</p>}{rows.map(p=><button key={p.id} type="button" className="cf-btn" disabled={busy} aria-pressed={selected===p.id} onClick={()=>open(p)} style={{display:"block",width:"100%",textAlign:"left",padding:12,marginBottom:8,borderRadius:8,background:selected===p.id?COLORS.pineLight:COLORS.ivory,color:COLORS.onyx,border:"1px solid "+COLORS.border}}><strong>{customer(p)?.name||"Customer"}</strong><div style={{marginTop:5}}>{money(p.amount)} · {p.payment_details?.label||"Manual payment"}</div><small>{dateLabel(p.slot_date)}</small></button>)}</aside>
+      <aside style={panel} aria-label="Pending payments"><h3 style={{marginTop:0}}>Pending review</h3>{!rows.length&&!error&&<p className="berry-help">No payments awaiting verification.</p>}{rows.map(p=><button key={p.id} type="button" className="cf-btn" disabled={busy||reviewUncertain} aria-pressed={selected===p.id} onClick={()=>open(p)} style={{display:"block",width:"100%",textAlign:"left",padding:12,marginBottom:8,borderRadius:8,background:selected===p.id?COLORS.pineLight:COLORS.ivory,color:COLORS.onyx,border:"1px solid "+COLORS.border}}><strong>{customer(p)?.name||"Customer"}</strong><div style={{marginTop:5}}>{money(p.amount)} · {p.payment_details?.label||"Manual payment"}</div><small>{dateLabel(p.slot_date)}</small></button>)}</aside>
       {row&&<StudioModal title="Review payment" wide busy={busy} onClose={()=>{if(lock.current)return;if((amount||verified||reason)&&!window.confirm("Discard unsaved review details?"))return;setSelected(null);setReceipt("");setAmount("");setVerified(false);setReason("");setError("");}}>{error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
         <div className="berry-hub-heading"><div><h3 style={{margin:"0 0 6px"}}>{customer(row)?.name||"Customer"}</h3><small>{customer(row)?.email||""} {customer(row)?.phone||""}</small></div><strong style={{fontSize:22}}>{money(row.amount)}</strong></div>
         <div className="berry-payment-detail">
-          <div><h4>Submitted receipt</h4>{receipt?<a href={receipt} target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center"}}><img src={receipt} alt="Submitted payment receipt" style={{width:"100%",maxHeight:420,objectFit:"contain",background:COLORS.ivory,borderRadius:8}}/><span>Open full receipt</span></a>:<p>{busy?"Loading receipt…":"Receipt unavailable"}</p>}<button className="cf-btn" disabled={busy} style={{...primary,marginTop:12}} onClick={()=>open(row)}>Reload receipt</button></div>
+          <div><h4>Submitted receipt</h4>{receipt&&clock<receiptUntil?<a href={receipt} target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center"}}><img src={receipt} alt="Submitted payment receipt" style={{width:"100%",maxHeight:420,objectFit:"contain",background:COLORS.ivory,borderRadius:8}}/><span>Open full receipt</span></a>:<p>{busy?"Loading receipt…":"Receipt unavailable"}</p>}<button className="cf-btn" disabled={busy||reviewUncertain} style={{...primary,marginTop:12}} onClick={()=>open(row)}>Reload receipt</button></div>
           <div><h4>Reservation details</h4><p>{row.court_id===courtId?"Court 1":"Court reference: "+row.court_id} · {dateLabel(row.slot_date)}</p><p>{(row.hours||[]).map(h=>hour(h)+" – "+hour(h+1)).join(", ")}</p><p>Method: {row.payment_details?.label||"Manual payment"}</p><p>Reference: {row.transaction_reference}</p><p style={{fontSize:12}}>Submitted: {new Date(row.submitted_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} (PHT)</p><details style={{fontSize:12,marginBottom:16}}><summary>Technical references</summary><p>Reservation: {row.id}</p><p>Customer: {row.user_id}</p></details>
           <div style={{background:COLORS.ivory,padding:12,borderRadius:8,marginBottom:12}}>Expected total <strong style={{float:"right"}}>{money(row.amount)}</strong></div>
           <label className="cf-label">Actual amount received (PHP)<input className="cf-input" type="number" min="0" step="0.01" value={amount} disabled={busy} onChange={e=>{setAmount(e.target.value);setVerified(false);}}/></label>
           {amount&&Number(amount)!==Number(row.amount)&&<p role="status" style={{color:COLORS.danger,fontSize:12}}>Amount must match the expected total.</p>}
           <label style={{display:"flex",gap:8,alignItems:"flex-start",margin:"14px 0",fontSize:13}}><input type="checkbox" checked={verified} disabled={busy} onChange={e=>setVerified(e.target.checked)}/>I checked the receiving account and verified that the funds were received.</label>
           <button className="cf-btn" disabled={!canConfirm} style={{...primary,width:"100%",opacity:canConfirm?1:0.45}} onClick={()=>review(row,true)}>Confirm payment &amp; booking</button>
-          <details style={{marginTop:20}}><summary style={{color:COLORS.danger,cursor:"pointer"}}>Reject payment</summary><label className="cf-label" style={{marginTop:10}}>Rejection reason<textarea className="cf-input" style={{height:90,padding:10}} maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label><button className="cf-btn" disabled={busy||reason.trim().length<3} onClick={()=>review(row,false)} style={{color:COLORS.danger,padding:10,background:COLORS.dangerBg,borderRadius:8}}>Reject payment &amp; release slots</button></details>
+          <details style={{marginTop:20}}><summary style={{color:COLORS.danger,cursor:"pointer"}}>Reject payment</summary><label className="cf-label" style={{marginTop:10}}>Rejection reason<textarea className="cf-input" style={{height:90,padding:10}} maxLength={1000} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)}/></label><button className="cf-btn" disabled={busy||reviewUncertain||reason.trim().length<3} onClick={()=>review(row,false)} style={{color:COLORS.danger,padding:10,background:COLORS.dangerBg,borderRadius:8}}>Reject payment &amp; release slots</button></details>
           </div>
         </div>
       </StudioModal>}
