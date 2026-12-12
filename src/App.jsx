@@ -781,32 +781,52 @@ function ActiveReservations({showEmpty=false,onAvailabilityChanged,autoOpen=fals
 function PaddleLaunchSubscription({userId,onLogin,onAccount}) {
   const [state,setState]=useState({owner:null,ready:false,subscribed:false,verified:false,error:""});
   const [busy,setBusy]=useState(false);
+  const lock=useRef(false),request=useRef(0),mounted=useRef(false);
+  async function refreshSubscription(){
+    if(!userId||!mounted.current)return null;
+    const version=++request.current;
+    const current=()=>mounted.current&&version===request.current;
+    try{
+      const [sub,verification]=await Promise.all([
+        supabase.from("berry_paddle_launch_subscriptions").select("user_id").eq("user_id",userId).maybeSingle(),
+        supabase.rpc("berry_my_email_verified")
+      ]);
+      if(sub.error||verification.error||(sub.data&&sub.data.user_id!==userId)||typeof verification.data!=="boolean")throw Error("Status unavailable");
+      if(!current())return null;
+      const next={owner:userId,ready:true,subscribed:!!sub.data,verified:verification.data,error:""};
+      setState(next);return next;
+    }catch{
+      if(current())setState({owner:userId,ready:false,subscribed:false,verified:false,error:"Notifications are temporarily unavailable. Refresh notification status."});
+      return null;
+    }
+  }
   useEffect(()=>{
-    let active=true;
+    mounted.current=true;
     setState({owner:userId,ready:false,subscribed:false,verified:false,error:""});
-    if(userId) Promise.all([
-      supabase.from("berry_paddle_launch_subscriptions").select("user_id").eq("user_id",userId).maybeSingle(),
-      supabase.rpc("berry_my_email_verified")
-    ]).then(([sub,verification])=>{
-      if(active)setState({owner:userId,ready:!sub.error&&!verification.error,subscribed:!!sub.data,verified:verification.data===true,error:sub.error||verification.error?"Notifications are temporarily unavailable. Please try again later.":""});
-    }).catch(()=>{if(active)setState({owner:userId,ready:false,subscribed:false,verified:false,error:"Notifications are temporarily unavailable."});});
-    return()=>{active=false;};
+    refreshSubscription();
+    const focus=()=>{if(!lock.current)refreshSubscription();};
+    window.addEventListener("focus",focus);
+    return()=>{mounted.current=false;++request.current;window.removeEventListener("focus",focus);};
   },[userId]);
   async function changeSubscription(){
-    if(!userId||busy||!state.ready||state.owner!==userId)return;
-    setBusy(true);
+    if(!userId||lock.current||!state.ready||state.owner!==userId||(!state.subscribed&&!state.verified))return;
+    const desired=!state.subscribed;
+    lock.current=true;setBusy(true);++request.current;
     try{
-      const result=state.subscribed
-        ?await supabase.from("berry_paddle_launch_subscriptions").delete().eq("user_id",userId)
-        :await supabase.from("berry_paddle_launch_subscriptions").insert({user_id:userId});
-      if(result.error&&!(result.error.code==="23505"&&!state.subscribed))throw result.error;
-      setState(prev=>prev.owner===userId?{...prev,subscribed:!state.subscribed,error:""}:prev);
-    }catch{setState(prev=>prev.owner===userId?{...prev,error:"Could not update your subscription. Please try again."}:prev);}
-    finally{setBusy(false);}
+      const result=desired
+        ?await supabase.from("berry_paddle_launch_subscriptions").insert({user_id:userId})
+        :await supabase.from("berry_paddle_launch_subscriptions").delete().eq("user_id",userId);
+      if(result.error&&!(result.error.code==="23505"&&desired))throw result.error;
+      const actual=await refreshSubscription();
+      if(!actual||actual.subscribed!==desired)throw Error("Change unconfirmed");
+    }catch{
+      const actual=await refreshSubscription();
+      if(mounted.current&&actual&&actual.subscribed!==desired)setState(prev=>({...prev,error:"Subscription change could not be confirmed. Review your current status before retrying."}));
+    }finally{lock.current=false;if(mounted.current)setBusy(false);}
   }
   return <div className="berry-launch-subscription" aria-live="polite"><div className="berry-editorial-notify-heading"><Bell size={22} aria-hidden="true"/><strong>Get notified when we launch!</strong></div><div className="berry-editorial-notify-actions">
     {!userId?<><p>Get an email when paddle rentals launch.</p><button type="button" className="cf-btn" onClick={onLogin}>Log in to get notified</button></>:
-      state.owner!==userId||!state.ready?<p>{state.owner===userId&&state.error?state.error:"Checking notification status…"}</p>:
+      state.owner!==userId||!state.ready?<><p>{state.owner===userId&&state.error?state.error:"Checking notification status…"}</p>{state.error&&<button type="button" className="cf-btn" disabled={busy} onClick={refreshSubscription}>Refresh notification status</button>}</>:
       state.subscribed?<><p>You're on the list!</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>Unsubscribe</button></>:
       !state.verified?<><p>Verify your email to get launch updates.</p><button type="button" className="cf-btn" onClick={onAccount}>Verify email</button></>:
       <><p>Get a one-time email when paddle rentals launch.</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>{busy?"Saving…":"Notify me"}</button></>}
@@ -823,7 +843,7 @@ function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized}
       <span className="berry-editorial-kicker" style={{background:"transparent",padding:0,display:"inline-flex",alignItems:"center",gap:"clamp(14px,2vw,32px)"}}><span>THE BERRY SMASH</span><span aria-hidden="true" style={{fontSize:"20px",lineHeight:1}}>•</span><span>EQUIPMENTS</span></span>
       <h1>Paddle Rentals<br/><em>Coming Soon</em></h1>
       <p className="berry-editorial-intro">{settings?.coming_soon_message||"You’ll soon be able to add paddles to your court booking, making it easier to gear up and play without bringing your own."}</p>
-      {!adminViewAuthorized&&<PaddleLaunchSubscription userId={userId} onLogin={onLogin} onAccount={onAccount}/>}
+      {!adminViewAuthorized&&<PaddleLaunchSubscription key={userId||"guest"} userId={userId} onLogin={onLogin} onAccount={onAccount}/>}
     </section>
     <figure className="berry-editorial-art"><img src="/paddle-rentals-editorial-hd.webp" alt="Sage and cream pickleball paddles with a pickleball"/></figure>
   </main>;
@@ -3342,55 +3362,61 @@ function StudioModal({title,busy=false,onClose,children,wide=false}){
 
 function PaddleLaunchCampaignAdmin({settings}){
  const [status,setStatus]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
- const lock=useRef(false);
+ const lock=useRef(false),request=useRef(0);
+ const [loading,setLoading]=useState(true);
  async function load(){
+  const version=++request.current;setLoading(true);
   try{
    const campaign=await supabaseAdmin.from("berry_paddle_launch_campaign").select("confirmed_at").eq("id",1).maybeSingle();
    if(campaign.error)throw campaign.error;
    const states=["queued","sending","sent","skipped","review"];
    const counts=await Promise.all(states.map(state=>supabaseAdmin.from("berry_paddle_launch_delivery").select("user_id",{count:"exact",head:true}).eq("status",state)));
-   if(counts.some(c=>c.error))throw Error("Delivery status unavailable");
-   setStatus({campaign:campaign.data,counts:Object.fromEntries(states.map((state,i)=>[state,counts[i].count||0]))});
-  }catch{setStatus(null);setNotice("Launch notification status is unavailable.");}
+   if(counts.some(c=>c.error||!Number.isSafeInteger(c.count)||c.count<0))throw Error("Delivery status unavailable");
+   if(version!==request.current)return false;
+   setStatus({campaign:campaign.data,counts:Object.fromEntries(states.map((state,i)=>[state,counts[i].count]))});return true;
+  }catch{if(version===request.current){setStatus(null);setNotice("Launch notification status is unavailable.");}return false;}
+  finally{if(version===request.current)setLoading(false);}
  }
- useEffect(()=>{load();},[]);
+ useEffect(()=>{load();return()=>{++request.current;};},[]);
  const ready=!!settings?.public_enabled&&!!settings?.booking_addon_enabled;
  async function confirmLaunch(){
-  if(lock.current||!ready||!status||status.campaign)return;
+  if(lock.current||loading||!ready||!status||status.campaign)return;
   if(!window.confirm("Confirm the official paddle rental launch? This queues a one-time announcement to eligible subscribers. This action cannot be repeated."))return;
   lock.current=true;setBusy(true);setNotice("");
   try{
    const {data,error}=await supabaseAdmin.rpc("berry_confirm_paddle_launch");
-   if(error)throw error;
+   if(error||!Number.isSafeInteger(data)||data<0)throw Error("Launch result unavailable");
    setNotice(data+" announcement(s) queued. Delivery depends on the configured email worker.");
   }catch{setNotice("Launch could not be confirmed. Refresh the status before trying again.");}
   finally{await load();setBusy(false);lock.current=false;}
  }
  return <section className="berry-rental-admin-catalog">
-  <div className="berry-rental-catalog-head"><div><h3>Launch announcement</h3><p>One-time email to eligible subscribers</p></div><button type="button" className="cf-btn" disabled={busy} onClick={load}>Refresh status</button></div>
+  <div className="berry-rental-catalog-head"><div><h3>Launch announcement</h3><p>One-time email to eligible subscribers</p></div><button type="button" className="cf-btn" disabled={busy||loading} onClick={load}>Refresh status</button></div>
   <p>{status?.campaign?"Launch confirmed.":!ready?"Publish the catalog and enable rental checkout before confirming the announcement.":"Ready for administrator confirmation."}</p>
   {status&&<div style={{display:"flex",flexWrap:"wrap",gap:16,margin:"12px 0"}}>{[["queued","Queued"],["sending","Sending"],["sent","Sent"],["skipped","Skipped"],["review","Needs review"]].map(([key,label])=><div key={key}><small>{label}</small><div><strong>{status.counts[key]}</strong></div></div>)}</div>}
-  <button type="button" className="cf-btn" disabled={busy||!ready||!status||!!status.campaign} onClick={confirmLaunch}>{busy?"Confirming…":status?.campaign?"Launch already confirmed":"Confirm launch announcement"}</button>
+  <button type="button" className="cf-btn" disabled={busy||loading||!ready||!status||!!status.campaign} onClick={confirmLaunch}>{busy?"Confirming…":status?.campaign?"Launch already confirmed":"Confirm launch announcement"}</button>
   {notice&&<p role="status">{notice}</p>}
  </section>;
 }
 
 function PaddleLaunchSubscribersAdmin(){
  const [result,setResult]=useState({count:null,rows:[],error:""}),[busy,setBusy]=useState(false);
+ const request=useRef(0);
  async function load(){
-  setBusy(true);
+  const version=++request.current;setBusy(true);
   try{
    const {data,error,count}=await supabaseAdmin.from("berry_paddle_launch_subscriptions").select("user_id,subscribed_at",{count:"exact"}).order("subscribed_at",{ascending:false}).limit(50);
-   if(error)throw error;
-   const ids=(data||[]).map(r=>r.user_id);
+   if(error||!Array.isArray(data)||!Number.isSafeInteger(count)||count<0||data.length!==Math.min(count,50))throw Error("Incomplete subscriber list");
+   const ids=data.map(r=>r.user_id);
+   if(new Set(ids).size!==ids.length||ids.some(id=>!id))throw Error("Invalid subscribers");
    const profiles=ids.length?await supabaseAdmin.from("users").select("id,name,email").in("id",ids):{data:[]};
    if(profiles.error)throw profiles.error;
    const byId=new Map((profiles.data||[]).map(p=>[p.id,p]));
-   setResult({count,rows:(data||[]).map(r=>({...r,profile:byId.get(r.user_id)})),error:""});
-  }catch{setResult({count:null,rows:[],error:"Subscriber information is temporarily unavailable."});}
-  finally{setBusy(false);}
+   if(version===request.current)setResult({count,rows:data.map(r=>({...r,profile:byId.get(r.user_id)})),error:""});
+  }catch{if(version===request.current)setResult({count:null,rows:[],error:"Subscriber information is temporarily unavailable."});}
+  finally{if(version===request.current)setBusy(false);}
  }
- useEffect(()=>{load();},[]);
+ useEffect(()=>{load();return()=>{++request.current;};},[]);
  return <section className="berry-rental-admin-catalog">
   <div className="berry-rental-catalog-head"><div><h3>Launch subscribers</h3><p>{result.count===null?"Account-based launch notifications":result.count+" subscribed customers"}</p></div><button type="button" className="cf-btn" disabled={busy} onClick={load}>{busy?"Loading…":"Refresh"}</button></div>
   {result.error?<p role="alert">{result.error}</p>:result.count===0?<div className="berry-rental-empty">No subscribers yet.</div>:result.rows.length>0?<div style={{overflowX:"auto"}}><table style={{width:"100%",textAlign:"left",borderCollapse:"collapse"}}><thead><tr><th>Customer</th><th>Account email</th><th>Subscribed</th></tr></thead><tbody>{result.rows.map(r=><tr key={r.user_id}><td style={{padding:"10px 8px"}}>{r.profile?.name||"Customer"}</td><td style={{padding:"10px 8px"}}>{r.profile?.email||"Unavailable"}</td><td style={{padding:"10px 8px"}}>{new Date(r.subscribed_at).toLocaleDateString("en-PH",{timeZone:"Asia/Manila"})}</td></tr>)}</tbody></table>{result.count>50&&<p>Showing the latest 50 subscribers.</p>}</div>:null}
