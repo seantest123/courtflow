@@ -2931,7 +2931,7 @@ function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId,onC
     <section style={panel}><div className="berry-hub-heading" style={{marginBottom:18}}><div><h3 style={{margin:"0 0 4px"}}>Customer directory</h3><small style={{color:COLORS.muted}}>{filtered.length} matching records</small></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input aria-label="Search customers" className="cf-input" placeholder="Search name, email or phone" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/><select aria-label="Sort customers" className="cf-input" value={sort} onChange={e=>{setSort(e.target.value);setPage(0);}}><option value="recent">Newest first</option><option value="name">Name A–Z</option><option value="bookings">Most bookings</option></select></div></div>
     {filtered.length===0?<div style={{padding:"40px 12px",textAlign:"center",color:COLORS.muted}}>No matching customer records.</div>:<div style={{overflowX:"auto"}}><table className="berry-directory-table"><thead><tr>{["Customer","Phone","Joined","Booking records","Account balance",""].map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{filtered.slice(currentPage*15,currentPage*15+15).map(c=><tr key={c.id}><td><div style={{display:"flex",alignItems:"center",gap:12}}><Avatar name={c.name} avatarUrl={c.avatar_url} size={36}/><div><strong>{c.name||"Unnamed customer"}</strong><div style={{fontSize:12,color:COLORS.muted}}>{c.email||"—"}</div></div></div></td><td>{c.phone||"—"}</td><td>{formatJoinDate(c.created_at)}</td><td>{c.orderCount}</td><td style={{fontVariantNumeric:"tabular-nums"}}>{money(c.balance)}</td><td><button className="cf-btn" style={{...primary,background:COLORS.pineLight,color:COLORS.pine}} onClick={()=>choose(c)}>View profile</button></td></tr>)}</tbody></table></div>}
     <div className="berry-hub-heading" style={{marginTop:16,fontSize:12,color:COLORS.muted}}><span>{filtered.length?currentPage*15+1:0}–{Math.min((currentPage+1)*15,filtered.length)} of {filtered.length}</span><div style={{display:"flex",gap:12}}><button className="cf-btn" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Previous</button><button className="cf-btn" disabled={(currentPage+1)*15>=filtered.length} onClick={()=>setPage(currentPage+1)}>Next</button></div></div></section>
-    {customer&&<StudioModal title="Customer profile" busy={!!savingNoteId} onClose={()=>{if(note===(customer.notes||"")||confirm("Discard unsaved note changes?"))setSelected(null);}}><div style={{display:"flex",alignItems:"center",gap:16,paddingBottom:20}}><Avatar name={customer.name} avatarUrl={customer.avatar_url} size={60}/><div style={{minWidth:0}}><h3 style={{margin:"0 0 4px",fontSize:21}}>{customer.name||"Customer profile"}</h3><div style={{color:COLORS.muted,overflowWrap:"anywhere",fontSize:13}}>{customer.email}</div><small style={{color:COLORS.muted}}>Member since {formatJoinDate(customer.created_at)} · {customer.phone||"No phone recorded"}</small></div></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:24}}>{[["Booking records",customer.orderCount,"Recorded reservations"],["Paddle rentals","—","Tracking not yet enabled"],["Account balance",money(customer.balance),"Recorded credit"]].map(([label,value,description])=><div key={label} style={{background:"#f5f7f8",border:"1px solid "+COLORS.border,borderRadius:10,padding:14}}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:22,margin:"8px 0"}}>{value}</strong><small style={{color:COLORS.muted}}>{description}</small></div>)}</div><section style={{border:"1px solid "+COLORS.border,borderRadius:12,padding:18}}><h3 style={{margin:"0 0 6px",fontSize:16}}>Internal customer notes</h3><p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Visible to staff only.</p><textarea aria-label="Internal customer notes" className="cf-input" style={{display:"block",width:"100%",minHeight:100,padding:12,resize:"vertical"}} value={note} disabled={!!savingNoteId} onChange={e=>setNote(e.target.value)}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" style={primary} disabled={!!savingNoteId||note===(customer.notes||"")} onClick={()=>saveNote(customer.id,note)}>{savingNoteId?"Saving…":"Save note"}</button></div></section><CustomerRestrictions key={customer.id} customer={customer} onChanged={onChanged}/></StudioModal>}
+    {customer&&<StudioModal title="Customer profile" busy={!!savingNoteId} onClose={()=>{if(note===(customer.notes||"")||confirm("Discard unsaved note changes?"))setSelected(null);}}><div style={{display:"flex",alignItems:"center",gap:16,paddingBottom:20}}><Avatar name={customer.name} avatarUrl={customer.avatar_url} size={60}/><div style={{minWidth:0}}><h3 style={{margin:"0 0 4px",fontSize:21}}>{customer.name||"Customer profile"}</h3><div style={{color:COLORS.muted,overflowWrap:"anywhere",fontSize:13}}>{customer.email}</div><small style={{color:COLORS.muted}}>Member since {formatJoinDate(customer.created_at)} · {customer.phone||"No phone recorded"}</small></div></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:24}}>{[["Booking records",customer.orderCount,"Recorded reservations"],["Paddle rentals","—","Tracking not yet enabled"],["Account balance",money(customer.balance),"Recorded credit"]].map(([label,value,description])=><div key={label} style={{background:"#f5f7f8",border:"1px solid "+COLORS.border,borderRadius:10,padding:14}}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:22,margin:"8px 0"}}>{value}</strong><small style={{color:COLORS.muted}}>{description}</small></div>)}</div><section style={{border:"1px solid "+COLORS.border,borderRadius:12,padding:18}}><h3 style={{margin:"0 0 6px",fontSize:16}}>Internal customer notes</h3><p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Visible to staff only.</p><textarea aria-label="Internal customer notes" className="cf-input" style={{display:"block",width:"100%",minHeight:100,padding:12,resize:"vertical"}} value={note} disabled={!!savingNoteId} onChange={e=>setNote(e.target.value)}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" style={primary} disabled={!!savingNoteId||note===(customer.notes||"")} onClick={()=>saveNote(customer.id,note,customer.notes||"")}>{savingNoteId?"Saving…":"Save note"}</button></div></section><CustomerRestrictions key={customer.id} customer={customer} onChanged={onChanged}/></StudioModal>}
   </div>;
 }
 
@@ -3304,7 +3304,7 @@ function AdminView({ courtId }) {
   async function loadCustomers() {
     const { data: usersData, error: usersErr } = await supabaseAdmin
       .from("users")
-      .select("id, name, email, phone, notes, created_at, avatar_url, balance")
+      .select("id, name, email, phone, created_at, avatar_url, balance")
       .eq("is_admin", false)
       .order("created_at", { ascending: false });
 
@@ -3323,10 +3323,15 @@ function AdminView({ courtId }) {
       return;
     }
 
+    const {data:noteRows,error:notesError}=await supabaseAdmin.rpc("berry_admin_customer_notes");
+    if(notesError||!Array.isArray(noteRows)){alert("Customer notes unavailable. Refresh to retry.");return;}
+    const notesByUser=new Map(noteRows.map(row=>[row.user_id,row.notes]));
+    if(usersData.some(u=>!notesByUser.has(u.id))){alert("Customer records changed. Refresh to retry.");return;}
     const merged = usersData.map((u) => {
       const theirBookings = bookingsData.filter((b) => b.user_id === u.id);
       return {
         ...u,
+        notes:notesByUser.get(u.id),
         orderCount: theirBookings.length,
         totalSpent: theirBookings.reduce((sum, b) => sum + Number(b.total_amount), 0),
       };
@@ -3335,12 +3340,15 @@ function AdminView({ courtId }) {
     setCustomers(merged);
   }
 
-  async function saveCustomerNote(id, notes) {
+  async function saveCustomerNote(id, notes, previous) {
+    if(savingNoteId)return;
     setSavingNoteId(id);
-    const { data, error } = await supabaseAdmin.from("users").update({ notes }).eq("id", id).select("id, notes").single();
-    setSavingNoteId(null);
-    if (error) { alert("Note could not be saved: " + error.message); return; }
-    setCustomers((prev) => prev.map((c) => c.id === id ? { ...c, notes: data.notes } : c));
+    try{
+      const {data,error}=await supabaseAdmin.rpc("berry_admin_save_customer_note",{p_user:id,p_notes:notes,p_previous:previous});
+      if(error||data!==true){alert("Note could not be confirmed. Refresh the customer record before retrying.");await loadCustomers();return;}
+      setCustomers(prev=>prev.map(c=>c.id===id?{...c,notes}:c));
+    }catch{alert("Note could not be confirmed. Refresh the customer record before retrying.");await loadCustomers();}
+    finally{setSavingNoteId(null);}
   }
 
   async function adminCancelBooking(booking) {
