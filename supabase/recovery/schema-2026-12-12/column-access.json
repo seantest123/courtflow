@@ -1,0 +1,27 @@
+[
+  {
+    "relname": "berry_feedback",
+    "attname": "category",
+    "acl": "{anon=a/postgres,authenticated=a/postgres}"
+  },
+  {
+    "relname": "berry_feedback",
+    "attname": "email",
+    "acl": "{anon=a/postgres,authenticated=a/postgres}"
+  },
+  {
+    "relname": "berry_feedback",
+    "attname": "message",
+    "acl": "{anon=a/postgres,authenticated=a/postgres}"
+  },
+  {
+    "relname": "berry_feedback",
+    "attname": "read_at",
+    "acl": "{authenticated=w/postgres}"
+  },
+  {
+    "relname": "berry_paddle_launch_subscriptions",
+    "attname": "user_id",
+    "acl": "{authenticated=a/postgres}"
+  }
+]
