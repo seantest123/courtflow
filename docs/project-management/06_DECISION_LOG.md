@@ -61,3 +61,7 @@ User explicitly requested resuming development due to approaching turnover and n
 
 ### 2026-12-12 — Task 2.1 Issue 5
 User approved narrow shared database migration restrict_table_administrative_privileges; applied successfully. Rollback-only pretest showed zero ordinary CRUD privilege changes for anon/authenticated/service_role across 28 public tables. Postcheck zero effective TRUNCATE/TRIGGER/REFERENCES table privileges for anon/authenticated; anonymous courts, closures, booking_slots and settings reads succeeded. SQL and reversal committed under supabase/pending and supabase/recovery. Preserve legacy booking reads; broader anonymous CRUD review remains pending, full workflow QA pending. Next: finish 2.1 foreign key and migration baseline audit, then 2.2. No frontend deployment or data deletion.
+
+
+### 2026-12-12 — Task 2.2 SMTP deferral
+Dashboard screenshots confirm custom Auth SMTP disabled, mandatory email confirmation and anonymous sign-ins disabled, secure email change enabled, minimum password length 6, secure password change disabled, production reset redirect configured. Signup toggle and fourth redirect not verified. Owner approved deferring Auth SMTP and recovery testing because client Gmail access unavailable. Mandatory completion gate before turnover (2.2 outstanding, 5.8/6.4 verification); preserve existing Edge Function SMTP. No settings changed. Next align frontend password validation and assess secure password change compatibility before shared Auth settings changes.
