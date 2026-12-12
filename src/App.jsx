@@ -3328,6 +3328,7 @@ function AdminView({ courtId }) {
   async function saveCourtHours() {
     if(!courtReady||savingCourt)return;
     if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(courtHoursStart)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(courtHoursEnd)||courtHoursStart>=courtHoursEnd){alert("Closing time must be after opening time.");return;}
+    if(Number(courtHoursEnd.slice(0,2))>23||courtHoursEnd>"23:00"||openingHour(courtHoursStart)>=Number(courtHoursEnd.slice(0,2))){alert("Operating hours must include at least one full hourly slot and end by 11 PM.");return;}
     setSavingCourt(true);
     const { data,error } = await supabaseAdmin
       .from("courts")
