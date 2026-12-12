@@ -41,18 +41,18 @@ const COLORS = {
   gold: "var(--brand-secondary)",
   goldDark: "var(--brand-secondary-dark)",
   pine: "var(--brand-primary)",
-  pineLight: "#D8E5D5",
-  success: "#1E7A4F",
-  successBg: "#E4F1E8",
-  danger: "#A5382E",
-  dangerBg: "#F7E6E3",
-  warn: "#93551C",
-  warnBg: "#F3E4D2",
+  pineLight: "var(--palette-sage)",
+  success: "var(--feedback-success)",
+  successBg: "var(--feedback-success-bg)",
+  danger: "var(--feedback-danger)",
+  dangerBg: "var(--feedback-danger-bg)",
+  warn: "var(--feedback-warning)",
+  warnBg: "var(--feedback-warning-bg)",
 };
 
 // Legend / status colors — distinct from brand accent colors above,
 // since these encode booking status, not brand identity. Now solid fills
-// with white text so slot pills read clearly at a glance.
+// with readable foregrounds so slot pills read clearly at a glance.
 const STATUS = {
   available: { bg: "var(--status-available)", border: "var(--status-available-border)", text: "var(--status-available-text)", label: "Available" },
   selected: { bg: "var(--status-selected)", border: "var(--status-selected)", text: "var(--status-selected-text)", label: "Selected" },
@@ -455,7 +455,7 @@ function getInitials(name) {
 }
 
 function avatarColor(seed) {
-  const palette = ["#123C46", "#168C86", "#1C8FB0", "#B8814A", "#3F5643", "#93551C"];
+  const palette = ["#123C46", "#168C86", "#1C8FB0", "#B8814A", "#3F5643", "var(--feedback-warning)"];
   const s = seed || "?";
   let hash = 0;
   for (let i = 0; i < s.length; i++) hash = s.charCodeAt(i) + ((hash << 5) - hash);
@@ -3926,7 +3926,7 @@ function AdminView({ courtId }) {
   ];
 
   return (
-    <div className="berry-admin-shell" style={{"--brand-primary":"#52796F","--brand-primary-dark":"#52796F","--brand-secondary-dark":"#52796F","--brand-secondary":"#D8E5D5"}}>
+    <div className="berry-admin-shell" style={{"--brand-primary":"var(--palette-deep-sage)","--brand-primary-dark":"var(--palette-deep-sage)","--brand-secondary-dark":"var(--palette-deep-sage)","--brand-secondary":"var(--palette-sage)"}}>
       <nav className="berry-admin-nav" aria-label="Administration"><p className="berry-admin-nav-label">WORKSPACE</p>
         {tabs.map((t) => (
           <Fragment key={t.id}>
@@ -3936,7 +3936,7 @@ function AdminView({ courtId }) {
             key={t.id}
             aria-current={adminTab===t.id?"page":undefined}
             disabled={customerActionBusy||!!savingNoteId} onClick={() => {setSettingsPage(null);setAdminTab(t.id);if(t.id==="customers")loadCustomers();}}
-            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? "#B94B64" : "transparent", color: adminTab === t.id ? "#ffffff" : "#343D38", fontWeight: adminTab === t.id ? 600 : 400, fontSize: 14 }}
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? "var(--palette-berry)" : "transparent", color: adminTab === t.id ? "var(--palette-white)" : "var(--palette-ink)", fontWeight: adminTab === t.id ? 600 : 400, fontSize: 14 }}
           >
             <t.icon size={16} />
             {t.label}
@@ -4322,10 +4322,10 @@ function AdminApp() {
 
   if (!authorized) {
     return (
-      <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: "#FFF5F4", padding:24, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ width: 400, maxWidth:"100%", background: "#fff", border:"1px solid #D8E5D5", borderRadius: 16, padding: 32, boxShadow:"0 12px 40px #343D380d" }}>
-          <p style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "#343D38", marginBottom: 8, lineHeight:1.3 }}>The Berry Smash admin</p>
-          <p style={{ fontSize: 13, color: "#52796F", marginBottom: 28, lineHeight:1.5 }}>Staff access only.</p>
+      <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: "var(--palette-blush)", padding:24, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ width: 400, maxWidth:"100%", background: "#fff", border:"1px solid var(--palette-sage)", borderRadius: 16, padding: 32, boxShadow:"0 12px 40px #343D380d" }}>
+          <p style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "var(--palette-ink)", marginBottom: 8, lineHeight:1.3 }}>The Berry Smash admin</p>
+          <p style={{ fontSize: 13, color: "var(--palette-deep-sage)", marginBottom: 28, lineHeight:1.5 }}>Staff access only.</p>
           <form onSubmit={handleAdminLogin}>
             {error && (
               <div style={{ background: COLORS.dangerBg, color: COLORS.danger, fontSize: 12, borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>
@@ -4340,7 +4340,7 @@ function AdminApp() {
               type="submit"
               className="cf-btn"
               disabled={loading}
-              style={{ width: "100%", height: 46, borderRadius: 8, background: "#52796F", color: "#fff", fontSize: 14, fontWeight: 500, opacity: loading ? 0.6 : 1 }}
+              style={{ width: "100%", height: 46, borderRadius: 8, background: "var(--palette-deep-sage)", color: "#fff", fontSize: 14, fontWeight: 500, opacity: loading ? 0.6 : 1 }}
             >
               {loading ? "Please wait..." : "Log in"}
             </button>
@@ -4362,7 +4362,7 @@ function AdminApp() {
         .cf-input { width: 100%; height: 40px; border-radius: 8px; border: 1px solid ${COLORS.border}; padding: 0 12px; font-size: 14px; box-sizing: border-box; background: #fff; font-family: inherit; }
         .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
       `}</style>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 32px", background:"#ffffff", borderBottom: `1px solid ${COLORS.border}` }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 32px", background:"var(--palette-white)", borderBottom: `1px solid ${COLORS.border}` }}>
         <div style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, letterSpacing: 0.5 }}>The Berry Smash admin</div>
         <button className="cf-btn" disabled={loading} onClick={handleAdminLogout} style={{ background: "none", fontSize: 13, color: COLORS.muted }}>
           {loading?"Logging out…":"Log out"}
@@ -4370,14 +4370,14 @@ function AdminApp() {
       </div>
       <style>{`
 dialog::backdrop{background:#102b3599}
-.berry-overview-card{transition:box-shadow .15s,border-color .15s}.berry-overview-card:hover{border-color:#52796F!important;box-shadow:0 5px 18px #142e3212}.berry-overview-card:focus-visible{outline:2px solid #52796F;outline-offset:3px}
+.berry-overview-card{transition:box-shadow .15s,border-color .15s}.berry-overview-card:hover{border-color:var(--palette-deep-sage)!important;box-shadow:0 5px 18px #142e3212}.berry-overview-card:focus-visible{outline:2px solid var(--palette-deep-sage);outline-offset:3px}
 .berry-admin-shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 65px);width:100%;max-width:none}
-.berry-admin-nav{background:#FFF5F4;border-right:1px solid #D8E5D5;padding:26px 16px;min-width:0}
-.berry-admin-nav-label{font-size:10px;letter-spacing:1.4px;color:#52796F;margin:26px 14px 12px}.berry-admin-nav-label:first-child{margin-top:0}.berry-admin-nav button:hover{background:#D8E5D5!important;color:#343D38!important}.berry-admin-nav button[aria-current="page"]:hover{background:#B94B64!important;color:#fff!important}.berry-admin-nav button:focus-visible{outline:2px solid #52796F;outline-offset:2px}
+.berry-admin-nav{background:var(--palette-blush);border-right:1px solid var(--palette-sage);padding:26px 16px;min-width:0}
+.berry-admin-nav-label{font-size:10px;letter-spacing:1.4px;color:var(--palette-deep-sage);margin:26px 14px 12px}.berry-admin-nav-label:first-child{margin-top:0}.berry-admin-nav button:hover{background:var(--palette-sage)!important;color:var(--palette-ink)!important}.berry-admin-nav button[aria-current="page"]:hover{background:var(--palette-berry)!important;color:#fff!important}.berry-admin-nav button:focus-visible{outline:2px solid var(--palette-deep-sage);outline-offset:2px}
 .berry-admin-nav button{width:100%;border:0;text-align:left;font-family:inherit;white-space:nowrap}
-.berry-admin-main{min-width:0;padding:32px;overflow-x:auto;background:#FFF5F4}
+.berry-admin-main{min-width:0;padding:32px;overflow-x:auto;background:var(--palette-blush)}
 .berry-admin-main section,.berry-admin-main details{box-sizing:border-box}
-.berry-admin-main p{line-height:1.55;margin-block:8px 12px}.berry-admin-main h2,.berry-admin-main h3,.berry-admin-main h4{line-height:1.35;margin-bottom:10px}.berry-admin-main label{line-height:1.5}.berry-admin-main label>strong{display:block;margin-bottom:6px}.berry-admin-main .cf-label{margin-bottom:8px}.berry-admin-main .cf-input{min-height:42px}.berry-admin-main p+table{margin-top:12px}.berry-admin-main p+.cf-btn{margin-top:6px}.berry-admin-main p.berry-help{font-size:12px;line-height:1.6;color:#52796F;margin:10px 0 14px}
+.berry-admin-main p{line-height:1.55;margin-block:8px 12px}.berry-admin-main h2,.berry-admin-main h3,.berry-admin-main h4{line-height:1.35;margin-bottom:10px}.berry-admin-main label{line-height:1.5}.berry-admin-main label>strong{display:block;margin-bottom:6px}.berry-admin-main .cf-label{margin-bottom:8px}.berry-admin-main .cf-input{min-height:42px}.berry-admin-main p+table{margin-top:12px}.berry-admin-main p+.cf-btn{margin-top:6px}.berry-admin-main p.berry-help{font-size:12px;line-height:1.6;color:var(--palette-deep-sage);margin:10px 0 14px}
 .berry-settings{max-width:1100px}
 .berry-settings-group{background:#fff;border:1px solid ${COLORS.border};border-radius:12px;margin-bottom:16px;overflow:hidden}
 .berry-settings-group>summary{cursor:pointer;list-style:none;padding:20px 48px 20px 22px;position:relative}
@@ -4797,7 +4797,7 @@ function PaymentQrControl({path,disabled,onChange}) {
     {error&&<p role="alert">{error}</p>}
     <label style={{display:"flex",flexDirection:"column",alignItems:"center",gap:8,fontSize:13,margin:"12px 0",border:"1px dashed "+COLORS.border,borderRadius:12,padding:20,background:"#f8faf9",cursor:disabled?"not-allowed":"pointer"}}><CreditCard size={28} color={COLORS.muted}/><strong>{path?"Replace payment QR":"Upload payment QR"}</strong><span style={{color:COLORS.muted,fontSize:12}}>PNG, JPG or WebP · up to 5 MB</span><span style={{display:"inline-block",border:"1px solid "+COLORS.border,borderRadius:8,padding:"10px 16px",cursor:disabled?"not-allowed":"pointer",background:"#fff"}}>{path?"Replace QR image":"Choose QR image"}</span><input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled} onChange={choose} style={{position:"absolute",width:1,height:1,opacity:0}}/></label>
     <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-      {file&&<><p style={{fontSize:13,color:COLORS.warn,width:"100%"}}>Verify the recipient before saving.</p><button className="cf-btn" style={{minHeight:42,padding:"10px 18px",borderRadius:8,fontSize:13,fontWeight:600,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.6:1,background:"#52796F",color:"#fff",border:"1px solid #52796F"}} disabled={disabled} onClick={async()=>{if(await onChange("upload",file)){clear();setError("");}}}>Save QR code</button><button className="cf-btn" style={{minHeight:42,padding:"10px 18px",borderRadius:8,fontSize:13,fontWeight:600,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.6:1,background:"#fff",color:"#343D38",border:"1px solid #D8E5D5"}} disabled={disabled} onClick={clear}>Cancel image</button></>}
+      {file&&<><p style={{fontSize:13,color:COLORS.warn,width:"100%"}}>Verify the recipient before saving.</p><button className="cf-btn" style={{minHeight:42,padding:"10px 18px",borderRadius:8,fontSize:13,fontWeight:600,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.6:1,background:"var(--palette-deep-sage)",color:"#fff",border:"1px solid var(--palette-deep-sage)"}} disabled={disabled} onClick={async()=>{if(await onChange("upload",file)){clear();setError("");}}}>Save QR code</button><button className="cf-btn" style={{minHeight:42,padding:"10px 18px",borderRadius:8,fontSize:13,fontWeight:600,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.6:1,background:"#fff",color:"var(--palette-ink)",border:"1px solid var(--palette-sage)"}} disabled={disabled} onClick={clear}>Cancel image</button></>}
       {path&&!file&&<button className="cf-btn" style={{minHeight:42,padding:"10px 18px",borderRadius:8,fontSize:13,fontWeight:600,cursor:disabled?"not-allowed":"pointer",opacity:disabled?0.6:1,background:"#fff",color:"#9D334A",border:"1px solid #E5B9C3"}} disabled={disabled} onClick={()=>setConfirmRemove(true)}>Remove QR code</button>}
     </div>
     {confirmRemove&&<div><p>Remove the current payment QR code?</p><button className="cf-btn" disabled={disabled} onClick={async()=>{if(await onChange("remove")){setConfirmRemove(false);setError("");}}}>Confirm removal</button> <button className="cf-btn" disabled={disabled} onClick={()=>setConfirmRemove(false)}>Cancel</button></div>}
