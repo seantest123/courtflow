@@ -1216,8 +1216,11 @@ function CustomerApp() {
       ]);
       if(!current())return;
       if(slots.error||closures.error||!Array.isArray(slots.data)||!Array.isArray(closures.data))throw Error("Availability unavailable");
+      // The calendar RPC returns one row per occupied hourly start and boolean ownership.
+      if(slots.data.some(r=>!r||typeof r.start_time!=="string"||!/^(0[0-9]|1[0-9]|2[0-2]):00(?::00)?$/.test(r.start_time)||typeof r.is_mine!=="boolean"))throw Error("Invalid availability response");
       const all=slots.data.map(r=>Number(r.start_time.slice(0,2)));
-      const mine=slots.data.filter(r=>r.is_mine).map(r=>Number(r.start_time.slice(0,2)));
+      if(new Set(all).size!==all.length)throw Error("Duplicate availability row");
+      const mine=slots.data.filter(r=>r.is_mine===true).map(r=>Number(r.start_time.slice(0,2)));
       const closure=calendarClosure(closures.data,courtId,dateStr);
       setBookedHours(all);setMyHours(mine);setDayClosure(closure);
       setAvailabilityState({key,status:"ready"});
