@@ -1008,6 +1008,7 @@ function CustomerApp() {
 
   const [bookings, setBookings] = useState([]);
   const [bookingHistoryState,setBookingHistoryState]=useState("loading");
+  const bookingHistoryRequest=useRef(0);
   const [myTab, setMyTab] = useState("upcoming");
   const [rescheduleId, setRescheduleId] = useState(null);
 
@@ -1127,9 +1128,12 @@ function CustomerApp() {
   async function loadMyBookings() {
     const identity = sessionIdentity.current;
     if (!currentUserId || identity.id !== currentUserId) return;
-    const { data, error } = await supabase
+    const request=++bookingHistoryRequest.current;
+    const current=()=>sessionIdentity.current===identity&&request===bookingHistoryRequest.current;
+    try{
+    const { data, error, count } = await supabase
       .from("booking_slots")
-      .select("id, slot_date, start_time, end_time, price, status, bookings!inner(user_id,payment_status)")
+      .select("id, slot_date, start_time, end_time, price, status, bookings!inner(user_id,payment_status)",{count:"exact"})
       .eq("bookings.user_id", currentUserId)
       .neq("bookings.payment_status","test_void")
       .in("status", ["booked", "cancelled", "converted"])
@@ -1137,11 +1141,8 @@ function CustomerApp() {
       .order("start_time", { ascending: true })
       .order("id", { ascending: true });
 
-    if (sessionIdentity.current !== identity) return;
-    if (error || !Array.isArray(data)) {
-      setBookingHistoryState("error");
-      return;
-    }
+    if(!current())return false;
+    if(error||!Array.isArray(data)||count!==data.length||new Set(data.map(row=>row.id)).size!==data.length||data.some(row=>!row.id||row.bookings?.user_id!==currentUserId||!["booked","cancelled","converted"].includes(row.status)||!Number.isFinite(Date.parse(`${row.slot_date}T${row.start_time}+08:00`))||typeof row.end_time!=="string"||!validWalletAmount(row.price)))throw Error("History unavailable");
 
     const now = new Date();
     const mapped = data.map((row) => {
@@ -1158,7 +1159,9 @@ function CustomerApp() {
         hoursUntil,
       };
     });
-    if (sessionIdentity.current === identity) {setBookings(mapped);setBookingHistoryState("ready");}
+    if(current()){setBookings(mapped);setBookingHistoryState("ready");return true;}
+    return false;
+    }catch{if(current())setBookingHistoryState("error");return false;}
   }
 
   useEffect(() => {
@@ -2910,8 +2913,10 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
   const [balanceHistoryState,setBalanceHistoryState]=useState("loading");
   const ledgerRequest=useRef(0);
   const [activityHistory, setActivityHistory] = useState([]);
+  const [activityState,setActivityState]=useState("loading");
+  const activityRequest=useRef(0),verificationRequest=useRef(0),verifyLock=useRef(false),nameLock=useRef(false),accountMounted=useRef(false);
   const [emailVerified,setEmailVerified]=useState(false),[verifyBusy,setVerifyBusy]=useState(false),[verifyNotice,setVerifyNotice]=useState("");
-  const [editingName,setEditingName]=useState(false),[displayName,setDisplayName]=useState(profile.name||"");
+  const [editingName,setEditingName]=useState(false),[displayName,setDisplayName]=useState(profile.name||""),[nameBusy,setNameBusy]=useState(false);
   const [accountSection,setAccountSection]=useState("bookings"),[notificationsOpen,setNotificationsOpen]=useState(false);
   const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > clock);
   const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= clock).reverse();
@@ -2919,34 +2924,78 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
 
   useEffect(() => {
     if (!userId) return;
-    let active=true;
-    loadBalanceHistory();
-    supabase.rpc("berry_my_activity_history").then(({data,error})=>{if(active&&!error)setActivityHistory(data||[]);}).catch(()=>{});
-    async function refreshVerification(){
-      try { const {data,error}=await supabase.rpc("berry_my_email_verified"); if(active)setEmailVerified(!error&&data===true); }
-      catch { if(active)setEmailVerified(false); }
-    }
-    refreshVerification();
-    window.addEventListener("focus",refreshVerification);
-    const refreshLedger=()=>{if(document.visibilityState==="visible")loadBalanceHistory();};
-    const timer=setInterval(refreshLedger,30000);
-    window.addEventListener("focus",refreshLedger);
-    return()=>{active=false;++ledgerRequest.current;clearInterval(timer);window.removeEventListener("focus",refreshVerification);window.removeEventListener("focus",refreshLedger);};
+    accountMounted.current=true;
+    loadBalanceHistory();loadActivityHistory();refreshVerification();
+    const refresh=()=>{if(document.visibilityState==="visible"){loadBalanceHistory();loadActivityHistory();if(!verifyLock.current&&!nameLock.current)refreshVerification();}};
+    const timer=setInterval(refresh,30000);
+    window.addEventListener("focus",refresh);
+    return()=>{accountMounted.current=false;++ledgerRequest.current;++activityRequest.current;++verificationRequest.current;clearInterval(timer);window.removeEventListener("focus",refresh);};
   }, [userId]);
 
+  async function loadActivityHistory(){
+    if(!accountMounted.current||!userId)return false;
+    const request=++activityRequest.current;
+    try{
+      const {data,error}=await supabase.rpc("berry_my_activity_history");
+      if(!accountMounted.current||request!==activityRequest.current)return false;
+      if(error||!Array.isArray(data))throw Error("Activity unavailable");
+      setActivityHistory(data);setActivityState("ready");return true;
+    }catch{if(accountMounted.current&&request===activityRequest.current)setActivityState("error");return false;}
+  }
+  async function refreshVerification(){
+    if(!accountMounted.current||!userId)return false;
+    const request=++verificationRequest.current;
+    try{
+      const {data,error}=await supabase.rpc("berry_my_email_verified");
+      if(!accountMounted.current||request!==verificationRequest.current)return false;
+      setEmailVerified(!error&&data===true);return !error&&data===true;
+    }catch{if(accountMounted.current&&request===verificationRequest.current)setEmailVerified(false);return false;}
+  }
+
   async function loadBalanceHistory() {
-    if(!userId)return;
+    if(!userId||!accountMounted.current)return false;
     const request=++ledgerRequest.current;
     try{
       const {data,error}=await supabase.from("balance_transactions").select("id,amount,type,description,created_at").eq("user_id",userId).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(100);
-      if(request!==ledgerRequest.current)return;
-      if(error||!Array.isArray(data))throw Error("Ledger unavailable");
-      setBalanceHistory(data);setBalanceHistoryState("ready");
-    }catch{if(request===ledgerRequest.current)setBalanceHistoryState("error");}
+      if(request!==ledgerRequest.current||!accountMounted.current)return false;
+      if(error||!Array.isArray(data)||new Set(data.map(t=>t.id)).size!==data.length||data.some(t=>!t.id||t.amount===null||String(t.amount).trim()===""||!Number.isFinite(Number(t.amount))))throw Error("Ledger unavailable");
+      setBalanceHistory(data);setBalanceHistoryState("ready");return true;
+    }catch{if(accountMounted.current&&request===ledgerRequest.current)setBalanceHistoryState("error");return false;}
   }
 
-  async function sendVerification(){if(verifyBusy)return;setVerifyBusy(true);setVerifyNotice("");try{const {data:sessionData}=await supabase.auth.getSession();const token=sessionData.session?.access_token;const res=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/berry-verify-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`}});const data=await res.json();if(!res.ok)throw Error(data?.error||"Could not send verification email.");if(data?.verified){setEmailVerified(true);setVerifyNotice("Email already verified.");}else setVerifyNotice("Verification email sent. Check your inbox.");}catch(e){setVerifyNotice(e.message||"Could not send verification email.");}finally{setVerifyBusy(false);}}
-  async function saveDisplayName(){const value=displayName.trim();if(!emailVerified||value.length<2)return;const {data,error}=await supabase.from("users").update({name:value}).eq("id",userId).select("id").maybeSingle();if(error||!data){setVerifyNotice("Display name could not be saved. Check verification and try again.");return;}setEditingName(false);await reloadProfile();}
+  async function sendVerification(){
+    if(verifyLock.current||!accountMounted.current)return;
+    verifyLock.current=true;setVerifyBusy(true);setVerifyNotice("");++verificationRequest.current;
+    try{
+      const {data:sessionData}=await supabase.auth.getSession();
+      const session=sessionData?.session;
+      if(!accountMounted.current||session?.user.id!==userId||!session.access_token){if(accountMounted.current)setVerifyNotice("Sign in again before requesting verification.");return;}
+      const res=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/berry-verify-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`}});
+      const data=await res.json();
+      if(!accountMounted.current)return;
+      if(res.status===429){setVerifyNotice("Please wait a minute before requesting another email.");return;}
+      if(!res.ok)throw Error("Unconfirmed");
+      if(data?.verified===true){const verified=await refreshVerification();if(accountMounted.current)setVerifyNotice(verified?"Email already verified.":"Email verification could not be confirmed. Refresh your account.");}
+      else if(data?.sent===true)setVerifyNotice("Verification email sent. Check your inbox.");
+      else throw Error("Unconfirmed");
+    }catch{if(accountMounted.current)setVerifyNotice("Verification email could not be confirmed. Check your inbox before trying again.");}
+    finally{verifyLock.current=false;if(accountMounted.current)setVerifyBusy(false);}
+  }
+  async function saveDisplayName(){
+    const value=displayName.trim();
+    if(nameLock.current||!accountMounted.current||!emailVerified||value.length<2||value.length>60)return;
+    nameLock.current=true;setNameBusy(true);setVerifyNotice("");
+    try{
+      const {data:sessionData}=await supabase.auth.getSession();
+      if(!accountMounted.current||sessionData?.session?.user.id!==userId||!sessionData.session.access_token)throw Error("Session changed");
+      const {data,error}=await supabase.from("users").update({name:value}).eq("id",userId).select("id,name").maybeSingle();
+      if(!accountMounted.current)return;
+      if(error||data?.id!==userId||data.name!==value)throw Error("Unconfirmed");
+      setEditingName(false);
+      if(await reloadProfile()!==true&&accountMounted.current)setVerifyNotice("Name saved. Refresh your account to see the change.");
+    }catch{if(accountMounted.current)setVerifyNotice("Display name change could not be confirmed. Refresh your account before retrying.");}
+    finally{nameLock.current=false;if(accountMounted.current)setNameBusy(false);}
+  }
   useEffect(()=>{
     if(!userId)return;
     const p=new URLSearchParams(window.location.search);
@@ -3003,26 +3052,27 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
     return !actionLock.current&&!actionUncertain&&!bookingActionsDisabled&&bookingHistoryState==="ready"&&bookingCanChange(booking);
   }
   async function refreshAfterAction(){
-    await Promise.all([loadMyBookings(),loadAvailability(selectedDate),reloadProfile(),loadBalanceHistory()]);
-    const {data,error}=await supabase.rpc("berry_my_activity_history");
-    if(!error&&Array.isArray(data))setActivityHistory(data);
+    const [bookingsResult,,profileResult,ledgerResult,activityResult]=await Promise.all([loadMyBookings(),loadAvailability(selectedDate),reloadProfile(),loadBalanceHistory(),loadActivityHistory()]);
+    if(bookingsResult!==true||profileResult!==true||ledgerResult!==true||activityResult!==true)throw Error("Refresh incomplete");
   }
   async function performBookingAction(endpoint,body){
     actionLock.current=true;setActionBusy(true);setActionNotice("");
     try{
       const {data:sessionData}=await supabase.auth.getSession();
-      if(sessionData.session?.user.id!==userId||!sessionData.session?.access_token){setActionNotice("Your session has changed. Sign in again.");return false;}
+      if(!accountMounted.current||sessionData.session?.user.id!==userId||!sessionData.session?.access_token){setActionNotice("Your session has changed. Sign in again.");return false;}
       const response=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/"+endpoint,{
         method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${sessionData.session.access_token}`,...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{})},
         body:JSON.stringify(body)
       });
       const result=await response.json();
+      if(!accountMounted.current)return false;
       if(!response.ok||result?.success!==true)throw Error("Action not confirmed");
       setActionNotice(endpoint==="convert-to-balance"?"Booking converted to account balance.":"Booking rescheduled.");
       setRescheduleId(null);
       try{await refreshAfterAction();}catch{setActionNotice("Change confirmed by the server. Refresh your account to see the updated records.");}
       return true;
     }catch{
+      if(!accountMounted.current)return false;
       setActionUncertain(true);setRescheduleId(null);
       setActionNotice("The change could not be confirmed. Reload the page and check your bookings and balance before trying again.");
       return false;
@@ -3075,14 +3125,14 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
         <div className="berry-account-profile">
           {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={76}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} emailVerified={emailVerified}/>}
           <div className="berry-account-identity">
-            <div className="berry-account-name-row">{editingName ? (<div className="berry-name-edit"><input className="cf-input" value={displayName} maxLength={60} onChange={e=>setDisplayName(e.target.value)}/><button className="cf-btn" onClick={saveDisplayName}>Save</button><button className="cf-btn" onClick={()=>{setDisplayName(profile.name||"");setEditingName(false)}}>Cancel</button></div>) : (<div className="berry-account-name-display"><h1>{profile.name||"My account"}</h1>{emailVerified&&<button className="cf-btn berry-edit-name" onClick={()=>{setDisplayName(profile.name||"");setEditingName(true);}}>Edit</button>}</div>)}<ProfileRestrictionStatus restriction={restriction}/></div>
+            <div className="berry-account-name-row">{editingName ? (<div className="berry-name-edit"><input className="cf-input" value={displayName} maxLength={60} onChange={e=>setDisplayName(e.target.value)}/><button className="cf-btn" disabled={nameBusy} onClick={saveDisplayName}>Save</button><button className="cf-btn" disabled={nameBusy} onClick={()=>{setDisplayName(profile.name||"");setEditingName(false)}}>Cancel</button></div>) : (<div className="berry-account-name-display"><h1>{profile.name||"My account"}</h1>{emailVerified&&<button className="cf-btn berry-edit-name" onClick={()=>{setDisplayName(profile.name||"");setEditingName(true);}}>Edit</button>}</div>)}<ProfileRestrictionStatus restriction={restriction}/></div>
             <div className="berry-email-line"><span>✉ {profile.email}</span>{emailVerified?<strong className="berry-verified-badge">✓ Verified Email</strong>:<button className="cf-btn berry-verify-link" disabled={verifyBusy} onClick={sendVerification}>{verifyBusy?"Sending…":"Verify email"}</button>}</div>
             {verifyNotice&&<small className="berry-verify-notice">{verifyNotice}</small>}<div className="berry-member-since">👤 Member since {profile.created_at?formatJoinDate(profile.created_at):"—"}</div>
           </div>
         </div>
         <div className="berry-vip-progress"><div><strong>👑 VIP Progress</strong><span>Coming soon</span></div><div className="berry-vip-track"><i/></div><small>🏆 VIP rewards are being prepared.</small></div>
         <div className="berry-account-wallet"><span>💳 Wallet Balance</span><strong>{walletBalanceLabel(profile.balance,balanceReady)}</strong><button className="cf-btn berry-add-funds" onClick={()=>setAccountSection("wallet")}><WalletCards size={16}/> View wallet</button></div>
-        <div className="berry-account-bell-wrap"><button className="cf-btn berry-account-bell" aria-label="Account notifications" aria-expanded={notificationsOpen} onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={20}/>{(activityHistory.length>0||restriction?.suspended_until)&&<i/>}</button>{notificationsOpen&&<div className="berry-notification-popover"><strong>Notifications</strong>{restriction?.suspended_until&&<p>Account access is currently restricted.</p>}{activityHistory.slice(0,3).map((e,i)=><button key={e.event_type+e.occurred_at+i} onClick={()=>{setAccountSection("activity");setNotificationsOpen(false)}}><span>{e.event_label}</span><small>{new Date(e.occurred_at).toLocaleDateString("en-PH",{month:"short",day:"numeric"})}</small></button>)}{!activityHistory.length&&!restriction?.suspended_until&&<p>You're all caught up.</p>}</div>}</div>
+        <div className="berry-account-bell-wrap"><button className="cf-btn berry-account-bell" aria-label="Account notifications" aria-expanded={notificationsOpen} onClick={()=>setNotificationsOpen(v=>!v)}><Bell size={20}/>{(activityHistory.length>0||restriction?.suspended_until)&&<i/>}</button>{notificationsOpen&&<div className="berry-notification-popover"><strong>Notifications</strong>{restriction?.suspended_until&&<p>Account access is currently restricted.</p>}{activityState==="ready"&&activityHistory.slice(0,3).map((e,i)=><button key={e.event_type+e.occurred_at+i} onClick={()=>{setAccountSection("activity");setNotificationsOpen(false)}}><span>{e.event_label}</span><small>{new Date(e.occurred_at).toLocaleDateString("en-PH",{month:"short",day:"numeric"})}</small></button>)}{activityState!=="ready"?<p role="status">{activityState==="error"?"Notifications unavailable. Retrying automatically.":"Loading notifications…"}</p>:!activityHistory.length&&!restriction?.suspended_until&&<p>You're all caught up.</p>}</div>}</div>
       </div>
 
       <nav className="berry-account-nav" aria-label="My account sections">
@@ -3093,8 +3143,8 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
         {actionNotice&&<p role="status">{actionNotice}</p>}
         {myTab!=="pending"&&bookingHistoryState!=="ready"&&<p role="status">{bookingHistoryState==="error"?"Unable to refresh bookings. Retrying automatically.":"Loading booking history…"}</p>}
         {myTab==="pending"&&<><ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>{loadAvailability(selectedDate);loadMyBookings();}}/><ManualPaymentHistory/></>}
-        {myTab==="upcoming"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:<div className="berry-bookings-scroll">{upcomingBookings.map(b=>{const locked=!bookingCanChange(b,clock);return <div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price} · {b.paymentStatus==="paid"?"Paid":"Payment not confirmed"}</small></div>{!locked&&!bookingActionsDisabled&&bookingHistoryState==="ready"&&<div><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>beginReschedule(b)}>Reschedule</button><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>})}</div>)}
-        {(myTab==="past"||myTab==="cancelled")&&(()=>{const history=myTab==="past"?pastBookings:cancelledBookings;return history.length===0?<p className="berry-empty-small">No {myTab} bookings yet.</p>:<div className="berry-bookings-scroll">{history.map(b=><div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price}</small></div><span className={"berry-booking-status "+(b.status==="converted"?"converted":b.status==="cancelled"?"cancelled":"completed")}>{b.status==="converted"?"Converted to balance":b.status==="cancelled"?"Cancelled":"Completed"}</span></div>)}</div>})()}
+        {myTab==="upcoming"&&bookingHistoryState==="ready"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:<div className="berry-bookings-scroll">{upcomingBookings.map(b=>{const locked=!bookingCanChange(b,clock);return <div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price} · {b.paymentStatus==="paid"?"Paid":"Payment not confirmed"}</small></div>{!locked&&!bookingActionsDisabled&&bookingHistoryState==="ready"&&<div><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>beginReschedule(b)}>Reschedule</button><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>})}</div>)}
+        {bookingHistoryState==="ready"&&(myTab==="past"||myTab==="cancelled")&&(()=>{const history=myTab==="past"?pastBookings:cancelledBookings;return history.length===0?<p className="berry-empty-small">No {myTab} bookings yet.</p>:<div className="berry-bookings-scroll">{history.map(b=><div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price}</small></div><span className={"berry-booking-status "+(b.status==="converted"?"converted":b.status==="cancelled"?"cancelled":"completed")}>{b.status==="converted"?"Converted to balance":b.status==="cancelled"?"Cancelled":"Completed"}</span></div>)}</div>})()}
         <p className="berry-account-policy">Rescheduling or converting to account balance is available up to 12 hours before your booking.</p>
       </section>}
 
@@ -3102,7 +3152,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
 
       {accountSection==="wallet"&&<section className="berry-account-detail"><div className="berry-section-title"><div><WalletCards size={18}/><h2>Wallet</h2></div><strong className="berry-detail-balance">{walletBalanceLabel(profile.balance,balanceReady)}</strong></div><p style={{fontSize:13,color:COLORS.muted}}>Balance can be used for eligible reservations. Online top-ups are not available.</p>{restriction?.balance_frozen&&<p role="alert">Your balance is frozen and cannot be used for payment.</p>}{balanceUncertain&&<p role="alert">Reload and check your bookings before attempting another balance payment.</p>}{!balanceReady&&<p role="status">Balance unavailable. Refresh to check your current balance.</p>}<button className="cf-btn berry-add-funds" onClick={()=>{reloadProfile();loadBalanceHistory();}}>Refresh wallet</button><p style={{fontSize:12,color:COLORS.muted}}>Latest 100 transactions</p><div className="berry-history-scroll">{balanceHistoryState!=="ready"?<p role="status">{balanceHistoryState==="error"?"Transaction history unavailable. Retry using Refresh wallet.":"Loading transactions…"}</p>:balanceHistory.length===0?<p className="berry-empty-small">No balance activity yet.</p>:balanceHistory.map(t=><div className="berry-wallet-row" key={t.id}><div><strong>{t.description}</strong><small>{new Date(t.created_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div><span className={Number(t.amount)>0?"credit":"debit"}>{Number(t.amount)>0?"+":""}₱{Number(t.amount).toFixed(2)}</span></div>)}</div></section>}
 
-      {accountSection==="activity"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Activity size={18}/><h2>Activity</h2></div></div><div className="berry-history-scroll">{activityHistory.length===0?<p className="berry-empty-small">No account activity yet.</p>:activityHistory.map((e,i)=><div className="berry-activity-line" key={e.event_type+e.occurred_at+i}><i/><div><strong>{e.event_label}</strong>{e.event_detail&&<span>{e.event_detail}</span>}<small>{new Date(e.occurred_at).toLocaleString("en-PH",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}</small></div></div>)}</div></section>}
+      {accountSection==="activity"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Activity size={18}/><h2>Activity</h2></div></div><div className="berry-history-scroll">{activityState!=="ready"?<p role="status">{activityState==="error"?"Account activity unavailable. Retrying automatically.":"Loading account activity…"}</p>:activityHistory.length===0?<p className="berry-empty-small">No account activity yet.</p>:activityHistory.map((e,i)=><div className="berry-activity-line" key={e.event_type+e.occurred_at+i}><i/><div><strong>{e.event_label}</strong>{e.event_detail&&<span>{e.event_detail}</span>}<small>{new Date(e.occurred_at).toLocaleString("en-PH",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})}</small></div></div>)}</div></section>}
 
       {accountSection==="settings"&&<section className="berry-account-detail"><div className="berry-section-title"><div><Settings size={18}/><h2>Account settings</h2></div></div><div className="berry-settings-grid"><div><h3>Profile</h3><p>{emailVerified?"Your verified email unlocks profile changes.":"Verify your email to unlock profile picture and name changes."}</p>{!emailVerified&&<button className="cf-btn berry-add-funds" disabled={verifyBusy} onClick={sendVerification}>Verify email</button>}</div><NotificationPreferences key={userId+":"+emailVerified} userId={userId} emailVerified={emailVerified} onVerify={sendVerification}/></div></section>}
       {rescheduleId && (
