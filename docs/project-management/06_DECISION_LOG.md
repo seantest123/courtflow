@@ -49,3 +49,7 @@ User approved activation with full concurrency verification deferred to mandator
 
 ### 2026-12-12 — Task 2.1 Issue 4 status integrity
 User approved activation. Inspected existing records, database functions, development frontend and relevant deployed legacy payment functions. Rollback tests validated existing records and rejected invalid values in bookings, booking_slots and balance_transactions. Migration booking_status_constraints from commit 76e3697b1d23a4849d5b25ca357737bb804fc4f7 applied successfully; all three constraints validated. Existing manual payment and hold constraints retained. No frontend deployment or payment activation. Status transition and end-to-end workflow verification remain in later roadmap tasks. Issue 4 remediation complete; next Issue 5 anonymous database permissions.
+
+
+### 2026-12-12 — Recovery prerequisite
+User approved bringing essential Task 6.5 recovery work forward before Task 2.1 Issue 5 permission changes. Created recovery/2026-12-12-pre-permissions from feature/admin-studio. Supabase project healthy; backup availability and restore capability not verified by connector. Next: inspect dashboard database backups and establish secure recovery plan, including schema/data, auth, storage, edge functions and configuration. No database permissions changed. Resume Issue 5 after recovery readiness verified.
