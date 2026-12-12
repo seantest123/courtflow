@@ -1,5 +1,5 @@
-// Legacy automatic settlement is paused. Validate webhook authenticity but
-// never acknowledge an unprocessed settlement as successful or create bookings.
+// Legacy automatic settlement is paused. Acknowledge only a durable signed receipt, not settlement.
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2.49.4";
 const reply=(message:string,status:number)=>new Response(message,{status,headers:{"Cache-Control":"no-store"}});
 Deno.serve(async(req)=>{
  if(req.method!=="POST")return reply("Method not allowed",405);
@@ -21,8 +21,17 @@ Deno.serve(async(req)=>{
  if(!verified)return reply("Invalid signature",401);
  let event;try{event=JSON.parse(raw);}catch{return reply("Malformed event",400);}
  if(typeof event?.data?.attributes?.type!=="string")return reply("Malformed event",400);
- // Fail closed for every signed legacy event. Provider retry/review is preferable
- // to discarding a payment signal while manual reconciliation is outstanding.
- console.warn("Authenticated legacy PayMongo event requires manual review");
- return reply("Legacy settlement paused; manual review required",503);
+ const eventId=event?.data?.id;
+ const eventType=event.data.attributes.type;
+ const candidate=event.data.attributes.data?.id;
+ if(typeof eventId!=="string"||!/^evt_[A-Za-z0-9_-]{1,120}$/.test(eventId)||eventType.length<1||eventType.length>100)return reply("Malformed event",400);
+ const objectId=typeof candidate==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(candidate)?candidate:null;
+ const url=Deno.env.get("SUPABASE_URL"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(!url||!serviceKey)return reply("Review queue unavailable",503);
+ try{
+  const db=createClient(url,serviceKey,{auth:{persistSession:false}});
+  const {error}=await db.from("berry_legacy_payment_event_review").insert({event_id:eventId,event_type:eventType,object_id:objectId});
+  if(error&&error.code!=="23505")return reply("Review queue unavailable",503);
+  return Response.json({received:true,settlement:"manual_review"},{headers:{"Cache-Control":"no-store"}});
+ }catch{return reply("Review queue unavailable",503);}
 });
