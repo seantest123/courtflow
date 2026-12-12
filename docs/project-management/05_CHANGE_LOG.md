@@ -237,3 +237,7 @@ Rollback test using actual RPCs: second customer proof submission and cancellati
 
 ### Task 2.7 — unpaid expiry and cancellation
 Rollback test actual quote, expiry and cancellation RPCs: initial occupied slot verified, simulated deadline and hold expiry, cleanup marked payment expired and released hold, calendar no longer occupied, new quote same slot succeeded, owner unpaid cancellation released slot. All assertions passed. No persistent changes. Scheduled execution not yet verified. Next inspect confirmation/rejection notification and reconcile payment records.
+
+
+### Task 2.7 — consolidated database verification
+2026-12-12: Actual RPC assertions passed for repeated approval returning original booking, unauthorized approval, expired/foreign proof rejection, expired approval rejection, incorrect amount rejection, correct 300 payment creating booked slot and confirmation queue, normalized duplicate reference rejection, rejection releasing hold without booking or confirmation queue, and valid proof metadata transitioning to awaiting_verification/payment_pending. Synthetic fixtures rolled back; no real upload, email delivery or persistent data changes. Initial fixture errors (generated rental_amount and proof return type) corrected and rerun. Retain existing architecture. Outstanding: scheduled execution, actual upload, HTTP/browser and email delivery QA; Vercel quota blocker. Backend tested scope passed; full acceptance remains open. Next assess transition to 2.8 account balance integrity with outstanding gates preserved.
