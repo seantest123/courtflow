@@ -150,3 +150,7 @@ Existing courts RLS permits public reads and admin-only updates. Refined staged 
 
 ### Task 2.6 — balance, manual quote and rate authorization tests
 Staged migration rollback tests passed: rate 350.50, two nonconsecutive balance hours total/slot sum 701, temporary balance 2000→1299, ledger debit -701; manual quote at 350.50 plus configured fee retained amount and rental_amount after rate changed to 400. Authenticated ordinary customer update affected zero courts, admin update affected one, negative rate rejected. No persistent changes or real payments. Next inspect frontend pricing reads and stale quote behavior, operating hours validation and legacy compatibility; activation requires explicit shared DB approval, keep live rate 300 until compatible production rollout. Manual settlement and browser QA remain outstanding.
+
+
+### Task 2.6 — compatible pricing display integration
+src/App.jsx commit c12ddbd816c4cc86029739bd186bf59dd72c1df2 readback verified. Customer court load and admin court settings load select full existing court row to support optional hourly_rate before migration; default 300 fallback. Customer base total rounded to cents, checkout rate and court information dynamic, walk-in estimate dynamic. No rate editing enabled yet; stale quote/refresh and operating hours checks remain. Vercel lookup by commit returned no deployment yet, build/browser verification outstanding. No production or database changes. Next verify deployment and finish safe rate editing/activation sequencing.
