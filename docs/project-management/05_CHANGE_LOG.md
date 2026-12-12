@@ -61,3 +61,7 @@ User approved bringing essential Task 6.5 recovery work forward before Task 2.1 
 
 ### Recovery setup — 2026-12-12
 Created and read-back verified four targeted rollback scripts and recovery runbook under supabase/recovery. No rollback executed. Free plan per user; secure manual schema/data export and isolated restore verification pending, along with Edge Function archive and Vercel rollback target. Issue 5 remains paused.
+
+
+### Recovery metadata snapshot — 2026-12-12
+Read-only export committed and read-back verified under supabase/recovery/schema-2026-12-12: 137 constraints, 231 columns, 48 policies, 49 indexes, 5 triggers, 28 relation ACL/RLS records, 5 column ACLs, 27 default ACLs, 51 public function ACLs. Partial metadata inventory, not restorable backup. Next: securely archive function definitions after secret review, Edge Functions, verify Vercel rollback and private data export/restore. No database changes. Issue 5 remains paused.
