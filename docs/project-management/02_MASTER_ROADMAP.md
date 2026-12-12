@@ -124,3 +124,7 @@ Main App.jsx lines 712 and 2224 query booking_slots directly for availability; d
 
 ### 2026-12-12 — Pricing dependency (2.6 / 3.9)
 Verified both berry_validate_booking overloads calculate base as 300 times selected hours; both berry_pay_balance overloads persist 300 per slot. No dedicated hourly rate column found in public catalog. Historical rationale and other payment paths unverified. Owner confirms admin-configurable hourly pricing is core scope. Acceptance: authorized admin rate changes, server-authoritative consistent GCash/balance/walk-in pricing, historical confirmed amounts preserved, accurate revenue records, unauthorized edits blocked. Audit existing controls and all consumers in 2.6; admin UX in 3.9. No pricing changes now; active task remains 2.1 Issue 2 financial constraints.
+
+
+### 2026-12-12 — Task 2.1 Issue 2 financial constraints
+User approved shared database activation. Migration financial_value_constraints from commit b1b7ba8d99fd5dd5cb35dd8ade08ed2ea75a7276 applied successfully; all six CHECK constraints verified validated. Rollback-only tests rejected invalid values and accepted unchanged valid values. Existing manual amount/fee checks retained; signed ledger amounts preserved. No frontend deployment or pricing change. Full workflow testing remains for 2.7/2.8 and phase 5. User clarified original PHP300 was their chosen standard hourly rate; investigate configurable replacement in 2.6. Issue 2 constraint remediation complete; next Issue 3 overlapping booking protection. Issue 1 remains deferred to phase 6 compatibility gate.
