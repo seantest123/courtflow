@@ -1610,7 +1610,11 @@ function CustomerApp() {
       if(!manualMethods.some(m=>m.id===payment)){setBookingError("Select a payment method.");return;}
       manualLock.current=true;setManualStarting(true);
       try{
-        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice},headers:adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}});
+        const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+        if(!stillCurrent())return;
+        const session=sessionData?.session;
+        if(sessionError||session?.user.id!==identity.id||!session.access_token){setBookingError("Your session could not be confirmed. Please sign in again.");return;}
+        const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice},headers:{Authorization:`Bearer ${session.access_token}`,...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{})}});
         if(!stillCurrent())return;
         if(error||data?.success!==true||!data.reservation?.id)throw new Error("Reservation uncertain");
         setCheckoutManualPaymentId(data.reservation.id);setAutoOpenManual(false);setStep("manual");setPanelOpen(true);setHoldDeadline(null);setRecoveryVersion(v=>v+1);
@@ -1623,9 +1627,10 @@ function CustomerApp() {
       if(manualLock.current)return;
       manualLock.current=true;setManualStarting(true);
       try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      if(!stillCurrent()||sessionData.session?.user.id!==identity.id||!token)return;
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+      const token=sessionData?.session?.access_token;
+      if(!stillCurrent())return;
+      if(sessionError||sessionData?.session?.user.id!==identity.id||!token){setBookingError("Your session could not be confirmed. Please sign in again.");return;}
       let result;
       try {
         const res = await fetch(
