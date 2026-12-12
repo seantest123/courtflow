@@ -281,3 +281,7 @@ Owner authorized independent verification and advancement. Rollback-only actual 
 
 ### Task 2.10 remaining database acceptance tests
 Rollback-only tests passed: frozen balance permits actual quoted GCash checkout creating awaiting_payment; banned conversion RPC rejects at restriction guard before slot validation; banned authenticated customer UPDATE of temporary paid booking slot rejects with Customer booking access restricted. No persistent changes or money transfer. Remaining gate: authenticated browser workflow testing; 2.10 remains active per owner direction.
+
+
+### 2.10 browser finding and fix
+Owner reported first four restriction checks passed; screenshot showed frozen balance still selectable. Owner confirmed cleanup and authorized fix. App.jsx commit ddd1c41b9bcd01e337f7f8b622e0c28733689f7c gates balance availability on loaded restriction and unfrozen state, clears stale selection, labels frozen state, preserves GCash and backend checks. Committed source readback verified; Vercel lookup by SHA returned no deployment yet. Build and browser retest pending; task remains active. No production promotion.
