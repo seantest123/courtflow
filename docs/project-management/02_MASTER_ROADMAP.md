@@ -168,3 +168,7 @@ Rollback test maintenance_booking status rejects ordinary validator and permits 
 
 ### Task 2.5 exit / 2.6 entry
 Owner approved retaining simultaneous booking test as mandatory 5.4 QA; existing unique indexes and reciprocal triggers verified active, zero current booked/hold conflicts. Concurrency not certified. Active task 2.6 pricing and operating hours; owner-approved customizable hourly rate, initial 300, historical amounts preserved. Audit before changes.
+
+
+### Task 2.6 — approved shared database activation
+Owner explicitly approved four staged database updates with rate locked. Applied migration locked_configurable_pricing_and_operating_hours successfully to uxmhsigqahdsgianqlof. Postcheck rate 300, rate_editing_enabled false, hours 10–17, three validated guards and two quoted RPCs installed. No frontend promotion or automated payment activation. Next verify legacy compatibility and deploy compatible balance endpoint after recovery preparation; frontend build/browser verification remains blocked by Vercel quota. Keep variable rate locked until production compatibility and explicit rollout approval. Task 2.6 remains open.
