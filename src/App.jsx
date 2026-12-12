@@ -3104,13 +3104,51 @@ function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSetti
   </div>;
 }
 
-function CustomerRestrictions({customer,onChanged}){
- const [history,setHistory]=useState(null),[action,setAction]=useState("suspend"),[reason,setReason]=useState(""),[until,setUntil]=useState(""),[amount,setAmount]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
- async function refresh(){const {data,error}=await supabaseAdmin.rpc("berry_admin_customer_history",{p_user:customer.id});if(error){setError(error.message);return;}setHistory(data||[]);}
- useEffect(()=>{refresh();},[customer.id]);
+function customerActionArgs(customer,action,reason,until,amount,now=Date.now()){
+ const clean=reason.trim();
+ if(!clean||clean.length>2000)throw Error("Enter a reason of up to 2,000 characters.");
+ if(!["suspend","ban","reinstate","freeze","unfreeze","credit","deduct"].includes(action))throw Error("Invalid action.");
+ let expiry=null,value=null;
+ if(action==="suspend"){
+   const time=Date.parse(until+":00+08:00");
+   if(!Number.isFinite(time)||time<=now)throw Error("Choose a future suspension expiry in Philippine time.");
+   expiry=new Date(time).toISOString();
+ }
+ if(["credit","deduct"].includes(action)){
+   if(!/^\d+(\.\d{1,2})?$/.test(amount.trim())||!Number.isFinite(Number(amount))||Number(amount)<=0)throw Error("Enter a positive amount with up to two decimal places.");
+   value=Number(amount);
+   if(action==="deduct"&&(!validWalletAmount(customer.balance)||value>Number(customer.balance)))throw Error("Insufficient recorded balance.");
+ }
+ return {p_user:customer.id,p_action:action,p_reason:clean,p_until:expiry,p_amount:value};
+}
+function CustomerRestrictions({customer,onChanged,actionLock,busy,setBusy,uncertain,setUncertain}){
+ const [history,setHistory]=useState(null),[action,setAction]=useState("suspend"),[reason,setReason]=useState(""),[until,setUntil]=useState(""),[amount,setAmount]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [historyState,setHistoryState]=useState("loading"),historyRequest=useRef(0);
+ async function refresh(){
+   const request=++historyRequest.current;
+   try{const {data,error}=await supabaseAdmin.rpc("berry_admin_customer_history",{p_user:customer.id});if(request!==historyRequest.current)return false;if(error||!Array.isArray(data))throw Error("History unavailable");setHistory(data);setHistoryState("ready");return true;}
+   catch{if(request===historyRequest.current)setHistoryState("error");return false;}
+ }
+ useEffect(()=>{refresh();return()=>{++historyRequest.current;};},[customer.id]);
  const state=history?.[0]?.after_state||{};
  const labels={suspend:"Temporary suspension",ban:"Permanent ban",reinstate:"Reinstate",freeze:"Freeze balance",unfreeze:"Unfreeze balance",credit:"Credit balance",deduct:"Deduct balance"};
- async function submit(e){e.preventDefault();if(busy||!reason.trim()||!confirm(labels[action]+" for "+(customer.name||customer.email)+"?"))return;setBusy(true);setError("");try{const {error}=await supabaseAdmin.rpc("berry_admin_customer_action",{p_user:customer.id,p_action:action,p_reason:reason.trim(),p_until:action==="suspend"?new Date(until+":00+08:00").toISOString():null,p_amount:["credit","deduct"].includes(action)?amount:null});if(error)throw error;setReason("");setAmount("");await refresh();await onChanged();}catch(e){setError(e.message||"Action failed");}finally{setBusy(false);}}
+ async function submit(e){
+   e.preventDefault();if(actionLock.current||busy||uncertain||historyState!=="ready")return;
+   setError("");setNotice("");
+   let args;
+   try{args=customerActionArgs(customer,action,reason,until,amount);}catch(e){setError(e.message);return;}
+   if(!confirm(labels[action]+(args.p_amount!==null?" · ₱"+args.p_amount.toFixed(2):"")+" for "+(customer.name||customer.email)+"?"))return;
+   actionLock.current=true;setBusy(true);
+   try{
+     const {data,error}=await supabaseAdmin.rpc("berry_admin_customer_action",args);
+     if(error||data?.user_id!==customer.id||!validWalletAmount(data.balance))throw Error("Result uncertain");
+     setReason("");setAmount("");setNotice("Change recorded.");
+     setHistoryState("loading");
+     const results=await Promise.allSettled([refresh(),onChanged()]);
+     if(results.some(r=>r.status!=="fulfilled"||r.value!==true)){setUncertain(true);setNotice("Change recorded. Reload and verify the current account state before another adjustment.");}
+   }catch{setUncertain(true);setError("Change could not be confirmed. Reload and review the audit history and balance before another adjustment.");}
+   finally{actionLock.current=false;setBusy(false);}
+ }
  const suspended=!!state.suspended_until&&new Date(state.suspended_until)>new Date();
  const restricted=state.banned||suspended;
  const field={display:"grid",gap:7,fontSize:13,fontWeight:600};
@@ -3119,19 +3157,19 @@ function CustomerRestrictions({customer,onChanged}){
  return <section style={{borderTop:"1px solid "+COLORS.border,marginTop:28,paddingTop:24,display:"grid",gap:20}}>
  <div><h3 style={{fontSize:20,margin:"0 0 5px"}}>Account controls</h3><p style={{fontSize:13,color:COLORS.muted,margin:0}}>Manage booking privileges and account credit. Existing paid reservations are retained.</p></div>
  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12}}>
- <div style={tile}><small style={{color:COLORS.muted}}>Booking access</small><div style={{fontWeight:700,fontSize:16,marginTop:8,color:restricted?"#a33b32":COLORS.pine}}>{history===null?"Loading…":state.banned?"Permanently banned":suspended?"Suspended":"Active"}</div>{suspended&&<small>Until {new Date(state.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</small>}</div>
- <div style={tile}><small style={{color:COLORS.muted}}>Account balance</small><div style={{fontWeight:700,fontSize:22,marginTop:5}}>{money(customer.balance)}</div><small style={{color:state.balance_frozen?"#a33b32":COLORS.pine}}>{history===null?"Loading…":state.balance_frozen?"Frozen":"Available"}</small></div></div>
+ <div style={tile}><small style={{color:COLORS.muted}}>Booking access</small><div style={{fontWeight:700,fontSize:16,marginTop:8,color:restricted?"#a33b32":COLORS.pine}}>{historyState!=="ready"?"Unavailable":state.banned?"Permanently banned":suspended?"Suspended":"Active"}</div>{suspended&&<small>Until {new Date(state.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</small>}</div>
+ <div style={tile}><small style={{color:COLORS.muted}}>Account balance</small><div style={{fontWeight:700,fontSize:22,marginTop:5}}>{money(customer.balance)}</div><small style={{color:state.balance_frozen?"#a33b32":COLORS.pine}}>{historyState!=="ready"?"Unavailable":state.balance_frozen?"Frozen":"Available"}</small></div></div>
  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))",gap:16,alignItems:"start"}}>
  <form onSubmit={submit} style={{...tile,background:"#f7faf9",display:"grid",gap:14}}><div><h4 style={{margin:"0 0 4px",fontSize:16}}>Manage account</h4><small style={{color:COLORS.muted}}>All changes require a reason and are recorded.</small></div>
  <label style={field}>Action<select className="cf-input" value={action} disabled={busy} onChange={e=>setAction(e.target.value)}>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
  {action==="suspend"&&<label style={field}>Suspension ends (Philippine time)<input className="cf-input" type="datetime-local" required value={until} onChange={e=>setUntil(e.target.value)}/></label>}
  {["credit","deduct"].includes(action)&&<label style={field}>Amount (PHP)<input className="cf-input" type="number" min="0.01" step="0.01" required value={amount} onChange={e=>setAmount(e.target.value)}/></label>}
  <label style={field}>Reason <textarea className="cf-input" style={{minHeight:88,padding:12,resize:"vertical"}} placeholder="Explain why this action is necessary…" required maxLength={2000} value={reason} onChange={e=>setReason(e.target.value)}/></label>
- <div style={{display:"flex",justifyContent:"flex-end"}}><button className="cf-btn" style={{background:["ban","deduct","suspend","freeze"].includes(action)?"#a33b32":COLORS.pine,color:"#fff",padding:"11px 18px",borderRadius:8,fontWeight:600,opacity:busy||history===null||!reason.trim()?0.5:1}} disabled={busy||history===null||!reason.trim()} type="submit">{busy?"Saving…":labels[action]}</button></div>{error&&<p role="alert" style={{color:"#a33b32",margin:0,fontSize:13}}>{error}</p>}</form>
- <div style={tile}><h4 style={{margin:"0 0 5px",fontSize:16}}>Activity history</h4><p style={{fontSize:12,color:COLORS.muted,margin:"0 0 16px"}}>Administrative changes to this account</p>{history===null&&<p>Loading history…</p>}{history?.length===0&&<div style={{textAlign:"center",padding:"32px 12px",background:"#f7faf9",borderRadius:8}}><strong style={{fontSize:14}}>No account changes yet</strong><p style={{fontSize:12,color:COLORS.muted,margin:"6px 0 0"}}>Future actions will appear here.</p></div>}<div style={{maxHeight:420,overflowY:"auto"}}>{history?.map(h=><div key={h.id} style={{borderTop:"1px solid "+COLORS.border,padding:"14px 0",overflowWrap:"anywhere"}}><strong style={{fontSize:14}}>{labels[h.action]||h.action}</strong><div style={{fontSize:12,color:COLORS.muted,margin:"4px 0 8px"}}>{new Date(h.created_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</div><div style={{fontSize:13}}>{h.reason}</div>{["credit","deduct"].includes(h.action)&&<div style={{fontSize:13,fontWeight:600,marginTop:6}}>{money(h.before_state.balance)} → {money(h.after_state.balance)}</div>}<small style={{color:COLORS.muted,fontSize:10}}>Admin: {h.admin_id}</small></div>)}</div></div></div></section>;
+ <div style={{display:"flex",justifyContent:"flex-end"}}><button className="cf-btn" style={{background:["ban","deduct","suspend","freeze"].includes(action)?"#a33b32":COLORS.pine,color:"#fff",padding:"11px 18px",borderRadius:8,fontWeight:600,opacity:busy||uncertain||historyState!=="ready"||!reason.trim()?0.5:1}} disabled={busy||uncertain||historyState!=="ready"||!reason.trim()} type="submit">{busy?"Saving…":labels[action]}</button></div>{error&&<p role="alert" style={{color:"#a33b32",margin:0,fontSize:13}}>{error}</p>}{notice&&<p role="status">{notice}</p>}{uncertain&&<p role="alert">Reload the page to review the recorded change before continuing.</p>}</form>
+ <div style={tile}><h4 style={{margin:"0 0 5px",fontSize:16}}>Activity history</h4><p style={{fontSize:12,color:COLORS.muted,margin:"0 0 16px"}}>Administrative changes to this account</p>{historyState!=="ready"&&<p role="status">{historyState==="error"?"History unavailable. Retry loading it.":"Loading history…"}</p>}{historyState==="error"&&<button className="cf-btn" disabled={busy} onClick={refresh}>Refresh history</button>}{historyState==="ready"&&history?.length===0&&<div style={{textAlign:"center",padding:"32px 12px",background:"#f7faf9",borderRadius:8}}><strong style={{fontSize:14}}>No account changes yet</strong><p style={{fontSize:12,color:COLORS.muted,margin:"6px 0 0"}}>Future actions will appear here.</p></div>}<div style={{maxHeight:420,overflowY:"auto"}}>{historyState==="ready"&&history?.map(h=><div key={h.id} style={{borderTop:"1px solid "+COLORS.border,padding:"14px 0",overflowWrap:"anywhere"}}><strong style={{fontSize:14}}>{labels[h.action]||h.action}</strong><div style={{fontSize:12,color:COLORS.muted,margin:"4px 0 8px"}}>{new Date(h.created_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</div><div style={{fontSize:13}}>{h.reason}</div>{["credit","deduct"].includes(h.action)&&<div style={{fontSize:13,fontWeight:600,marginTop:6}}>{money(h.before_state.balance)} → {money(h.after_state.balance)}</div>}<small style={{color:COLORS.muted,fontSize:10}}>Admin: {h.admin_id}</small></div>)}</div></div></div></section>;
 }
 
-function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId,onChanged}){
+function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId,onChanged,loadState,actionLock,actionBusy,setActionBusy,actionUncertain,setActionUncertain}){
   const [selected,setSelected]=useState(null);
   const [note,setNote]=useState("");
   const [sort,setSort]=useState("recent");
@@ -3145,11 +3183,12 @@ function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId,onC
   function choose(c){if(customer&&note!==(customer.notes||"")&&!confirm("Discard unsaved note changes?"))return;setSelected(c.id);setNote(c.notes||"");}
   return <div style={{display:"grid",gap:20}}>
     <div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Customer management</h2><p style={{margin:0,color:COLORS.muted}}>Customer directory, account balances and internal notes.</p></div>
-    <div className="berry-hub-metrics">{[["Customer records",customers.length],["Customers with bookings",customers.filter(c=>c.orderCount>0).length],["Recorded account balances",money(customers.reduce((s,c)=>s+Number(c.balance||0),0))]].map(([label,value])=><div key={label} style={panel}><div style={{fontSize:12,color:COLORS.muted}}>{label}</div><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div>
+    {actionUncertain&&<p role="alert">A customer change requires verification. Reload and review the account before making further adjustments.</p>}
+    {loadState!=="ready"?<section style={panel}><p role="status">{loadState==="error"?"Customer records unavailable. Refresh to retry.":"Loading customer records…"}</p><button className="cf-btn" disabled={actionBusy||!!savingNoteId} onClick={onChanged}>Refresh records</button></section>:<><div className="berry-hub-metrics">{[["Customer records",customers.length],["Customers with bookings",customers.filter(c=>c.orderCount>0).length],["Recorded account balances",money(customers.reduce((s,c)=>s+Number(c.balance||0),0))]].map(([label,value])=><div key={label} style={panel}><div style={{fontSize:12,color:COLORS.muted}}>{label}</div><strong style={{display:"block",fontSize:24,marginTop:8}}>{value}</strong></div>)}</div>
     <section style={panel}><div className="berry-hub-heading" style={{marginBottom:18}}><div><h3 style={{margin:"0 0 4px"}}>Customer directory</h3><small style={{color:COLORS.muted}}>{filtered.length} matching records</small></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input aria-label="Search customers" className="cf-input" placeholder="Search name, email or phone" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/><select aria-label="Sort customers" className="cf-input" value={sort} onChange={e=>{setSort(e.target.value);setPage(0);}}><option value="recent">Newest first</option><option value="name">Name A–Z</option><option value="bookings">Most bookings</option></select></div></div>
     {filtered.length===0?<div style={{padding:"40px 12px",textAlign:"center",color:COLORS.muted}}>No matching customer records.</div>:<div style={{overflowX:"auto"}}><table className="berry-directory-table"><thead><tr>{["Customer","Phone","Joined","Booking records","Account balance",""].map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{filtered.slice(currentPage*15,currentPage*15+15).map(c=><tr key={c.id}><td><div style={{display:"flex",alignItems:"center",gap:12}}><Avatar name={c.name} avatarUrl={c.avatar_url} size={36}/><div><strong>{c.name||"Unnamed customer"}</strong><div style={{fontSize:12,color:COLORS.muted}}>{c.email||"—"}</div></div></div></td><td>{c.phone||"—"}</td><td>{formatJoinDate(c.created_at)}</td><td>{c.orderCount}</td><td style={{fontVariantNumeric:"tabular-nums"}}>{money(c.balance)}</td><td><button className="cf-btn" style={{...primary,background:COLORS.pineLight,color:COLORS.pine}} onClick={()=>choose(c)}>View profile</button></td></tr>)}</tbody></table></div>}
     <div className="berry-hub-heading" style={{marginTop:16,fontSize:12,color:COLORS.muted}}><span>{filtered.length?currentPage*15+1:0}–{Math.min((currentPage+1)*15,filtered.length)} of {filtered.length}</span><div style={{display:"flex",gap:12}}><button className="cf-btn" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Previous</button><button className="cf-btn" disabled={(currentPage+1)*15>=filtered.length} onClick={()=>setPage(currentPage+1)}>Next</button></div></div></section>
-    {customer&&<StudioModal title="Customer profile" busy={!!savingNoteId} onClose={()=>{if(note===(customer.notes||"")||confirm("Discard unsaved note changes?"))setSelected(null);}}><div style={{display:"flex",alignItems:"center",gap:16,paddingBottom:20}}><Avatar name={customer.name} avatarUrl={customer.avatar_url} size={60}/><div style={{minWidth:0}}><h3 style={{margin:"0 0 4px",fontSize:21}}>{customer.name||"Customer profile"}</h3><div style={{color:COLORS.muted,overflowWrap:"anywhere",fontSize:13}}>{customer.email}</div><small style={{color:COLORS.muted}}>Member since {formatJoinDate(customer.created_at)} · {customer.phone||"No phone recorded"}</small></div></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:24}}>{[["Booking records",customer.orderCount,"Recorded reservations"],["Paddle rentals","—","Tracking not yet enabled"],["Account balance",money(customer.balance),"Recorded credit"]].map(([label,value,description])=><div key={label} style={{background:"#f5f7f8",border:"1px solid "+COLORS.border,borderRadius:10,padding:14}}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:22,margin:"8px 0"}}>{value}</strong><small style={{color:COLORS.muted}}>{description}</small></div>)}</div><section style={{border:"1px solid "+COLORS.border,borderRadius:12,padding:18}}><h3 style={{margin:"0 0 6px",fontSize:16}}>Internal customer notes</h3><p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Visible to staff only.</p><textarea aria-label="Internal customer notes" className="cf-input" style={{display:"block",width:"100%",minHeight:100,padding:12,resize:"vertical"}} value={note} disabled={!!savingNoteId} onChange={e=>setNote(e.target.value)}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" style={primary} disabled={!!savingNoteId||note===(customer.notes||"")} onClick={()=>saveNote(customer.id,note)}>{savingNoteId?"Saving…":"Save note"}</button></div></section><CustomerRestrictions key={customer.id} customer={customer} onChanged={onChanged}/></StudioModal>}
+    {customer&&<StudioModal title="Customer profile" busy={!!savingNoteId||actionBusy} onClose={()=>{if(note===(customer.notes||"")||confirm("Discard unsaved note changes?"))setSelected(null);}}><div style={{display:"flex",alignItems:"center",gap:16,paddingBottom:20}}><Avatar name={customer.name} avatarUrl={customer.avatar_url} size={60}/><div style={{minWidth:0}}><h3 style={{margin:"0 0 4px",fontSize:21}}>{customer.name||"Customer profile"}</h3><div style={{color:COLORS.muted,overflowWrap:"anywhere",fontSize:13}}>{customer.email}</div><small style={{color:COLORS.muted}}>Member since {formatJoinDate(customer.created_at)} · {customer.phone||"No phone recorded"}</small></div></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:24}}>{[["Booking records",customer.orderCount,"Recorded reservations"],["Paddle rentals","—","Tracking not yet enabled"],["Account balance",money(customer.balance),"Recorded credit"]].map(([label,value,description])=><div key={label} style={{background:"#f5f7f8",border:"1px solid "+COLORS.border,borderRadius:10,padding:14}}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:22,margin:"8px 0"}}>{value}</strong><small style={{color:COLORS.muted}}>{description}</small></div>)}</div><section style={{border:"1px solid "+COLORS.border,borderRadius:12,padding:18}}><h3 style={{margin:"0 0 6px",fontSize:16}}>Internal customer notes</h3><p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Visible to staff only.</p><textarea aria-label="Internal customer notes" className="cf-input" style={{display:"block",width:"100%",minHeight:100,padding:12,resize:"vertical"}} value={note} disabled={!!savingNoteId} onChange={e=>setNote(e.target.value)}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" style={primary} disabled={!!savingNoteId||note===(customer.notes||"")} onClick={()=>saveNote(customer.id,note,customer.notes||"")}>{savingNoteId?"Saving…":"Save note"}</button></div></section><CustomerRestrictions key={customer.id} customer={customer} onChanged={onChanged} actionLock={actionLock} busy={actionBusy} setBusy={setActionBusy} uncertain={actionUncertain} setUncertain={setActionUncertain}/></StudioModal>}</>}
   </div>;
 }
 
@@ -3367,6 +3406,9 @@ function AdminView({ courtId }) {
   const [customers, setCustomers] = useState([]);
   const [customerSearch, setCustomerSearch] = useState("");
   const [savingNoteId, setSavingNoteId] = useState(null);
+  const [customerLoadState,setCustomerLoadState]=useState("loading");
+  const customerRequest=useRef(0),customerActionLock=useRef(false),noteLock=useRef(false);
+  const [customerActionBusy,setCustomerActionBusy]=useState(false),[customerActionUncertain,setCustomerActionUncertain]=useState(false);
   const [search, setSearch] = useState("");
   const [bookingDate,setBookingDate]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
   const [bookingFilter,setBookingFilter]=useState("all");
@@ -3671,46 +3713,36 @@ function AdminView({ courtId }) {
     loadClosures();
   }
 
-  async function loadCustomers() {
-    const { data: usersData, error: usersErr } = await supabaseAdmin
-      .from("users")
-      .select("id, name, email, phone, notes, created_at, avatar_url, balance")
-      .eq("is_admin", false)
-      .order("created_at", { ascending: false });
-
-    if (usersErr) {
-      console.error(usersErr.message);
-      return;
-    }
-
-    const { data: bookingsData, error: bookingsErr } = await supabaseAdmin
-      .from("bookings")
-      .select("user_id, total_amount").neq("payment_status","test_void")
-      .not("user_id", "is", null);
-
-    if (bookingsErr) {
-      console.error(bookingsErr.message);
-      return;
-    }
-
-    const merged = usersData.map((u) => {
-      const theirBookings = bookingsData.filter((b) => b.user_id === u.id);
-      return {
-        ...u,
-        orderCount: theirBookings.length,
-        totalSpent: theirBookings.reduce((sum, b) => sum + Number(b.total_amount), 0),
-      };
-    });
-
-    setCustomers(merged);
+  async function loadCustomers(){
+    const request=++customerRequest.current;
+    try{
+      const [users,notes,bookings]=await Promise.all([
+        supabaseAdmin.from("users").select("id,name,email,phone,created_at,avatar_url,balance").eq("is_admin",false).order("created_at",{ascending:false}),
+        supabaseAdmin.rpc("berry_admin_customer_notes"),
+        supabaseAdmin.from("bookings").select("user_id,total_amount").neq("payment_status","test_void").not("user_id","is",null)
+      ]);
+      if(request!==customerRequest.current)return false;
+      if([users,notes,bookings].some(r=>r.error||!Array.isArray(r.data)))throw Error("Directory unavailable");
+      const byUser=new Map(notes.data.map(n=>[n.user_id,n.notes]));
+      if(users.data.some(u=>!byUser.has(u.id)))throw Error("Notes incomplete");
+      const merged=users.data.map(u=>{
+        const records=bookings.data.filter(b=>b.user_id===u.id);
+        return {...u,notes:byUser.get(u.id),orderCount:records.length,totalSpent:records.reduce((sum,b)=>sum+Number(b.total_amount),0)};
+      });
+      setCustomers(merged);setCustomerLoadState("ready");return true;
+    }catch{if(request===customerRequest.current)setCustomerLoadState("error");return false;}
   }
 
-  async function saveCustomerNote(id, notes) {
-    setSavingNoteId(id);
-    const { data, error } = await supabaseAdmin.from("users").update({ notes }).eq("id", id).select("id, notes").single();
-    setSavingNoteId(null);
-    if (error) { alert("Note could not be saved: " + error.message); return; }
-    setCustomers((prev) => prev.map((c) => c.id === id ? { ...c, notes: data.notes } : c));
+  async function saveCustomerNote(id,notes,previous){
+    if(noteLock.current||customerActionLock.current||customerLoadState!=="ready")return;
+    if(notes.length>10000){alert("Notes must be at most 10,000 characters.");return;}
+    noteLock.current=true;setSavingNoteId(id);
+    try{
+      const {data,error}=await supabaseAdmin.rpc("berry_admin_save_customer_note",{p_user:id,p_notes:notes,p_previous:previous});
+      if(error||data!==true){alert("Note change could not be confirmed. Refresh the customer record before retrying.");await loadCustomers();return;}
+      await loadCustomers();
+    }catch{alert("Note change could not be confirmed. Refresh the customer record before retrying.");await loadCustomers();}
+    finally{noteLock.current=false;setSavingNoteId(null);}
   }
 
   async function adminCancelBooking(booking) {
@@ -3775,7 +3807,7 @@ function AdminView({ courtId }) {
           <button type="button"
             key={t.id}
             aria-current={adminTab===t.id?"page":undefined}
-            onClick={() => {setSettingsPage(null);setAdminTab(t.id);}}
+            disabled={customerActionBusy||!!savingNoteId} onClick={() => {setSettingsPage(null);setAdminTab(t.id);if(t.id==="customers")loadCustomers();}}
             style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 8, cursor: "pointer", marginBottom: 4, background: adminTab === t.id ? "#B94B64" : "transparent", color: adminTab === t.id ? "#ffffff" : "#343D38", fontWeight: adminTab === t.id ? 600 : 400, fontSize: 14 }}
           >
             <t.icon size={16} />
@@ -3887,7 +3919,7 @@ function AdminView({ courtId }) {
         {adminTab === "events" && <AdminEvents courtId={courtId} />}
         {adminTab === "rentals" && <PaddleRentalAdmin />}
         {adminTab === "reports" && <RevenueReports courtId={courtId} />}
-        {adminTab === "customers" && <CustomerDirectory customers={customers} search={customerSearch} setSearch={setCustomerSearch} saveNote={saveCustomerNote} savingNoteId={savingNoteId} onChanged={loadCustomers} />}
+        {adminTab === "customers" && <CustomerDirectory customers={customers} search={customerSearch} setSearch={setCustomerSearch} saveNote={saveCustomerNote} savingNoteId={savingNoteId} onChanged={loadCustomers} loadState={customerLoadState} actionLock={customerActionLock} actionBusy={customerActionBusy} setActionBusy={setCustomerActionBusy} actionUncertain={customerActionUncertain} setActionUncertain={setCustomerActionUncertain} />}
 
         {adminTab === "requests" && <PaymentVerification customers={customers} courtId={courtId} />}
         {adminTab === "feedback" && <FeedbackInbox />}
