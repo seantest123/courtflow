@@ -113,3 +113,5 @@ Owner clarified that 2.10 must be completed before advancing. Restore 2.10 as ac
 
 ### 2.10 acceptance closure / 2.11 entry
 Owner confirmed corrected browser behavior after requested freeze/unfreeze retest (interpreted as passing both and GCash availability). Prior owner first four checks passed; rollback database acceptance tests passed. Fix ddd1c41 deployed to preview dpl_A4vpRCMcnQ71tQuGTGyjREVmdMB1, READY verified. Automatic deployment trigger cause unresolved; manual preview successful. 2.10 complete within acceptance scope; general Phase 5 regression remains. Active 2.11 maintenance modes and Admin View authorization. No production promotion. Test account cleanup after final retest not explicitly confirmed.
+
+- Approved: defer 2.11 remaining acceptance to mandatory Phase 5.7/5.8; not waived. No activation until runtime tests pass. Advance 2.12.
