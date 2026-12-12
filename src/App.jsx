@@ -865,7 +865,36 @@ function CustomerApp() {
   const [restriction,setRestriction]=useState(null);
   const [adminViewAuthorized,setAdminViewAuthorized]=useState(false);
   const [adminViewToken,setAdminViewToken]=useState(null);
-  useEffect(()=>{let active=true;async function verifyAdminView(){const {data:{user},error}=await supabaseAdmin.auth.getUser();if(error||!user){if(active){setAdminViewAuthorized(false);setAdminViewToken(null);}return;}const {data:row,error:rowError}=await supabaseAdmin.from("users").select("is_admin").eq("id",user.id).single();const {data:sessionData}=await supabaseAdmin.auth.getSession();if(active){const ok=!rowError&&row?.is_admin===true&&!!sessionData.session?.access_token;setAdminViewAuthorized(ok);setAdminViewToken(ok?sessionData.session.access_token:null);}}verifyAdminView();const {data:listener}=supabaseAdmin.auth.onAuthStateChange(()=>verifyAdminView());return()=>{active=false;listener.subscription.unsubscribe();};},[]);
+  useEffect(()=>{
+    let active=true,timer,request=0,sessionId=null;
+    const clear=()=>{setAdminViewAuthorized(false);setAdminViewToken(null);};
+    async function verifyAdminView(){
+      const version=++request,expected=sessionId;
+      const current=()=>active&&version===request&&expected===sessionId;
+      try{
+        if(!expected){if(current())clear();return;}
+        const {data:authData,error}=await supabaseAdmin.auth.getUser();
+        const user=authData?.user;
+        if(error||user?.id!==expected||user.is_anonymous){if(current())clear();return;}
+        const {data:row,error:rowError}=await supabaseAdmin.from("users").select("is_admin").eq("id",expected).single();
+        const {data:sessionData,error:sessionError}=await supabaseAdmin.auth.getSession();
+        const session=sessionData?.session;
+        if(!current())return;
+        const ok=!rowError&&!sessionError&&row?.is_admin===true&&session?.user?.id===expected&&!!session.access_token;
+        setAdminViewAuthorized(ok);setAdminViewToken(ok?session.access_token:null);
+      }catch{if(current())clear();}
+    }
+    const {data:listener}=supabaseAdmin.auth.onAuthStateChange((_event,session)=>{
+      if(!active)return;
+      const id=session?.user?.id??null;
+      ++request;clearTimeout(timer);
+      if(id!==sessionId||!id){sessionId=id;clear();}
+      if(id)timer=setTimeout(verifyAdminView,0);
+    });
+    const poll=setInterval(verifyAdminView,15000);
+    window.addEventListener("focus",verifyAdminView);
+    return()=>{active=false;++request;clearTimeout(timer);clearInterval(poll);listener.subscription.unsubscribe();window.removeEventListener("focus",verifyAdminView);};
+  },[]);
   useEffect(()=>{if(!currentUserId){setRestriction(null);return;}let active=true;async function refresh(){const {data,error}=await supabase.rpc("berry_my_restriction_status");if(active)setRestriction(error||!data?null:{...data,userId:currentUserId});}refresh();window.addEventListener("focus",refresh);const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};},[currentUserId]);
   const restrictionReady=restriction?.userId===currentUserId&&!!restriction;
   useEffect(()=>{if(restrictionReady&&restriction.balance_frozen)setPayment(p=>p==="balance"?null:p);},[restrictionReady,restriction?.balance_frozen]);
@@ -1216,11 +1245,22 @@ function CustomerApp() {
   }
   useEffect(()=>{
     if(courtSettings.status!=="maintenance_booking"||!adminViewAuthorized||!currentUserId)return;
-    let active=true;
+    let active=true,checking=false;
+    const identity=sessionIdentity.current;
+    const current=()=>active&&sessionIdentity.current===identity&&identity.id===currentUserId;
     async function verify(){
-      const {data,error}=await supabase.auth.getUser();
-      const allowed=!error&&data?.user?.email_confirmed_at&&await approvedTestEmail(data.user.email);
-      if(active&&!allowed){await supabase.auth.signOut({scope:"local"});setLoggedIn(false);setCurrentUserId(null);setView("home");setPanelOpen(false);setAuthError("This customer account is not approved for Admin View.");}
+      if(checking||!current())return;
+      checking=true;
+      try{
+        const {data,error}=await supabase.auth.getUser();
+        if(!current())return;
+        const allowed=!error&&data?.user?.id===identity.id&&data.user.email_confirmed_at&&await approvedTestEmail(data.user.email);
+        if(!current()||allowed)return;
+        setPanelOpen(false);setAuthError("This customer account is not approved for Admin View.");
+        // Let the customer auth listener own identity changes; never clear a newer session.
+        await supabase.auth.signOut({scope:"local"});
+      }catch{if(current()){setPanelOpen(false);setAuthError("Admin View access could not be verified. Refresh before continuing.");}}
+      finally{checking=false;}
     }
     verify();window.addEventListener("focus",verify);const timer=setInterval(verify,15000);
     return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",verify);};
@@ -3534,23 +3574,38 @@ function AdminView({ courtId }) {
   const [testEmail,setTestEmail]=useState("");
   const [testAccountError,setTestAccountError]=useState("");
   const [testAccountBusy,setTestAccountBusy]=useState(false);
+  const [testAccountState,setTestAccountState]=useState("loading");
+  const testAccountLock=useRef(false);
+  const testAccountRequest=useRef(0);
   async function loadTestAccounts(){
-    const {data,error}=await supabaseAdmin.from("berry_admin_view_test_accounts").select("email").order("email");
-    if(error){setTestAccountError(error.message);return;}
-    setTestAccounts(data||[]);
+    const request=++testAccountRequest.current;
+    setTestAccountState("loading");
+    try{
+      const {data,error,count}=await supabaseAdmin.from("berry_admin_view_test_accounts").select("email",{count:"exact"}).order("email");
+      if(request!==testAccountRequest.current)return false;
+      if(error||!Array.isArray(data)||count!==data.length)throw Error("Incomplete allowlist");
+      setTestAccounts(data);setTestAccountState("ready");setTestAccountError("");return true;
+    }catch{
+      if(request===testAccountRequest.current){setTestAccounts([]);setTestAccountState("error");setTestAccountError("Unable to load approved test accounts. Refresh before making changes.");}
+      return false;
+    }
   }
-  useEffect(()=>{loadTestAccounts();},[]);
+  useEffect(()=>{loadTestAccounts();return()=>{++testAccountRequest.current;};},[]);
   async function changeTestAccount(email,remove=false){
-    if(testAccountBusy)return;
+    if(testAccountLock.current||testAccountState!=="ready")return;
     const normalized=email.trim().toLowerCase();
-    if(!normalized.includes("@")||normalized.length>254){setTestAccountError("Enter a valid email address.");return;}
-    setTestAccountBusy(true);setTestAccountError("");
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)||normalized.length>254){setTestAccountError("Enter a valid email address.");return;}
+    if(testAccounts.some(a=>a.email===normalized)!==remove){setTestAccountError(remove?"Account no longer listed. Refresh.":"This account is already approved.");return;}
+    testAccountLock.current=true;setTestAccountBusy(true);setTestAccountError("");
     try{
       const table=supabaseAdmin.from("berry_admin_view_test_accounts");
-      const {error}=await (remove?table.delete().eq("email",normalized):table.insert({email:normalized}));
-      if(error){setTestAccountError(error.message);return;}
+      const {data,error}=await (remove?table.delete().eq("email",normalized):table.insert({email:normalized})).select("email").single();
+      if(error||data?.email!==normalized)throw Error("Unconfirmed change");
       setTestEmail("");await loadTestAccounts();
-    }finally{setTestAccountBusy(false);}
+    }catch{
+      await loadTestAccounts();
+      setTestAccountError("Change could not be confirmed. Review the refreshed list before retrying.");
+    }finally{testAccountLock.current=false;setTestAccountBusy(false);}
   }
 
   useEffect(() => {
@@ -4025,11 +4080,13 @@ function AdminView({ courtId }) {
             </div>
             <div style={{background:"#fff",border:`1px solid ${COLORS.border}`,borderRadius:10,padding:16,maxWidth:640}}>
               <h3 style={{margin:"0 0 8px",fontSize:14}}>Authorized test accounts</h3>
-              <p style={{fontSize:12,color:COLORS.muted}}>Manage approved customer emails for Admin View. Login enforcement is pending deployment.</p>
-              {testAccounts.map(account=><div key={account.email} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"10px 0",borderBottom:`1px solid ${COLORS.border}`}}><span style={{overflowWrap:"anywhere"}}>{account.email}</span><button className="cf-btn" disabled={testAccountBusy} onClick={()=>changeTestAccount(account.email,true)}>Remove</button></div>)}
+              <p style={{fontSize:12,color:COLORS.muted}}>Manage approved customer emails for Admin View during booking maintenance. Changes affect the shared allowlist.</p>
+              {testAccountState!=="ready"&&<p role="status">{testAccountState==="loading"?"Loading approved accounts…":"Approved accounts unavailable."}</p>}
+              <button className="cf-btn" disabled={testAccountBusy||testAccountState==="loading"} onClick={loadTestAccounts}>Refresh approved accounts</button>
+              {testAccountState==="ready"&&testAccounts.map(account=><div key={account.email} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:"10px 0",borderBottom:`1px solid ${COLORS.border}`}}><span style={{overflowWrap:"anywhere"}}>{account.email}</span><button className="cf-btn" disabled={testAccountBusy||testAccountState!=="ready"} onClick={()=>changeTestAccount(account.email,true)}>Remove</button></div>)}
               <form onSubmit={e=>{e.preventDefault();changeTestAccount(testEmail);}} style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:12}}>
                 <input type="email" required value={testEmail} onChange={e=>setTestEmail(e.target.value)} placeholder="Test account email" style={{flex:1,minWidth:160,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8}}/>
-                <button className="cf-btn" disabled={testAccountBusy} style={{background:COLORS.pine,color:"#fff",padding:"8px 14px",borderRadius:8}}>Add test account</button>
+                <button className="cf-btn" disabled={testAccountBusy||testAccountState!=="ready"} style={{background:COLORS.pine,color:"#fff",padding:"8px 14px",borderRadius:8}}>Add test account</button>
               </form>
               {testAccountError&&<p role="alert" style={{fontSize:12,color:"#b91c1c"}}>{testAccountError}</p>}
             </div>
