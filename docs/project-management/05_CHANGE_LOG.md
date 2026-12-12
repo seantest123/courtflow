@@ -125,3 +125,7 @@ Existing administrator identity simulated under authenticated role in rollback t
 
 ### 2026-12-12 — approved transition to 2.4
 Owner approved moving remaining 2.3 browser login/logout/revocation, live endpoint and signed URL tests to mandatory Phase 5 QA (5.2/5.8). Task 2.3 backend audit passed tested scope, not fully complete. Active task 2.4 court availability and booking engine. Preserve approved booking and manual GCash rules.
+
+
+### Task 2.4 — booking validator ambiguity discovered
+Calendar reconciliation expected 10 actual 10 missing/extra 0; one active court 10:00–17:00. Both validator overloads deny direct customer/anon execution. Rollback validation test failed with PostgreSQL 42725 ambiguous four-argument call; five-argument overload has DEFAULT false. Existing four-argument callers include walkin/multi, legacy hold/balance, test intent, request review/submit and manual payment initiation. No changes applied. Next inventory other overlapping defaults, reproduce with typed arguments and stage reversible correction preserving Admin View and legacy callers; test before shared backend activation. Remaining validator acceptance tests pending.
