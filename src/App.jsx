@@ -1168,6 +1168,10 @@ function CustomerApp() {
         setAuthError(error.message);
         return;
       }
+      if (!data.session || !data.user) {
+        setAuthError("Check your email for any required confirmation, then sign in.");
+        return;
+      }
       setLoggedIn(true);
       setCurrentUserId(data.user.id);
       setShowLogin(false);
@@ -1240,6 +1244,10 @@ function CustomerApp() {
       return;
     }
 
+    if (!data.session || !data.user) {
+      setMemberError("Check your email for any required confirmation, then sign in.");
+      return;
+    }
     setLoggedIn(true);
     setCurrentUserId(data.user.id);
     setProfile({ name: memberPreferredName || fullName, email: memberEmail, phone: "", avatar_url: null });
@@ -2644,7 +2652,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
 
   async function sendVerification(){if(verifyBusy)return;setVerifyBusy(true);setVerifyNotice("");try{const {data:sessionData}=await supabase.auth.getSession();const token=sessionData.session?.access_token;const res=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/berry-verify-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`}});const data=await res.json();if(!res.ok)throw Error(data?.error||"Could not send verification email.");if(data?.verified){setEmailVerified(true);setVerifyNotice("Email already verified.");}else setVerifyNotice("Verification email sent. Check your inbox.");}catch(e){setVerifyNotice(e.message||"Could not send verification email.");}finally{setVerifyBusy(false);}}
   async function saveDisplayName(){const value=displayName.trim();if(!emailVerified||value.length<2)return;const {error}=await supabase.from("users").update({name:value}).eq("id",userId);if(error){setVerifyNotice(error.message);return;}setEditingName(false);await reloadProfile();}
-  useEffect(()=>{const p=new URLSearchParams(window.location.search);if(p.get("email_verify")==="success"){setEmailVerified(true);setVerifyNotice("Email verified. Account features are now unlocked.");p.delete("email_verify");history.replaceState(null,"",window.location.pathname+(p.toString()?"?"+p.toString():"")+window.location.hash);}else if(p.has("email_verify")){setVerifyNotice("That verification link is invalid or expired. Request a new one.");}},[]);
+  useEffect(()=>{const p=new URLSearchParams(window.location.search);if(p.get("email_verify")==="success"){supabase.rpc("berry_my_email_verified").then(({data,error})=>{const verified=!error&&data===true;setEmailVerified(verified);setVerifyNotice(verified?"Email verified. Account features are now unlocked.":"Email verification could not be confirmed for this account. Please sign in to the correct account and try again.");});p.delete("email_verify");history.replaceState(null,"",window.location.pathname+(p.toString()?"?"+p.toString():"")+window.location.hash);}else if(p.has("email_verify")){setVerifyNotice("That verification link is invalid or expired. Request a new one.");}},[]);
 
   useEffect(() => {
     if (!rescheduleId || !courtId) return;
