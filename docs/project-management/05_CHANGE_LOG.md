@@ -113,3 +113,7 @@ Rollback tests ordinary authenticated customer denied four admin RPCs (customer 
 
 ### Task 2.3 — direct access and admin session review
 Six settings table update attempts under customer role affected zero rows or were denied, rollback-only. First test had incorrect test-account column, corrected and rerun successfully. Storage buckets private except avatars; signed URL endpoint checks pending. Commit e40b9f281676fd6a3f39cbc4cce47bbddb7f099c adds admin revalidation on focus and every 30 seconds, clears access on session loss, guards stale polling responses. Source readback verified; runtime session tests pending. Next verify build and inspect signed URL authorization. No database changes or production promotion.
+
+
+### Task 2.3 — sensitive file authorization
+Deployed manual review endpoint validates authenticated nonanonymous admin before issuing receipt signed URL (300 seconds); manual checkout QR URL scoped to own payment, max 300 seconds; proof upload checks payment ownership. Admin feedback and QR signed URLs use admin storage policies. Rollback read test ordinary customer: sensitive storage objects 0, other payments 0, feedback 0, replies 0. Existing sensitive objects present (2 receipts, 1 feedback image, 2 QR). Source and database checks passed; actual signed URL issuance/expiry and browser tests pending QA. No application or database changes. Next verify admin positive access and session lifecycle, then assess task exit.
