@@ -222,3 +222,7 @@ Rollback test actual quote, expiry and cancellation RPCs: initial occupied slot 
 
 ### Task 2.7 — consolidated database verification
 2026-12-12: Actual RPC assertions passed for repeated approval returning original booking, unauthorized approval, expired/foreign proof rejection, expired approval rejection, incorrect amount rejection, correct 300 payment creating booked slot and confirmation queue, normalized duplicate reference rejection, rejection releasing hold without booking or confirmation queue, and valid proof metadata transitioning to awaiting_verification/payment_pending. Synthetic fixtures rolled back; no real upload, email delivery or persistent data changes. Initial fixture errors (generated rental_amount and proof return type) corrected and rerun. Retain existing architecture. Outstanding: scheduled execution, actual upload, HTTP/browser and email delivery QA; Vercel quota blocker. Backend tested scope passed; full acceptance remains open. Next assess transition to 2.8 account balance integrity with outstanding gates preserved.
+
+
+### Transition 2.7 → 2.8
+Owner instructed continuation after recommendation to advance with mandatory GCash QA gates retained. Active backend task 2.8 account balance integrity. 2.7 full acceptance remains open: actual receipt upload, HTTP/browser, scheduled execution and email delivery. Audit ledger reconciliation, authorization, debit and credit idempotency before changes.
