@@ -122,3 +122,7 @@ Owner explicitly approved shared Supabase migration booking_overload_defaults. P
 
 ### Task 2.4 — advance booking limit
 Rollback-only validator test rejected date one day beyond configured advance booking horizon with expected error. No persistent database changes. Next verify closures and reservation hold workflows. Turnover readiness remains unverified.
+
+
+### Task 2.4 — consolidated closure and hold tests
+Rollback-only tests passed full-day, partial-time and recurring weekly closure rejection, adjacent hours accepted, calendar blocks active holds and payment_pending even after expiry, excludes expired unpaid and released holds. No persistent changes. Next actual booking RPC workflow verification (walk-in, hold creation and Admin View authorization); payment settlement and concurrency remain 2.7/2.5 and Phase 5. Owner requested timeline-aware execution and consolidated milestone reporting; no roadmap or scope change.
