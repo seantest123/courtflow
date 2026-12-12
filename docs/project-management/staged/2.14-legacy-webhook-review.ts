@@ -9,18 +9,15 @@ Deno.serve(async(req)=>{
  const parts=Object.fromEntries((req.headers.get("Paymongo-Signature")||"").split(",").map(p=>{const i=p.indexOf("=");return [p.slice(0,i).trim(),p.slice(i+1).trim()];}));
  const t=parts.t;
  if(!/^\d+$/.test(t||"")||Math.abs(Date.now()/1000-Number(t))>300)return reply("Invalid signature",401);
- const signatures=[parts.te,parts.li].filter(s=>/^[a-f0-9]{64}$/i.test(s||""));
- if(!signatures.length)return reply("Invalid signature",401);
+ let event;try{event=JSON.parse(raw);}catch{return reply("Malformed event",400);}
+ const mode=event?.data?.attributes?.livemode;
+ if(event?.data?.type!=="event"||typeof mode!=="boolean"||typeof event?.data?.attributes?.type!=="string")return reply("Malformed event",400);
+ const signature=mode?parts.li:parts.te;
+ if(!/^[a-f0-9]{64}$/i.test(signature||""))return reply("Invalid signature",401);
  const enc=new TextEncoder();
  const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
- let verified=false;
- for(const signature of signatures){
-  const bytes=Uint8Array.from(signature.match(/../g)!,s=>parseInt(s,16));
-  if(await crypto.subtle.verify("HMAC",key,bytes,enc.encode(t+"."+raw))){verified=true;break;}
- }
- if(!verified)return reply("Invalid signature",401);
- let event;try{event=JSON.parse(raw);}catch{return reply("Malformed event",400);}
- if(typeof event?.data?.attributes?.type!=="string")return reply("Malformed event",400);
+ const bytes=Uint8Array.from(signature.match(/../g)!,s=>parseInt(s,16));
+ if(!await crypto.subtle.verify("HMAC",key,bytes,enc.encode(t+"."+raw)))return reply("Invalid signature",401);
  const eventId=event?.data?.id;
  const eventType=event.data.attributes.type;
  const candidate=event.data.attributes.data?.id;
@@ -30,7 +27,7 @@ Deno.serve(async(req)=>{
  if(!url||!serviceKey)return reply("Review queue unavailable",503);
  try{
   const db=createClient(url,serviceKey,{auth:{persistSession:false}});
-  const {error}=await db.from("berry_legacy_payment_event_review").insert({event_id:eventId,event_type:eventType,object_id:objectId});
+  const {error}=await db.from("berry_legacy_payment_event_review").insert({event_id:eventId,livemode:mode,event_type:eventType,object_id:objectId});
   if(error&&error.code!=="23505")return reply("Review queue unavailable",503);
   return Response.json({received:true,settlement:"manual_review"},{headers:{"Cache-Control":"no-store"}});
  }catch{return reply("Review queue unavailable",503);}
