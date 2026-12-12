@@ -27,7 +27,7 @@ Phase gate: Required rules enforced server-side.
 | 2.6 | Pricing and operating hours logic | Awaiting verification |
 | 2.7 | Semi-automated GCash payment verification and admin booking confirmation | Awaiting verification |
 | 2.8 | Account balance and transaction integrity | Awaiting verification |
-| 2.9 | Rescheduling and cancellation rules | Awaiting verification |
+| 2.9 | Rescheduling and cancellation rules | In progress |
 | 2.10 | Customer restrictions and account management | Awaiting verification |
 | 2.11 | Maintenance modes and Admin View authorization | Awaiting verification |
 | 2.12 | Email automation and scheduled jobs | Awaiting verification |
@@ -176,3 +176,7 @@ Owner explicitly approved four staged database updates with rate locked. Applied
 
 ### Approved transition 2.6 → 2.7
 Owner approved advancing to 2.7 semi-automated GCash verification. Task 2.6 backend implementation verified within tested scope; final acceptance remains open. Mandatory Phase 5 QA: authenticated balance endpoint, stale quotes, walk-in and customer calendar browser tests, build verification. Rate stays locked at 300 until approved compatible production rollout. Active task 2.7: audit manual payment state transitions, proof ownership, amount matching, expiry and duplicate confirmation before changes.
+
+
+### 2026-12-12 — Approved transition 2.8 → 2.9
+Owner approved deferring independent simultaneous financial transaction testing to mandatory Phase 5.4 (also financial QA 5.5). Task 2.8 backend milestone exit accepted: sequential financial safeguards, administrator audit/ledger and customer/admin balance UI checks passed as recorded; full acceptance remains awaiting concurrency verification. Test isolated simultaneous spending and duplicate conversion, reconcile ledger and booking outcomes before turnover. Active task 2.9 rescheduling and cancellation rules; inspect existing server enforcement of ownership, 12-hour cutoff, atomic slot movement, availability and historical amounts before changes. No production changes.
