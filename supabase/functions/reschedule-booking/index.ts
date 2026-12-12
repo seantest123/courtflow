@@ -15,10 +15,11 @@ Deno.serve(async(req)=>{
  let maintenanceOverride=false;
  try{maintenanceOverride=await requireBookingAccess(db,slot.court_id,adminToken,user.id); }catch(e:any){return reply({error:e.message},e.status||403);}
  if(maintenanceOverride){
+  if(!user.email_confirmed_at||!user.email||user.is_anonymous)return reply({error:"Verified customer required"},403);
   if(!adminToken)return reply({error:"Administrator authorization required"},403);
   const {data:{user:admin},error:adminError}=await auth.auth.getUser(adminToken);
   if(adminError||!admin||admin.is_anonymous)return reply({error:"Administrator authorization required"},403);
-  const {data:moved,error:moveError}=await db.rpc("berry_admin_view_reschedule",{p_actor:user.id,p_admin:admin.id,p_slot:b.slotId,p_date:b.slotDate,p_start:b.startTime,p_end:b.endTime});
+  const {data:moved,error:moveError}=await db.rpc("berry_admin_view_reschedule",{p_actor:user.id,p_admin:admin.id,p_email:user.email.trim().toLowerCase(),p_slot:b.slotId,p_date:b.slotDate,p_start:b.startTime,p_end:b.endTime});
   if(moveError||!moved)return reply({error:moveError?.message||"Reservation could not be moved"},409);
   return reply({success:true,id:moved});
  }
