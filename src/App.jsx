@@ -657,6 +657,17 @@ function LightningFlash() {
   return <div className="cf-lightning" key={flashSeq} aria-hidden="true" />;
 }
 
+function validateManualPaymentDetails(data,paymentId){
+  const r=data?.reservation;
+  if(data?.success!==true||!r||r.id!==paymentId||!["awaiting_payment","awaiting_verification","confirmed","expired","rejected","cancelled"].includes(r.status))throw Error("Reservation unavailable");
+  if(r.status==="awaiting_payment"){
+    const d=r.paymentDetails;
+    if(!Number.isFinite(Date.parse(r.payment_deadline))||!validWalletAmount(r.amount)||Number(r.amount)<=0||!validWalletAmount(r.rental_amount??r.amount)||!validWalletAmount(r.processing_fee??0)||
+      Math.round(Number(r.amount)*100)!==Math.round(Number(r.rental_amount??r.amount)*100)+Math.round(Number(r.processing_fee??0)*100)||
+      !d||typeof d.label!=="string"||!d.label.trim()||!(typeof d.accountNumber==="string"&&d.accountNumber.trim()||typeof d.qrUrl==="string"&&d.qrUrl.startsWith("https://")))throw Error("Invalid payment instructions");
+  }
+  return r;
+}
 function ManualPaymentResume({paymentId,onCancelled,onSubmitted,autoOpen=false}) {
   const [details,setDetails]=useState(null);
   const [reference,setReference]=useState("");
@@ -675,9 +686,8 @@ function ManualPaymentResume({paymentId,onCancelled,onSubmitted,autoOpen=false})
     if(lock.current)return;lock.current=true;setBusy(true);setError("");setDetails(null);
     try{
       const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"details",paymentId}});
-      if(error||data?.success!==true)throw new Error("Lookup failed");
-      const r=data.reservation;
-      if(!r?.status)throw new Error("Reservation unavailable");
+      if(error)throw new Error("Lookup failed");
+      const r=validateManualPaymentDetails(data,paymentId);
       setReservationStatus(r.status);setUncertain(false);
       if(["awaiting_verification","confirmed"].includes(r.status)){setSubmitted(true);return;}
       if(r.status!=="awaiting_payment")return;
@@ -3101,7 +3111,10 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
             .or(`type.eq.recurring_weekly,and(start_date.lte.${rescheduleDate},end_date.gte.${rescheduleDate}),and(start_date.eq.${rescheduleDate},end_date.is.null)`)
         ]);
         if(slots.error||closures.error||!Array.isArray(slots.data)||!Array.isArray(closures.data))throw Error("Availability unavailable");
-        if(active)setMoveAvailability({key:moveKey,status:"ready",hours:slots.data.map(r=>Number(r.start_time.slice(0,2))),closure:calendarClosure(closures.data,courtId,rescheduleDate)});
+        if(slots.data.some(r=>!r||typeof r.start_time!=="string"||!/^(0[0-9]|1[0-9]|2[0-2]):00(?::00)?$/.test(r.start_time)||typeof r.is_mine!=="boolean"))throw Error("Invalid availability response");
+        const hours=slots.data.map(r=>Number(r.start_time.slice(0,2)));
+        if(new Set(hours).size!==hours.length)throw Error("Duplicate availability row");
+        if(active)setMoveAvailability({key:moveKey,status:"ready",hours,closure:calendarClosure(closures.data,courtId,rescheduleDate)});
       }catch{if(active)setMoveAvailability({key:moveKey,status:"error",hours:[],closure:null});}
       finally{running=false;}
     }
@@ -3124,18 +3137,19 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
   async function performBookingAction(endpoint,body){
     actionLock.current=true;setActionBusy(true);setActionNotice("");
     try{
-      const {data:sessionData}=await supabase.auth.getSession();
-      if(!accountMounted.current||sessionData.session?.user.id!==userId||!sessionData.session?.access_token){setActionNotice("Your session has changed. Sign in again.");return false;}
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+      if(!accountMounted.current)return false;
+      if(sessionError||sessionData?.session?.user.id!==userId||!sessionData.session?.access_token){setActionNotice("Your session has changed. Sign in again.");return false;}
       const response=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/"+endpoint,{
         method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${sessionData.session.access_token}`,...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{})},
         body:JSON.stringify(body)
       });
       const result=await response.json();
       if(!accountMounted.current)return false;
-      if(!response.ok||result?.success!==true)throw Error("Action not confirmed");
+      if(!response.ok||result?.success!==true||(endpoint==="reschedule-booking"&&result.id!==body.slotId)||(endpoint==="convert-to-balance"&&(!validWalletAmount(result.creditAmount)||Number(result.creditAmount)<=0||!validWalletAmount(result.newBalance))))throw Error("Action not confirmed");
       setActionNotice(endpoint==="convert-to-balance"?"Booking converted to account balance.":"Booking rescheduled.");
       setRescheduleId(null);
-      try{await refreshAfterAction();}catch{setActionNotice("Change confirmed by the server. Refresh your account to see the updated records.");}
+      try{await refreshAfterAction();}catch{if(accountMounted.current){setActionUncertain(true);setActionNotice("Change confirmed by the server. Reload your account before making another booking change.");}}
       return true;
     }catch{
       if(!accountMounted.current)return false;
