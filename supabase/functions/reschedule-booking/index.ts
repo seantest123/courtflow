@@ -11,7 +11,17 @@ Deno.serve(async(req)=>{
  const db=createClient(url,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
  const {data:slot}=await db.from("booking_slots").select("court_id,bookings!inner(user_id)").eq("id",b.slotId).eq("status","booked").maybeSingle();
  if(!slot||slot.bookings?.user_id!==user.id)return reply({error:"Reservation unavailable"},403);
- try{await requireBookingAccess(db,slot.court_id,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null,user.id);}catch(e:any){return reply({error:e.message},e.status||403);}
+ const adminToken=req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null;
+ let maintenanceOverride=false;
+ try{maintenanceOverride=await requireBookingAccess(db,slot.court_id,adminToken,user.id); }catch(e:any){return reply({error:e.message},e.status||403);}
+ if(maintenanceOverride){
+  if(!adminToken)return reply({error:"Administrator authorization required"},403);
+  const {data:{user:admin},error:adminError}=await auth.auth.getUser(adminToken);
+  if(adminError||!admin||admin.is_anonymous)return reply({error:"Administrator authorization required"},403);
+  const {data:moved,error:moveError}=await db.rpc("berry_admin_view_reschedule",{p_actor:user.id,p_admin:admin.id,p_slot:b.slotId,p_date:b.slotDate,p_start:b.startTime,p_end:b.endTime});
+  if(moveError||!moved)return reply({error:moveError?.message||"Reservation could not be moved"},409);
+  return reply({success:true,id:moved});
+ }
  const customer=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:"Bearer "+token}}});
  const {data,error:updateError}=await customer.from("booking_slots").update({slot_date:b.slotDate,start_time:b.startTime,end_time:b.endTime}).eq("id",b.slotId).eq("status","booked").select("id").maybeSingle();
  if(updateError||!data)return reply({error:updateError?.message||"Reservation could not be moved"},409);
