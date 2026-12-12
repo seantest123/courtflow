@@ -1474,6 +1474,20 @@ function CustomerApp() {
     window.addEventListener("keydown",dismiss);
     return()=>window.removeEventListener("keydown",dismiss);
   },[mobileNavOpen]);
+  useEffect(()=>{
+    // Menus belong to the active navigation mode; never restore a hidden menu
+    // when rotating a device or resizing across the existing mobile breakpoint.
+    const breakpoint=window.matchMedia("(max-width: 767px)");
+    const resetMenus=()=>closeHeaderMenus();
+    if(typeof breakpoint.addEventListener==="function"){
+      breakpoint.addEventListener("change",resetMenus);
+      return()=>breakpoint.removeEventListener("change",resetMenus);
+    }
+    if(typeof breakpoint.addListener==="function"){
+      breakpoint.addListener(resetMenus);
+      return()=>breakpoint.removeListener(resetMenus);
+    }
+  },[]);
 
   async function handleMembershipSubmit(e) {
     e.preventDefault();
