@@ -29,3 +29,7 @@ Backlog verified; feature freeze remains active. Roadmap/checkpoint advanced to 
 
 ## 2026-12-12 — Task 2.1 / Issue 1
 Approved public availability and pricing; private booking slots own-only for customers, full admin access. Rollback-only SQL tests passed anonymous zero rows, unchanged availability count on sampled court/date, customer own-only and admin full access. Initial anon test exposed is_admin execute permission error; corrected admin SELECT policy role to authenticated. Staged migration commit 1bdb4aeaac3f5d530225f2a9fdc71263acaf4403 at supabase/pending/booking_slot_read_privacy.sql. Shared backend unchanged. Next: explicit shared-backend application approval and original frontend compatibility check, apply migration, verify affected workflows. Other integrity findings remain pending; no phase advancement.
+
+
+### 2026-12-12 — Booking privacy deployment dependency
+Main App.jsx lines 712 and 2224 query booking_slots directly for availability; development uses berry_calendar_availability. User approved deferring activation until compatible production frontend is deployed. Migration 1bdb4aeaac3f5d530225f2a9fdc71263acaf4403 remains unapplied. Mandatory phase 6 deployment gate: verify compatible frontend, apply policy, verify public availability, customer own-only and admin access, rescheduling and walk-ins; record results before turnover. Task 2.1 continues with Issue 2 financial integrity constraints; Issue 1 remains open pending deployment. No production changes.
