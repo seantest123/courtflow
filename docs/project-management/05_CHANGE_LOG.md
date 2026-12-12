@@ -285,3 +285,7 @@ Rollback-only tests passed: frozen balance permits actual quoted GCash checkout 
 
 ### 2.10 browser finding and fix
 Owner reported first four restriction checks passed; screenshot showed frozen balance still selectable. Owner confirmed cleanup and authorized fix. App.jsx commit ddd1c41b9bcd01e337f7f8b622e0c28733689f7c gates balance availability on loaded restriction and unfrozen state, clears stale selection, labels frozen state, preserves GCash and backend checks. Committed source readback verified; Vercel lookup by SHA returned no deployment yet. Build and browser retest pending; task remains active. No production promotion.
+
+
+### 2.10 acceptance closure / 2.11 entry
+Owner confirmed corrected browser behavior after requested freeze/unfreeze retest (interpreted as passing both and GCash availability). Prior owner first four checks passed; rollback database acceptance tests passed. Fix ddd1c41 deployed to preview dpl_A4vpRCMcnQ71tQuGTGyjREVmdMB1, READY verified. Automatic deployment trigger cause unresolved; manual preview successful. 2.10 complete within acceptance scope; general Phase 5 regression remains. Active 2.11 maintenance modes and Admin View authorization. No production promotion. Test account cleanup after final retest not explicitly confirmed.
