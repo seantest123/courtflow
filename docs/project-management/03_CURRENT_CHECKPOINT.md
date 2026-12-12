@@ -281,3 +281,6 @@ Owner confirmed corrected browser behavior after requested freeze/unfreeze retes
 
 ### 2.11 staged correction
 Original guard backed up in staged/2.11-reschedule-original.sql (b1fff5d); proposed guard and restricted RPC staged (d798f2f). Edge source now routes only verified maintenance access through RPC; ordinary path unchanged. Not deployed or applied. Next: verify service role privileges, rollback tests, activation approval, endpoint deployment and browser QA. Rollback must also remove new RPC. No production promotion.
+
+### Active task 2.12
+Owner approved moving 2.11 to mandatory deferred QA. Staged SQL/Edge changes not activated. Audit booking confirmations, reminders, reschedule notifications, cron scheduling and duplicate protection; verify without sending real customer email. Preserve SMTP client access dependency.
