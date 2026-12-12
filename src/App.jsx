@@ -82,7 +82,7 @@ const PAYMENT_METHODS = [
 ];
 
 function computeTotal(basePrice, method) {
-  if (!method) return basePrice;
+  if (!method || method.isBalance) return basePrice;
   if (method.fee_type) {
     const value=Number(method.fee_value);
     const fee=method.fee_type==='fixed'?value:method.fee_type==='percentage'?basePrice*value/100:0;
@@ -619,55 +619,69 @@ function LightningFlash() {
   return <div className="cf-lightning" key={flashSeq} aria-hidden="true" />;
 }
 
-function ManualPaymentResume({paymentId,onCancelled,autoOpen=false}) {
+function ManualPaymentResume({paymentId,onCancelled,onSubmitted,autoOpen=false}) {
   const [details,setDetails]=useState(null);
   const [reference,setReference]=useState("");
   const [file,setFile]=useState(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [submitted,setSubmitted]=useState(false);
+  const [reservationStatus,setReservationStatus]=useState(null);
+  const [clock,setClock]=useState(Date.now());
+  const [uncertain,setUncertain]=useState(false);
   const lock=useRef(false);
+  const expiresAt=Date.parse(details?.payment_deadline||"");
+  const remaining=Number.isFinite(expiresAt)?Math.max(0,Math.ceil((expiresAt-clock)/1000)):0;
+  useEffect(()=>{if(!details)return;const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[details]);
   async function open(){
     if(lock.current)return;lock.current=true;setBusy(true);setError("");setDetails(null);
     try{
       const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"details",paymentId}});
       if(error||data?.success!==true)throw new Error("Lookup failed");
-      if(data.reservation?.status!=="awaiting_payment"||!data.reservation.paymentDetails)throw new Error("Reservation unavailable");
-      setDetails(data.reservation);
+      const r=data.reservation;
+      if(!r?.status)throw new Error("Reservation unavailable");
+      setReservationStatus(r.status);setUncertain(false);
+      if(["awaiting_verification","confirmed"].includes(r.status)){setSubmitted(true);return;}
+      if(r.status!=="awaiting_payment")return;
+      if(!r.paymentDetails||!Number.isFinite(Date.parse(r.payment_deadline))||Date.parse(r.payment_deadline)<=Date.now()){setReservationStatus("expired");return;}
+      setClock(Date.now());setDetails(r);
     }catch{setError("Unable to retrieve current payment instructions. Refresh your reservation before paying.");}
     finally{lock.current=false;setBusy(false);}
   }
   useEffect(()=>{if(autoOpen)open();},[autoOpen,paymentId]);
   async function submit(){
-    if(lock.current||!file||reference.trim().length<3||!details)return;
-    if(Date.parse(details.payment_deadline)<=Date.now()){setError("Payment deadline passed. If you already transferred funds, contact the court. Do not pay again.");return;}
+    if(lock.current||uncertain||!file||reference.trim().length<3||reference.trim().length>100||!details)return;
+    if(!Number.isFinite(Date.parse(details.payment_deadline))||Date.parse(details.payment_deadline)<=Date.now()){setError("Payment deadline passed. If you already transferred funds, contact the court. Do not pay again.");return;}
     lock.current=true;setBusy(true);setError("");
     try{
       const body=new FormData();body.append("paymentId",paymentId);body.append("reference",reference.trim());body.append("file",file);
       const {data,error}=await supabase.functions.invoke("berry-submit-manual-proof",{body});
-      if(error||data?.success!==true)throw new Error("Submission uncertain");
-      setSubmitted(true);setDetails(null);setFile(null);setReference("");
-    }catch{setError("Submission could not be confirmed. Check your reservation status before retrying. Do not transfer funds again.");}
+      if(error||data?.success!==true||!["awaiting_verification","confirmed"].includes(data.status))throw new Error("Submission uncertain");
+      setReservationStatus(data.status);setSubmitted(true);setDetails(null);setFile(null);setReference("");onSubmitted?.();
+    }catch{setUncertain(true);setDetails(null);setError("Submission could not be confirmed. Refresh your reservation status before retrying. Do not transfer funds again.");}
     finally{lock.current=false;setBusy(false);}
   }
   async function cancelUnpaid(){
-    if(lock.current||submitted)return;
+    if(lock.current||submitted||uncertain||reservationStatus!=="awaiting_payment"||remaining<=0)return;
     if(!window.confirm("Cancel this reservation only if you have NOT transferred any funds. Your reserved court times will be released. Confirm that you have not paid?"))return;
     lock.current=true;setBusy(true);setError("");
     try{
       const {data,error}=await supabase.functions.invoke("berry-cancel-unpaid",{body:{paymentId,noFundsTransferred:true}});
       if(error||data?.success!==true||data.status!=="cancelled")throw new Error("Cancellation uncertain");
       onCancelled();
-    }catch{setError("Cancellation could not be confirmed. Refresh your reservation status before retrying.");}
+    }catch{setUncertain(true);setDetails(null);setError("Cancellation could not be confirmed. Refresh your reservation status before retrying.");}
     finally{lock.current=false;setBusy(false);}
   }
-  if(submitted)return <p role="status">Receipt submitted. Your reservation status will refresh shortly.</p>;
-  const d=details?.paymentDetails;
+  if(submitted)return <p role="status">{reservationStatus==="confirmed"?"Payment verified. View your confirmed booking in My account.":"Receipt submitted. Your reservation awaits staff verification. Do not pay again."}</p>;
+  const terminal=["expired","rejected","cancelled"].includes(reservationStatus)||(!!details&&remaining<=0);
+  const d=!terminal&&!uncertain?details?.paymentDetails:null;
   return <div className="berry-manual-payment">
     <button className="cf-btn berry-manual-refresh" disabled={busy} onClick={open}>{d?"Refresh payment instructions":"Resume payment"}</button>
-    <button className="cf-btn berry-manual-cancel" disabled={busy||!!file||!!reference.trim()} onClick={cancelUnpaid}>Cancel unpaid reservation</button>
+    <button className="cf-btn berry-manual-cancel" disabled={busy||uncertain||terminal||!d||!!file||!!reference.trim()} onClick={cancelUnpaid}>Cancel unpaid reservation</button>
+    {terminal&&<p role="alert">This reservation is {reservationStatus==="rejected"?"not verified":reservationStatus==="cancelled"?"cancelled":"expired"}. If funds were transferred, contact the court before making another payment.</p>}
     {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
     {d&&<div className="berry-manual-card">
+      <p role="status">Time remaining: {fmt(remaining)} · Subject to server confirmation.</p>
       <div className="berry-manual-summary"><div><span>Pay with {d.label}</span><strong>₱{Number(details.amount).toFixed(2)}</strong></div><small>Court ₱{Number(details.rental_amount ?? details.amount).toFixed(2)} · Fee ₱{Number(details.processing_fee ?? 0).toFixed(2)}</small></div>
       {(d.accountName||d.accountNumber)&&<div className="berry-manual-account">{d.accountName&&<span>{d.accountName}</span>}{d.accountNumber&&<strong>{d.accountNumber}</strong>}</div>}
       {d.qrUrl&&<div className="berry-manual-qr"><img src={d.qrUrl} alt="Payment account QR code"/></div>}
@@ -675,7 +689,7 @@ function ManualPaymentResume({paymentId,onCancelled,autoOpen=false}) {
       <p className="berry-manual-note">Transfer the exact amount once. Then enter the transaction reference and upload the receipt. Confirmation happens after staff verifies the funds.</p>
       <label className="berry-manual-field"><span>Transaction reference</span><input className="cf-input" value={reference} maxLength={100} disabled={busy} onChange={e=>setReference(e.target.value)}/></label>
       <label className="berry-manual-field"><span>Payment receipt <small>PNG, JPEG or WebP · max 5 MB</small></span><div className="berry-file-picker"><span className="berry-file-button">Upload receipt</span><span className="berry-file-name">{file?.name||"No file selected"}</span><input className="berry-file-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f&&(f.size>5242880||!["image/png","image/jpeg","image/webp"].includes(f.type))){setFile(null);e.target.value="";setError("Choose a supported image up to 5 MB.");}else{setFile(f||null);setError("");}}}/></div></label>
-      <button className="cf-btn berry-manual-submit" disabled={busy||!file||reference.trim().length<3} onClick={submit}>Submit receipt for verification</button>
+      <button className="cf-btn berry-manual-submit" disabled={busy||uncertain||remaining<=0||!file||reference.trim().length<3} onClick={submit}>Submit receipt for verification</button>
     </div>}
   </div>;
 }
@@ -945,7 +959,7 @@ function CustomerApp() {
   const basePrice = Math.round(selected.length * Number(courtSettings.hourly_rate ?? 300) * 100) / 100;
   const selectedMethod = payment==="balance"?{id:"balance",feePct:0,isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
-  const holdActive = selected.length > 0 && step !== "confirm";
+  const holdActive = !!holdDeadline && step === "qr";
 
   useEffect(() => {
     // INITIAL_SESSION and subsequent auth events are the single identity source.
@@ -1107,7 +1121,7 @@ function CustomerApp() {
   useEffect(() => {
     if (!holdActive) return;
     const t = setInterval(() => {
-      setHoldSeconds((s) => holdDeadline ? Math.max(0, Math.ceil((holdDeadline - Date.now()) / 1000)) : Math.max(0, s - 1));
+      setHoldSeconds((s) => Math.max(0, Math.ceil((holdDeadline - Date.now()) / 1000)));
     }, 1000);
     return () => clearInterval(t);
   }, [holdActive, holdDeadline]);
@@ -1397,8 +1411,10 @@ function CustomerApp() {
   async function handleConfirm() {
     const identity=sessionIdentity.current;
     const stillCurrent=()=>sessionIdentity.current===identity&&identity.id===currentUserId&&!!identity.id;
-    if(!stillCurrent())return;
+    if(!stillCurrent()||manualLock.current)return;
     setBookingError("");
+    if(!agree1||!agree2||!name.trim()||!email.trim()||!phone.trim()){setBookingError("Complete the booking details and accept the terms before continuing.");return;}
+    if(payment==="balance"&&Number(profile.balance)<basePrice){setBookingError("Insufficient account balance.");return;}
     if(bookingRestricted){setBookingError(restrictionMessage);return;}
     if(!selectionValid){setBookingError("Availability changed or could not be confirmed. Check your selected hours before continuing.");return;}
     if(payment==="balance"&&restriction?.balance_frozen){setBookingError("Your account balance is currently frozen. Please contact the court.");return;}
@@ -1416,8 +1432,8 @@ function CustomerApp() {
       try{
         const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice},headers:adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}});
         if(!stillCurrent())return;
-        if(error||data?.success!==true)throw new Error("Reservation uncertain");
-        setCheckoutManualPaymentId(data.reservation?.id||data.paymentId||null);setAutoOpenManual(false);setStep("manual");setPanelOpen(true);setHoldDeadline(null);setRecoveryVersion(v=>v+1);
+        if(error||data?.success!==true||!data.reservation?.id)throw new Error("Reservation uncertain");
+        setCheckoutManualPaymentId(data.reservation.id);setAutoOpenManual(false);setStep("manual");setPanelOpen(true);setHoldDeadline(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
       }catch{if(stillCurrent()){setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Close this panel and check your active reservations before retrying.");}}
       finally{manualLock.current=false;setManualStarting(false);}
@@ -1531,7 +1547,11 @@ function CustomerApp() {
     setBookingError("Could not start payment. Please try again.");
   }
 
-  const canSubmitDetails = selectionValid && !bookingRestricted && !(payment==="balance"&&restriction?.balance_frozen) && name && email && phone && payment && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
+  const paymentEligible=payment==="balance"?restrictionReady&&!restriction?.balance_frozen&&Number(profile.balance)>=basePrice:customerMode==="manual_approval"&&manualMethods.some(m=>m.id===payment);
+  const canSubmitDetails = selectionValid && !bookingRestricted && paymentEligible && name.trim() && email.trim() && phone.trim() && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
+  function openPendingPayments(){
+    resetSelection();setCheckoutManualPaymentId(null);setMyTab("pending");setAutoOpenManual(false);setRecoveryVersion(v=>v+1);goToView("account");
+  }
 
   const startHour = openingHour(courtSettings.hours_start || "06:00:00");
   const endHour = parseInt((courtSettings.hours_end || "23:00:00").slice(0, 2), 10);
@@ -2198,7 +2218,7 @@ function CustomerApp() {
               {step === "confirm" && "Confirmed"}
             </span>
             {step !== "confirm" && step !== "qr" && (
-              <button className="cf-btn" onClick={() => setPanelOpen(false)} style={{ background: "none", padding: 4 }} aria-label="Close booking panel">
+              <button className="cf-btn" disabled={manualStarting} onClick={() => step==="manual"?openPendingPayments():setPanelOpen(false)} style={{ background: "none", padding: 4 }} aria-label="Close booking panel">
                 <X size={18} color={COLORS.muted} />
               </button>
             )}
@@ -2207,7 +2227,7 @@ function CustomerApp() {
           {holdActive && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0, background: COLORS.warnBg, padding: "12px 20px" }}>
               <Clock size={14} color={COLORS.warn} />
-              <span style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: COLORS.warn }}>{holdDeadline ? "Payment hold" : "Selection timer"}: {fmt(holdSeconds)}</span>
+              <span style={{ fontSize: 14, fontWeight: 600, fontVariantNumeric: "tabular-nums", color: COLORS.warn }}>Payment hold: {fmt(holdSeconds)}</span>
             </div>
           )}
 
@@ -2325,13 +2345,13 @@ function CustomerApp() {
                   onClick={handleConfirm}
                   style={{ width: "100%", height: 46, borderRadius: 8, background: canSubmitDetails ? COLORS.onyx : COLORS.border, color: canSubmitDetails ? COLORS.gold : COLORS.muted, fontSize: 14, fontWeight: 500 }}
                 >
-                  {manualStarting?"Reserving...":customerMode==="manual_approval"?`Reserve & pay ₱${totalPrice.toFixed(2)}`:`Pay ₱${totalPrice}`}
+                  {manualStarting?"Reserving...":customerMode==="manual_approval"&&payment!=="balance"?`Reserve & pay ₱${totalPrice.toFixed(2)}`:`Pay ₱${totalPrice.toFixed(2)}`}
                 </button>
               </div>
             )}
 
             {step === "manual" && checkoutManualPaymentId && (
-              <ManualPaymentResume paymentId={checkoutManualPaymentId} autoOpen onCancelled={()=>{setCheckoutManualPaymentId(null);setPanelOpen(false);setStep("details");setSelected([]);setPayment(null);setRecoveryVersion(v=>v+1);loadAvailability(selectedDate);}} />
+              <><ManualPaymentResume key={checkoutManualPaymentId} paymentId={checkoutManualPaymentId} autoOpen onSubmitted={()=>{setRecoveryVersion(v=>v+1);loadAvailability(selectedDate);}} onCancelled={()=>{setCheckoutManualPaymentId(null);setPanelOpen(false);setStep("details");setSelected([]);setPayment(null);setRecoveryVersion(v=>v+1);loadAvailability(selectedDate);}} /><button className="cf-btn" style={{marginTop:16}} onClick={openPendingPayments}>View pending payments</button></>
             )}
 
             {step === "qr" && qrInfo && (
