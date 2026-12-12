@@ -101,3 +101,7 @@ Owner approved deferring independent simultaneous financial transaction testing 
 
 ### Approved transition 2.9 → 2.10
 Owner authorized milestone advancement. 2.9 backend verified within recorded scope, cancellation source restored and prior cancellation/conversion tests credited. Full acceptance remains open: exact upcoming cutoff, held-slot rejection (tool blocked), authenticated HTTP/browser integration mandatory 5.1/5.4/5.5; Admin View maintenance mismatch investigate in 2.11. Active task 2.10 customer restrictions and account management; credit prior 2.8 tests and inspect remaining enforcement paths. No production changes.
+
+
+### Task 2.10 backend exit / 2.11 entry
+Owner authorized independent verification and advancement. Rollback-only actual quoted checkout RPC tests passed: banned GCash and balance denied, suspended GCash denied, frozen balance denied, expired suspension with frozen balance ordinary booking eligibility allowed. Prior 2.8 restriction/admin audit tests and 2.10 ACL/source audit credited. Full positive GCash checkout with freeze, restricted reschedule/conversion runtime and authenticated browser tests remain mandatory Phase 5. Backend milestone exit within tested scope; active 2.11 maintenance modes and Admin View authorization, investigate reschedule trigger mismatch. No persistent database changes or production promotion.
