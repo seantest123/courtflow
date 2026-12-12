@@ -3309,6 +3309,15 @@ function PaddleRentalAdmin(){
  {modalOpen&&<div className="berry-rental-modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setModalOpen(false)}}><div className="berry-rental-modal" role="dialog" aria-modal="true" aria-label={editing?"Edit paddle":"Add paddle"}><div className="berry-rental-modal-head"><div><small>RENTAL CATALOG</small><h2>{editing?"Edit paddle":"Add paddle"}</h2></div><button type="button" className="cf-btn" onClick={()=>!busy&&setModalOpen(false)} aria-label="Close">×</button></div><form onSubmit={save}><div className="berry-rental-form-grid">{[["name","Paddle name"],["brand","Brand"],["model","Model"],["image_url","Product image URL"],["skill_level","Skill level"],["play_style","Play styles"],["face_material","Face material"],["core","Core"],["weight","Weight"],["shape","Shape"]].map(([k,l])=><label key={k} className="cf-label">{l}<input className="cf-input" required={k==="name"} placeholder={k==="play_style"?"Control, Power, All-court":""} value={form[k]||""} onChange={e=>setForm(v=>({...v,[k]:e.target.value}))}/></label>)}</div><label className="cf-label">Description<textarea className="cf-input" value={form.description||""} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/></label><div className="berry-rental-form-grid berry-rental-form-three"><label className="cf-label">Rental price<input className="cf-input" type="number" min="0" step=".01" value={form.price} onChange={e=>setForm(v=>({...v,price:e.target.value}))}/></label><label className="cf-label">Price unit<select className="cf-input" value={form.pricing_unit} onChange={e=>setForm(v=>({...v,pricing_unit:e.target.value}))}><option value="hour">Per hour</option><option value="booking">Per booking</option><option value="session">Per session</option><option value="day">Per day</option></select></label><label className="cf-label">Quantity<input className="cf-input" type="number" min="0" value={form.quantity} onChange={e=>setForm(v=>({...v,quantity:e.target.value}))}/></label></div><div className="berry-rental-form-grid"><label className="cf-label">Damage / replacement fee<input className="cf-input" type="number" min="0" step=".01" value={form.damage_fee} onChange={e=>setForm(v=>({...v,damage_fee:e.target.value}))}/></label><label className="cf-label">Rental instructions<input className="cf-input" value={form.rental_instructions||""} onChange={e=>setForm(v=>({...v,rental_instructions:e.target.value}))}/></label></div><label className="berry-rental-active-check"><input type="checkbox" checked={!!form.active} onChange={e=>setForm(v=>({...v,active:e.target.checked}))}/><span><strong>Active paddle</strong><small>Show this paddle when the customer catalog is eventually published.</small></span></label><div className="berry-rental-modal-actions"><button type="button" className="cf-btn" onClick={()=>!busy&&setModalOpen(false)}>Cancel</button><button className="cf-btn" disabled={busy||!form.name.trim()}>{busy?"Saving…":editing?"Save changes":"Add paddle"}</button></div></form></div></div>}</section>;
 }
 
+function walkInChoices(snapshot,courtId,date,today,now=Date.now()){
+  if(!snapshot||snapshot.courtId!==courtId||snapshot.date!==date||snapshot.court.status!=="active"||!Number.isInteger(snapshot.months)||snapshot.months<0||date<today||date>addMonths(today,snapshot.months))return [];
+  const closure=calendarClosure(snapshot.closures,courtId,date);
+  const occupied=new Set(snapshot.availability.map(r=>Number(r.start_time.slice(0,2))));
+  return calendarHours(snapshot.court).filter(h=>slotIsFuture(date,h,now)&&!occupied.has(h)&&!closure?.fullDay&&!closure?.partialHours?.has(h));
+}
+function walkInDurations(hours,start){
+  return [1,2,3].filter(n=>Array.from({length:n},(_,i)=>start+i).every(h=>hours.includes(h)));
+}
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [settingsPage,setSettingsPage]=useState(null);
@@ -3397,6 +3406,13 @@ function AdminView({ courtId }) {
   const [walkInDuration, setWalkInDuration] = useState(1);
   const [walkInSaving,setWalkInSaving]=useState(false);
   const walkInLock=useRef(false);
+  const [walkSnapshot,setWalkSnapshot]=useState(null);
+  const [walkLoad,setWalkLoad]=useState("loading");
+  const [walkRefresh,setWalkRefresh]=useState(0);
+  const [walkCashReceived,setWalkCashReceived]=useState(false);
+  const [walkUncertain,setWalkUncertain]=useState(false);
+  const [walkNotice,setWalkNotice]=useState("");
+  const [walkClock,setWalkClock]=useState(Date.now());
   const [courtReady,setCourtReady]=useState(false);
   const [savedHours,setSavedHours]=useState(null);
   const [savedHourlyRate,setSavedHourlyRate]=useState(300);
@@ -3468,10 +3484,44 @@ function AdminView({ courtId }) {
       setCourtReady(true);
     }
   }
-  const walkStart=savedHours?Math.ceil(Number(savedHours[0].slice(0,2))+Number(savedHours[0].slice(3))/60):0;
-  const walkEnd=savedHours?Math.min(23,Number(savedHours[1].slice(0,2))):0;
-  const walkHours=Array.from({length:Math.max(0,walkEnd-walkStart)},(_,i)=>i+walkStart);
-  useEffect(()=>{if(walkInOpen&&walkHours.length){setWalkInHour(h=>walkHours.includes(h)?h:walkHours[0]);setWalkInDuration(1);}},[walkInOpen,walkStart,walkEnd]);
+  const walkReady=walkLoad==="ready"&&walkSnapshot?.courtId===courtId&&walkSnapshot?.date===walkInDate;
+  const walkHours=walkReady?walkInChoices(walkSnapshot,courtId,walkInDate,todayStr(),walkClock):[];
+  const walkDurations=walkInDurations(walkHours,walkInHour);
+  const walkRate=walkReady?Number(walkSnapshot.court.hourly_rate):NaN;
+  const walkMaxDate=walkReady?addMonths(todayStr(),walkSnapshot.months):undefined;
+  const walkCanSave=walkReady&&!walkInSaving&&!walkUncertain&&walkCashReceived&&!!walkInName.trim()&&Number.isFinite(walkRate)&&walkRate>0&&walkDurations.includes(walkInDuration);
+  function openWalkIn(date=todayStr()){
+    if(walkInLock.current)return;
+    setWalkInDate(date<todayStr()?todayStr():date);setWalkInHour(-1);setWalkInDuration(1);
+    setWalkSnapshot(null);setWalkLoad("loading");setWalkCashReceived(false);setWalkNotice("");setWalkInOpen(true);
+  }
+  useEffect(()=>{
+    if(!walkInOpen||!courtId)return;
+    let active=true,running=false;
+    setWalkLoad("loading");setWalkSnapshot(null);setWalkCashReceived(false);
+    async function refresh(){
+      if(running||walkInLock.current)return;running=true;
+      try{
+        const [ct,slots,closures,settings]=await Promise.all([
+          supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate").eq("id",courtId).single(),
+          supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:walkInDate}),
+          supabaseAdmin.from("closures").select("*").or(`court_id.eq.${courtId},court_id.is.null`),
+          supabaseAdmin.from("berry_booking_settings").select("advance_booking_months").eq("id",1).single()
+        ]);
+        if([ct,slots,closures,settings].some(r=>r.error)||!ct.data||!Number.isFinite(Number(ct.data.hourly_rate))||Number(ct.data.hourly_rate)<=0||!Array.isArray(slots.data)||!Array.isArray(closures.data)||!Number.isInteger(settings.data?.advance_booking_months))throw Error("Availability unavailable");
+        if(active){setWalkSnapshot({courtId,date:walkInDate,court:ct.data,availability:slots.data,closures:closures.data,months:settings.data.advance_booking_months});setWalkLoad("ready");setWalkClock(Date.now());}
+      }catch{if(active){setWalkLoad("error");setWalkCashReceived(false);}}
+      finally{running=false;}
+    }
+    refresh();const poll=setInterval(refresh,10000),tick=setInterval(()=>setWalkClock(Date.now()),1000);
+    return()=>{active=false;clearInterval(poll);clearInterval(tick);};
+  },[walkInOpen,courtId,walkInDate,walkRefresh]);
+  useEffect(()=>{
+    if(!walkInOpen)return;
+    if(!walkHours.includes(walkInHour)){setWalkInHour(walkHours[0]??-1);setWalkInDuration(1);setWalkCashReceived(false);}
+    else if(!walkDurations.includes(walkInDuration)){setWalkInDuration(1);setWalkCashReceived(false);}
+  },[walkInOpen,walkHours.join(","),walkInHour,walkInDuration]);
+  useEffect(()=>{setWalkCashReceived(false);},[walkInDate,walkInHour,walkInDuration,walkRate,walkInName,walkInPhone]);
 
   async function saveHourlyRate() {
     if (!courtReady || !rateSupported || rateSaving) return;
@@ -3674,32 +3724,24 @@ function AdminView({ courtId }) {
     loadStats();
   }
 
-  async function addWalkIn() {
-    if(walkInLock.current||!courtReady||courtStatus!=="active"||!walkInName.trim()||!courtId||!walkHours.includes(walkInHour)||walkInHour+walkInDuration>walkEnd)return;
-    walkInLock.current=true;setWalkInSaving(true);
+  async function addWalkIn(){
+    if(walkInLock.current||!walkCanSave||!courtId||!walkInDurations(walkInChoices(walkSnapshot,courtId,walkInDate,todayStr()),walkInHour).includes(walkInDuration))return;
+    const expected=Math.round(walkRate*walkInDuration*100)/100;
+    walkInLock.current=true;setWalkInSaving(true);setWalkNotice("");
     try{
-    const args = {
-      p_court: courtId,
-      p_date: walkInDate,
-      p_hour: Number(walkInHour),
-      p_duration: Number(walkInDuration),
-      p_name: walkInName,
-      p_phone: walkInPhone || null,
-    };
-    let {error}=await supabaseAdmin.rpc("berry_admin_walkin_multi_quoted",{...args,p_expected:Math.round(savedHourlyRate*walkInDuration*100)/100});
-    if(error?.code==="PGRST202" && savedHourlyRate===300 && !rateSupported){({error}=await supabaseAdmin.rpc("berry_admin_walkin_multi",args));}
-    if(error?.message==="Payment price changed"){await loadCourtSettings();alert("The hourly rate changed. Review the cash total before submitting again.");return;}
-    if (error) {
-      alert(error.message);
-      return;
-    }
-
-    setWalkInOpen(false);
-    setWalkInName("");
-    setWalkInPhone("");
-    loadStats();
-    setBookingRefresh(v=>v+1);
-    }catch{alert("Booking result could not be verified. Check the calendar before retrying.");}finally{walkInLock.current=false;setWalkInSaving(false);}
+      const {data,error}=await supabaseAdmin.rpc("berry_admin_walkin_multi_quoted",{
+        p_court:courtId,p_date:walkInDate,p_hour:walkInHour,p_duration:walkInDuration,
+        p_name:walkInName.trim(),p_phone:walkInPhone.trim()||null,p_expected:expected
+      });
+      if(error?.message==="Payment price changed"){setWalkCashReceived(false);setWalkLoad("loading");setWalkRefresh(v=>v+1);setWalkNotice("The hourly rate changed. Review the new cash total before saving.");return;}
+      if(error||typeof data!=="string"||!data)throw Error("Booking result not confirmed");
+      setWalkInOpen(false);setWalkInName("");setWalkInPhone("");setWalkCashReceived(false);
+      setBookingDate(walkInDate);setBookingFilter("all");setSearch("");setAdminTab("bookings");setBookingRefresh(v=>v+1);
+      setWalkNotice("Cash booking recorded. The selected date is displayed in Bookings.");
+    }catch{
+      setWalkUncertain(true);setWalkCashReceived(false);setWalkNotice("Booking could not be confirmed. Close this form, check the calendar and reload the page before attempting another cash booking.");
+      setBookingDate(walkInDate);setBookingRefresh(v=>v+1);
+    }finally{walkInLock.current=false;setWalkInSaving(false);}
   }
 
   const filteredBookings = allBookings.filter((b) => {
@@ -3744,6 +3786,7 @@ function AdminView({ courtId }) {
       </nav>
 
       <main className="berry-admin-main">
+        {!walkInOpen&&walkNotice&&<p role="status">{walkNotice}</p>}
 {walkInOpen ? (
               <StudioModal title="Walk-in booking" busy={walkInSaving} onClose={()=>{if(!walkInSaving&&window.confirm("Discard unsaved booking details?"))setWalkInOpen(false);}}>
                 <label className="cf-label">Customer name</label>
@@ -3751,20 +3794,24 @@ function AdminView({ courtId }) {
                 <label className="cf-label">Phone</label>
                 <input className="cf-input" style={{ marginBottom: 12 }} value={walkInPhone} onChange={(e) => setWalkInPhone(e.target.value)} placeholder="09XX XXX XXXX" />
                 <label className="cf-label">Date</label>
-                <input className="cf-input" style={{ marginBottom: 12 }} type="date" value={walkInDate} onChange={(e) => setWalkInDate(e.target.value)} />
+                <input className="cf-input" style={{ marginBottom: 12 }} type="date" min={todayStr()} max={walkMaxDate} disabled={walkInSaving} value={walkInDate} onChange={(e) => {if(e.target.value){setWalkLoad("loading");setWalkCashReceived(false);setWalkInDate(e.target.value);}}} />
                 <label className="cf-label">Start hour</label>
-                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInHour} onChange={(e) => { setWalkInHour(Number(e.target.value)); setWalkInDuration(1); }}>
+                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInHour} disabled={walkInSaving||!walkHours.length} onChange={(e) => { setWalkInHour(Number(e.target.value)); setWalkInDuration(1);setWalkCashReceived(false); }}>
+                  {!walkHours.length&&<option value={-1}>No available start time</option>}
                   {walkHours.map((h) => (
                     <option key={h} value={h}>{formatHourLabel(h)}</option>
                   ))}
                 </select>
                 <label className="cf-label">Duration</label>
-                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInDuration} onChange={(e) => setWalkInDuration(Number(e.target.value))}>
-                  {[1, 2, 3].filter(n => walkInHour + n <= walkEnd).map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
+                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInDuration} disabled={walkInSaving||!walkDurations.length} onChange={(e) => {setWalkInDuration(Number(e.target.value));setWalkCashReceived(false);}}>
+                  {walkDurations.map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
                 </select>
-                <p style={{ fontSize: 13, marginBottom: 12 }}>End time: {formatHourLabel(walkInHour + walkInDuration)} · Cash total: ₱{(savedHourlyRate * walkInDuration).toFixed(2)}</p>
+                <p role="status" style={{fontSize:13}}>{walkLoad==="error"?"Availability unavailable. Retrying automatically.":!walkReady?"Checking available hours…":!walkHours.length?"No eligible hours available on this date.":""}</p>
+                {walkReady&&walkDurations.includes(walkInDuration)&&<><p style={{fontSize:13,marginBottom:12}}>End time: {formatHourLabel(walkInHour+walkInDuration)} · Cash total: ₱{(walkRate*walkInDuration).toFixed(2)}</p><label style={{display:"flex",gap:8,marginBottom:16,fontSize:13}}><input type="checkbox" checked={walkCashReceived} disabled={walkInSaving||walkUncertain} onChange={e=>setWalkCashReceived(e.target.checked)}/>I have received the full cash amount.</label></>}
+                {walkNotice&&<p role="alert">{walkNotice}</p>}
+                {walkUncertain&&<p role="alert">Reload and verify the booking before recording another cash payment.</p>}
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="cf-btn" onClick={addWalkIn} disabled={walkInSaving||!courtReady||courtStatus!=="active"||!walkInName.trim()||!walkHours.includes(walkInHour)||walkInHour+walkInDuration>walkEnd} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13 }}>
+                  <button className="cf-btn" onClick={addWalkIn} disabled={!walkCanSave} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13 }}>
                     {walkInSaving?"Saving…":"Save booking"}
                   </button>
                   <button className="cf-btn" disabled={walkInSaving} onClick={() => {if(window.confirm("Discard unsaved booking details?"))setWalkInOpen(false);}} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
@@ -3775,14 +3822,14 @@ function AdminView({ courtId }) {
             ) : null}
         {adminTab === "dashboard" && (
           <div>
-            <OperationsHub courtId={courtId} customers={customers} onPayments={()=>setAdminTab("requests")} onBookings={()=>{setBookingDate(todayStr());setBookingFilter("all");setSearch("");setAdminTab("bookings");}} onReports={()=>setAdminTab("reports")} onWalkIn={()=>setWalkInOpen(true)} onSettings={()=>setAdminTab("settings")} />
+            <OperationsHub courtId={courtId} customers={customers} onPayments={()=>setAdminTab("requests")} onBookings={()=>{setBookingDate(todayStr());setBookingFilter("all");setSearch("");setAdminTab("bookings");}} onReports={()=>setAdminTab("reports")} onWalkIn={()=>openWalkIn(todayStr())} onSettings={()=>setAdminTab("settings")} />
             
           </div>
         )}
 
         {adminTab === "bookings" && (
           <div>
-            <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Bookings &amp; calendar</h2><p style={{color:COLORS.muted,margin:0}}>Manage hourly reservations by date · Philippine time</p></div><button className="cf-btn" style={{background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8}} onClick={()=>{setWalkInDate(bookingDate);setWalkInOpen(true);}}>+ Walk-in booking</button></div>
+            <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Bookings &amp; calendar</h2><p style={{color:COLORS.muted,margin:0}}>Manage hourly reservations by date · Philippine time</p></div><button className="cf-btn" style={{background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8}} onClick={()=>openWalkIn(bookingDate)}>+ Walk-in booking</button></div>
             <section style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,margin:"20px 0"}}>
               <div className="berry-hub-heading"><h3 style={{margin:0}}>Daily calendar</h3><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,-1))}>Previous</button><input aria-label="Booking date" type="date" className="cf-input" style={{width:155}} value={bookingDate} onChange={e=>{if(e.target.value)setBookingDate(e.target.value);}}/><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,1))}>Next</button><button className="cf-btn" onClick={()=>setBookingRefresh(v=>v+1)}>Refresh</button></div></div>
               {bookingSnapshotReady&&bookingAvailability&&bookingCourt?<><div className="berry-hub-slots">{adminScheduleMetrics(bookingCourt,allBookings.filter(b=>b.slot_date===bookingDate&&b.status==="booked"),bookingAvailability,[],bookingClosures,courtId,bookingDate).slots.map(({h,status})=>{const booked=status==="Booked";return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:({Booked:"#477a63",Reserved:"#e8c68d",Closed:"#a0a8af",Elapsed:"#e5e7eb",Available:"#cce8d5"})[status],color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{status}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Availability is a snapshot. Refresh before booking; final validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
