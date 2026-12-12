@@ -86,3 +86,7 @@ Source review confirms resetPasswordForEmail and updateUser({password}), no expl
 
 ### 2026-12-12 — approved transition to Task 2.3
 Owner approved deferral of remaining 2.2 browser authentication tests to Phase 5 (5.8), SMTP/recovery and backend password settings to mandatory pre-turnover gates (6.4/6.9). Task 2.2 implementation reviewed, not fully complete. Active task 2.3 administrator authentication and authorization; verify internal RPC authorization, admin session and payment approval protections. No configuration changes.
+
+
+### Task 2.3 — initial admin authorization audit
+Rollback tests ordinary authenticated customer denied four admin RPCs (customer action/history, walkin/multi). Manual payment review and six settings/request RPCs deny anon/authenticated execute; internal admin checks verified. Deployed edge source inspected for manual payment review, reservation review, booking mode, payment settings, QR management and feedback reply: actor derived from authenticated user and admin authorization at edge or database. No runtime HTTP tests yet. Next audit direct admin table/storage policies and frontend admin session handling; no changes applied.
