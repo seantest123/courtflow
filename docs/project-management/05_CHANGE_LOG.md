@@ -197,3 +197,7 @@ Staged hours constraint cb89ee04f9d4ce042f8c262badd01ca35fd24b and rollback 4ed2
 
 ### Task 2.6 — calendar and full-hour schedule validation
 Frontend 22e56643813c1f19d14f95f9fd8328e5319a0357 retains occupied hours in admin calendars and rounds customer opening upward. Frontend 245cad189c2121deccdc1747d889e5f74fb3f401 rejects windows without full hourly slot and closing after 23:00. Updated pending hours constraint 2dea3ef11e1b0262f3c0a8ed1cc5496e831860cf matches full-slot rule; rollback test 10:30–11:30 rejected, 10:30–12:00 accepted. All source readback verified. No persistent DB changes. Build/browser pending Vercel quota. Next enforce rate activation gate and check walk-in price quotation before requesting activation approval.
+
+
+### Task 2.6 — rate gate and walk-in quote
+Staged supabase/pending/rate_activation_and_walkin_quote.sql f6df2ad6dcf9dbee6163cf89bcd7e33720863f53 readback verified. Rollback test with rate migration rejected rate 400 under temporary check hourly_rate=300, rejected walk-in quote 500 for two hours, accepted 600 and verified recorded total. No persistent changes. Next integrate walk-in quoted RPC and explicit UI activation gate with compatible fallback, stage recovery, verify build after quota reset. Shared activation requires approval; no rate change until production compatibility verified.
