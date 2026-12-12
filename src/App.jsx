@@ -948,6 +948,8 @@ function CustomerApp() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [headerNotificationsOpen, setHeaderNotificationsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const pendingSection=useRef(null);
+  const mobileMenuToggle=useRef(null);
   const [showTerms, setShowTerms] = useState(false);
   const [courtId, setCourtId] = useState(null);
   const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: null, hourly_rate: 300 });
@@ -1405,27 +1407,40 @@ function CustomerApp() {
 
   const PAYMONGO_TYPE = { qrph: "qrph", gcash: "gcash", maya: "paymaya" };
 
+  function closeHeaderMenus(){
+    setMobileNavOpen(false);setAccountMenuOpen(false);setHeaderNotificationsOpen(false);
+  }
   function goToView(targetView) {
+    pendingSection.current=null;closeHeaderMenus();
     setView(targetView);
     window.scrollTo(0, 0);
   }
-
-  function scrollToSection(id) {
-    function scroll() {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h")) || 76;
-      const targetTop = id === "home-top" ? 0 : el.getBoundingClientRect().top + window.scrollY - navH;
-      window.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
-    }
-    if (view !== "home") {
-      setView("home");
-      // Wait a tick for the home sections to mount before measuring/scrolling.
-      setTimeout(scroll, 50);
-    } else {
-      scroll();
-    }
+  function scrollToMountedSection(id){
+    const el=document.getElementById(id);
+    if(!el)return false;
+    const navH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h"))||76;
+    const targetTop=id==="home-top"?0:el.getBoundingClientRect().top+window.scrollY-navH;
+    window.scrollTo({top:Math.max(0,targetTop),behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+    return true;
   }
+  function scrollToSection(id) {
+    closeHeaderMenus();
+    if(courtSettings.status==="maintenance_login_only")return;
+    if(view==="home"&&scrollToMountedSection(id)){pendingSection.current=null;return;}
+    pendingSection.current=id;setView("home");
+  }
+  useEffect(()=>{
+    if(view==="home"&&pendingSection.current&&scrollToMountedSection(pendingSection.current))pendingSection.current=null;
+  },[view,courtSettings.status,adminViewAuthorized,loggedIn]);
+  useEffect(()=>{
+    function dismiss(e){
+      if(e.key!=="Escape")return;
+      if(mobileNavOpen)mobileMenuToggle.current?.focus();
+      closeHeaderMenus();
+    }
+    window.addEventListener("keydown",dismiss);
+    return()=>window.removeEventListener("keydown",dismiss);
+  },[mobileNavOpen]);
 
   async function handleMembershipSubmit(e) {
     e.preventDefault();
@@ -1714,7 +1729,7 @@ function CustomerApp() {
   }
 
   return (
-    <div style={{ fontFamily: "'Stack Sans Text', 'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", color: COLORS.text }}>
+    <div style={{ fontFamily: "var(--font-body)", background: COLORS.ivory, minHeight: "100vh", color: COLORS.text }}>
       <style>{`
         .cf-btn { cursor: pointer; border: none; font-family: inherit; transition: opacity 0.15s, transform 0.1s, box-shadow 0.15s, background-color 0.15s; }
         .cf-btn:active:not(:disabled) { transform: scale(0.97); }
@@ -2003,7 +2018,12 @@ function CustomerApp() {
         .cf-hero-inner { padding-inline: clamp(20px, 5vw, 48px); }
         .cf-hero-inner h1 { max-width: 760px; margin-inline: auto; }
         .cf-hero-eyebrow { line-height: 1.6; }
+        .cf-hero-cta-group { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:12px; }
         .cf-hero-cta-group .cf-cta-pill { min-height: 44px; max-width: 100%; white-space: normal; line-height: 1.4; }
+        .cf-hero-cta-group .berry-hero-secondary { border:1px solid white; background:transparent; color:white; min-height:44px; padding:12px 18px; border-radius:999px; font-weight:600; line-height:1.4; }
+        .cf-hero-cta-group button:focus-visible { outline:3px solid white; outline-offset:4px; }
+        #blog.cf-scroll-section { min-height:0; }
+        .berry-customer-footer { padding-bottom:76px!important; }
         #membership .cf-input { min-width: 0; width: 100%; }
         #membership form > div > div { min-width: 0; }
         #membership .cf-card { padding: clamp(16px, 4vw, 24px) !important; }
@@ -2050,7 +2070,7 @@ function CustomerApp() {
           .cf-topnav .berry-desktop-spacer,.cf-topnav .cf-nav-links,.cf-topnav .berry-desktop-account{display:none!important}
           .cf-topnav .berry-mobile-nav{display:flex!important;align-items:center;gap:8px;width:100%;min-width:0}
           .berry-mobile-brand{flex:1;min-width:0;text-align:left;font-family:var(--font-display);font-size:clamp(14px,4.3vw,20px);color:var(--brand-primary);background:none;padding:0;line-height:1.15}
-          .berry-mobile-book{background:var(--brand-primary);color:var(--brand-secondary);border-radius:8px;padding:0 12px;height:40px;font-size:12px;font-weight:600;white-space:nowrap}
+          .berry-mobile-book{background:var(--brand-primary);color:var(--palette-white);border-radius:8px;padding:0 12px;height:40px;font-size:12px;font-weight:600;white-space:nowrap}
           .berry-mobile-toggle{display:grid;place-items:center;width:40px;height:44px;flex-shrink:0;background:none;color:var(--brand-primary)}
           .berry-mobile-menu{position:absolute;top:100%;left:12px;right:12px;background:white;border:1px solid var(--brand-border);border-radius:12px;box-shadow:var(--shadow-md);padding:8px;max-height:70vh;overflow:auto}
           .berry-mobile-menu button{display:block;width:100%;text-align:left;padding:12px;min-height:44px;background:none;color:var(--brand-primary);font-size:14px;border-radius:6px}
@@ -2062,12 +2082,12 @@ function CustomerApp() {
       `}</style>
 
       {/* Top nav */}
-      <div className="cf-topnav" style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: "18px 32px" }}>
+      <nav aria-label="Main navigation" className="cf-topnav" style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: "18px 32px" }}>
         <div className="berry-mobile-nav">
           <button className="cf-btn berry-mobile-brand" onClick={()=>{setMobileNavOpen(false);scrollToSection("home-top");}}>The Berry Smash</button>
           {!bookingLocked && <button className="cf-btn berry-mobile-book" onClick={()=>{setMobileNavOpen(false);scrollToSection("booking");}}>Book now</button>}
-          <button className="cf-btn berry-mobile-toggle" aria-label={mobileNavOpen?"Close menu":"Open menu"} aria-expanded={mobileNavOpen} aria-controls="berry-mobile-menu" onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">{mobileNavOpen?<path d="M6 6l12 12M18 6L6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
-          {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu" onKeyDown={e=>{if(e.key==="Escape")setMobileNavOpen(false);}}>
+          <button className="cf-btn berry-mobile-toggle" ref={mobileMenuToggle} aria-label={mobileNavOpen?"Close menu":"Open menu"} aria-expanded={mobileNavOpen} aria-controls="berry-mobile-menu" onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">{mobileNavOpen?<path d="M6 6l12 12M18 6L6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
+          {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu">
             {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddle Rentals","rentals"],["Blog","blog"],["Membership","membership"]].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);id==="rentals"?goToView("rentals"):scrollToSection(id);}}>{label}</button>)}</>}
             <div className="berry-mobile-account">
             {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" disabled={logoutBusy} onClick={handleCustomerLogout}>{logoutBusy?"Logging out…":"Log out"}</button><div>Balance: {walletBalanceLabel(profile.balance,balanceReady)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
@@ -2106,11 +2126,12 @@ function CustomerApp() {
             </button>
           ) : (
             <div className="berry-header-account">
-              <div className="berry-header-notifications"><button className="cf-btn berry-header-bell" aria-label="Notifications" aria-expanded={headerNotificationsOpen} onClick={()=>setHeaderNotificationsOpen(v=>!v)}><Bell size={19}/><i/></button>{headerNotificationsOpen&&<div className="berry-header-notification-popover"><strong>Notifications</strong><p>Open My Account to view your latest booking, wallet and account activity.</p><button className="cf-btn" onClick={()=>{goToView("account");setHeaderNotificationsOpen(false)}}>View account activity</button></div>}</div>
+              <div className="berry-header-notifications"><button className="cf-btn berry-header-bell" aria-label="Notifications" aria-expanded={headerNotificationsOpen} onClick={()=>{setAccountMenuOpen(false);setHeaderNotificationsOpen(v=>!v);}}><Bell size={19}/><i/></button>{headerNotificationsOpen&&<div className="berry-header-notification-popover"><strong>Notifications</strong><p>Open My Account to view your latest booking, wallet and account activity.</p><button className="cf-btn" onClick={()=>{goToView("account");setHeaderNotificationsOpen(false)}}>View account activity</button></div>}</div>
               <Avatar name={profile.name} avatarUrl={profile.avatar_url} size={32}/>
               <button
                 className="cf-btn"
-                onClick={() => setAccountMenuOpen((v) => !v)}
+                aria-expanded={accountMenuOpen}
+                onClick={() => {setHeaderNotificationsOpen(false);setAccountMenuOpen(v=>!v);}}
                 style={{ background: "none", fontSize: 13, color: COLORS.onyx, display: "flex", alignItems: "center", gap: 4 }}
               >
                 Hello, {(profile.name || "there").split(" ")[0]} {restrictionReady&&bookingRestricted&&<span style={{fontSize:10,padding:"3px 7px",borderRadius:20,background:restriction.banned?"#fbe5e3":"#fff1db",color:restriction.banned?"#983b35":"#805024"}}>{restriction.banned?"Banned":"Suspended"}</span>}
@@ -2144,7 +2165,7 @@ function CustomerApp() {
             </div>
           )}
         </div>
-      </div>
+      </nav>
 
       {effectiveView === "rentals" && <PaddleRentalsPage onBook={()=>scrollToSection("booking")} userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} onAccount={()=>goToView("account")} adminViewAuthorized={adminViewAuthorized} />}
 
@@ -2178,7 +2199,10 @@ function CustomerApp() {
                 <AnimatedHeadline text="Book Your Court in Seconds" startDelay={0.5} />
               </h1>
               <div className="cf-hero-cta-group" style={{ marginTop: 20 }}>
-                <button className="cf-btn cf-cta-pill" onMouseMove={handleCtaGlowMove} onClick={() => scrollToSection("membership")}>
+                <button className="cf-btn cf-cta-pill" onMouseMove={handleCtaGlowMove} onClick={() => scrollToSection("booking")}>
+                  Book a court
+                </button>
+                <button className="cf-btn berry-hero-secondary" onClick={() => scrollToSection("membership")}>
                   Join The Berry Smash Community
                 </button>
               </div>
@@ -2286,7 +2310,7 @@ function CustomerApp() {
             </div>
           </section>
 
-          <footer style={{ textAlign: "center", padding: "20px 32px", fontSize: 12.5, color: COLORS.muted }}>
+          <footer className="berry-customer-footer" style={{ textAlign: "center", padding: "20px 32px", fontSize: 12.5, color: COLORS.muted }}>
             © 2026 The Berry Smash • All rights reserved.
           </footer>
         </>
