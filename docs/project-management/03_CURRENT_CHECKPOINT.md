@@ -118,3 +118,7 @@ Five overlapping defaults identified: validate_booking, create_hold, pay_balance
 
 ### 2026-12-12 — booking overload correction activated
 Owner explicitly approved shared Supabase migration booking_overload_defaults. Preflight matched five original definitions and ACLs to staged recovery and migration scripts; apply returned success. Postcheck all ten signatures have zero defaults, anon/authenticated execute denied; service_role retained for recreated signatures, shorter submit_request remains denied. Both validator signatures returned 900 for three nonconsecutive hours (explicit false on longer). Rollback-only negative tests rejected duplicate, outside-hours, invalid hour, four slots and past dates. No frontend deployment or booking data changes. Task 2.4 remains active; next verify closures, advance limit, active holds and actual booking RPC workflows, including Admin View true; recovery script retained.
+
+
+### Task 2.4 — advance booking limit
+Rollback-only validator test rejected date one day beyond configured advance booking horizon with expected error. No persistent database changes. Next verify closures and reservation hold workflows. Turnover readiness remains unverified.
