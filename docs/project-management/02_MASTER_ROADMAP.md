@@ -1,5 +1,5 @@
 # Master Development Roadmap v2.0
-Approved sequential execution. Existing work receives credit after evidence review. Status: Not started, In progress, Blocked, Awaiting verification, Completed, Deferred. Phase 1 completed; task 2.1 active; remaining tasks await formal review. Task-specific acceptance criteria must be established before execution; phase gates below are mandatory.
+Approved sequential execution. Existing work receives credit after evidence review. Status: Not started, In progress, Blocked, Awaiting verification, Completed, Deferred. Phase 1 completed; task 2.14 active; earlier backend acceptance gates tracked in dated notes. Task-specific acceptance criteria must be established before execution; phase gates below are mandatory.
 
 ## Phase 1 — Business requirements and scope
 Phase gate: Fixed agreed delivery scope.
@@ -19,7 +19,7 @@ Phase gate: Required rules enforced server-side.
 
 | ID | Task | Status |
 |---|---|---|
-| 2.1 | Database structure and data integrity | In progress |
+| 2.1 | Database structure and data integrity | Awaiting verification |
 | 2.2 | Customer authentication and account security | Awaiting verification |
 | 2.3 | Administrator authentication and authorization | Awaiting verification |
 | 2.4 | Court availability and booking engine | Awaiting verification |
@@ -32,7 +32,7 @@ Phase gate: Required rules enforced server-side.
 | 2.11 | Maintenance modes and Admin View authorization | Awaiting verification |
 | 2.12 | Email automation and scheduled jobs | Awaiting verification |
 | 2.13 | Paddle Rentals subscription and notification backend | Awaiting verification |
-| 2.14 | Backend security and error handling | Awaiting verification |
+| 2.14 | Backend security and error handling | In progress |
 
 ## Phase 3 — Functional implementation
 Phase gate: Agreed workflows usable end to end.
@@ -208,3 +208,6 @@ Owner explicitly approved shared Supabase email cutover and verification. Prefli
 
 ### Backend verification progress — email and existing Paddle Rentals
 2.12 live scheduler now 8/8 successful; no outbox rows. SMTP diagnostic endpoint is intentionally retired (v10), and approved non-admin test account has zero eligible upcoming paid slots; controlled real delivery still outstanding. No test mail sent or booking created. While frontend deployments deferred, inspected existing 2.13 implementation and ran rollback-only tests: unverified subscription denied, verified own subscription succeeds, duplicate rejected, foreign insert/read/delete denied, own unsubscribe succeeds, non-admin launch denied, admin premature launch denied; temporary test-only enabled flags allowed admin launch queue, excluded approved test account, rejected second launch. All rolled back; final public_enabled=false, booking_addon_enabled=false, campaign/delivery counts zero, launch cron inactive. Worker v9 source validates secret, explicit enable flag, campaign/readiness, atomic conditional claim, live subscription/verification and test-account exclusion, no automatic repeat after attempted SMTP. No live launch or feature expansion. 2.13 existing backend verified within this database scope; full browser/SMTP acceptance pending. 2.12 remains awaiting actual delivery; no formal phase advancement. Next combine controlled email delivery and 2.11 browser acceptance with next permitted preview milestone; obtain confirmation of a controlled inbox before sending a test email. No production changes.
+
+### Approved 2.12 QA deferral / 2.14 active
+Owner approved moving actual SMTP delivery and independent email concurrency verification to mandatory Phase 5.6 and 5.4/5.8, not waiving them. Existing 2.13 subscription backend rollback tests credited; browser and launch delivery remain deferred QA, actual rentals and launch inactive. Active 2.14 backend security and error handling, last Phase 2 task. Initial audit: all 29 public ordinary tables have RLS enabled; security advisor reports 8 intentional no-policy tables, pg_net extension placement warning, 1 intentional anonymous calendar definer, 16 authenticated definer warnings requiring function-by-function review, leaked-password protection disabled (Auth preturnover gate). Anonymous private table query failed permission denied is_admin, not a data disclosure; excess anonymous table-level grants remain defense-in-depth issue. Profile protected fields trigger inspected and retains restrictions. Calendar RPC returns only start_time/is_mine. Staged 2.14-anon-least-privilege.sql removes unnecessary anonymous private table reads/writes and public-table writes; rollback test passed, retaining public courts, closures, legacy booking slots, paddle catalog/settings and calendar RPC. Not applied. Next: review exact ACL recovery, compatibility and sensitive RPC authorization/legacy Edge endpoints before shared migration approval. No production change. Booking-slot privacy gate remains at compatible production release. Do not claim Phase 2 completed.
