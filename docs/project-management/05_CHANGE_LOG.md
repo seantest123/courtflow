@@ -249,3 +249,7 @@ Rollback-only tests passed balance reconciliation (7 accounts, zero mismatches o
 
 ### Task 2.8 — authenticated administrator adjustment QA
 Owner tested credit and deduction in development preview 30852e6. Balance 1006 → 1016 → 1006. Actual Supabase audit before/after and matching signed ledger entries verified for both actions; deduction actor recorded. Original balance restored; intentional audit and ledger records retained. Administrator adjustment browser QA and audit transaction verification passed. Remaining: independent concurrent financial transactions and customer-side authenticated browser QA. No production deployment. Task remains open pending remaining gates.
+
+
+### Task 2.8 — customer balance browser verification
+Owner confirmed authenticated customer view shows restored PHP 1006 balance and both recent +10/-10 administrator adjustments in transaction history. Customer balance synchronization and history QA passed by owner report. Independent concurrent financial transaction testing remains outstanding; do not certify concurrency or full task closure. No additional financial adjustments or production promotion.
