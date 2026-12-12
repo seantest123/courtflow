@@ -226,3 +226,7 @@ Rollback test actual quote, expiry and cancellation RPCs: initial occupied slot 
 
 ### Transition 2.7 → 2.8
 Owner instructed continuation after recommendation to advance with mandatory GCash QA gates retained. Active backend task 2.8 account balance integrity. 2.7 full acceptance remains open: actual receipt upload, HTTP/browser, scheduled execution and email delivery. Audit ledger reconciliation, authorization, debit and credit idempotency before changes.
+
+
+### 2026-12-12 — Task 2.8 verification record
+Rollback-only tests passed balance reconciliation (7 accounts, zero mismatches or negatives), correct booking debit, insufficient funds rejection, conversion credit and duplicate rejection, past and within-12-hour conversion rejection, admin credit/deduct and overdraft rejection, freeze/unfreeze, ban/reinstate, suspension and unauthorized adjustment rejection. No persistent database changes. Audit table structure verified; transaction-level audit assertion not certified (tool restriction). Concurrent sessions and authenticated browser QA remain outstanding. Vercel quota is no longer a confirmed blocker: three READY development previews independently verified, latest observed commit 30852e6, courtflow-fe4qqcipt-iseany.vercel.app. Task 2.8 remains active pending audit verification and acceptance-gate disposition; no production promotion.
