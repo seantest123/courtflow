@@ -3357,6 +3357,24 @@ function walkInChoices(snapshot,courtId,date,today,now=Date.now()){
 function walkInDurations(hours,start){
   return [1,2,3].filter(n=>Array.from({length:n},(_,i)=>start+i).every(h=>hours.includes(h)));
 }
+function validCourtHours(start,end){
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(start)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(end)&&start<end&&end<="23:00"&&openingHour(start)<Number(end.slice(0,2));
+}
+function closureDraft(courtId,type,date,start,end,weekday,reason,today){
+  if(!courtId||!reason.trim())throw Error("Select a public closure reason.");
+  const row={court_id:courtId,type,reason:reason.trim()};
+  if(type==="recurring_weekly"){
+    if(!["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].includes(weekday))throw Error("Select a valid weekday.");
+    return {...row,day_of_week:weekday};
+  }
+  if(!["single_date","partial_time"].includes(type)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<today)throw Error("Choose today or a future closure date.");
+  row.start_date=date;
+  if(type==="partial_time"){
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end)||start>=end)throw Error("Closure end time must be after its start time.");
+    Object.assign(row,{start_time:start,end_time:end});
+  }
+  return row;
+}
 function AdminView({ courtId }) {
   const [adminTab, setAdminTab] = useState("dashboard");
   const [settingsPage,setSettingsPage]=useState(null);
@@ -3364,11 +3382,15 @@ function AdminView({ courtId }) {
   const [savedMonths,setSavedMonths]=useState(null);
   const [draftMonths,setDraftMonths]=useState(3);
   const [windowSaving,setWindowSaving]=useState(false);
+  const windowLock=useRef(false);
   const [windowMessage,setWindowMessage]=useState("");
   async function saveBookingWindow(){
-    if(windowSaving||savedMonths===null||draftMonths===savedMonths)return;
-    setWindowSaving(true);setWindowMessage("");
-    try{const {data,error}=await supabaseAdmin.rpc("berry_set_advance_booking_months",{p_months:draftMonths});if(error||data!==draftMonths)throw Error("Save failed");setSavedMonths(data);setWindowMessage("Booking window saved.");}catch{setWindowMessage("Unable to save. Reopen Settings and try again.");}finally{setWindowSaving(false);}
+    if(windowLock.current||bookingModeError||savedMonths===null||draftMonths===savedMonths||!Number.isInteger(draftMonths)||draftMonths<1||draftMonths>12)return;
+    if(!confirm("Change the advance booking window? Existing reservations remain unchanged."))return;
+    windowLock.current=true;setWindowSaving(true);setWindowMessage("");
+    try{const {data,error}=await supabaseAdmin.rpc("berry_set_advance_booking_months",{p_months:draftMonths});if(error||data!==draftMonths)throw Error("Save failed");setSavedMonths(data);setWindowMessage("Booking window saved.");}
+    catch{setSavedMonths(null);setWindowMessage("Change could not be confirmed. Reopen Settings to check the current booking window.");}
+    finally{windowLock.current=false;setWindowSaving(false);}
   }
   const [bookingModeError, setBookingModeError] = useState(false);
   const [draftMode,setDraftMode]=useState(null);
@@ -3391,7 +3413,7 @@ function AdminView({ courtId }) {
   useEffect(() => {
     if (adminTab !== "settings") return;
     let active = true;
-    setBookingMode(null);
+    setBookingMode(null);setSavedMonths(null);
     setBookingModeError(false);
     supabaseAdmin.from("berry_booking_settings").select("mode,advance_booking_months").eq("id", 1).single().then(({ data, error }) => {
       if (!active) return;
@@ -3432,6 +3454,8 @@ function AdminView({ courtId }) {
     return()=>{active=false;};
   },[adminTab,courtId,bookingDate,bookingRefresh]);
   const [closures, setClosures] = useState([]);
+  const [closureState,setClosureState]=useState("loading"),[closureBusy,setClosureBusy]=useState(false),[closureNotice,setClosureNotice]=useState("");
+  const closureLock=useRef(false),closureRequest=useRef(0);
   const [newClosureOpen, setNewClosureOpen] = useState(false);
   const [newClosureType, setNewClosureType] = useState("single_date");
   const [newClosureDate, setNewClosureDate] = useState("");
@@ -3456,6 +3480,8 @@ function AdminView({ courtId }) {
   const [walkNotice,setWalkNotice]=useState("");
   const [walkClock,setWalkClock]=useState(Date.now());
   const [courtReady,setCourtReady]=useState(false);
+  const [courtLoadError,setCourtLoadError]=useState(false),[hoursNotice,setHoursNotice]=useState("");
+  const courtRequest=useRef(0),courtWriteLock=useRef(false);
   const [savedHours,setSavedHours]=useState(null);
   const [savedHourlyRate,setSavedHourlyRate]=useState(300);
   const [draftHourlyRate,setDraftHourlyRate]=useState("300");
@@ -3495,36 +3521,25 @@ function AdminView({ courtId }) {
 
   useEffect(() => {
     loadStats();
-    loadClosures();
     loadCustomers();
   }, []);
 
   useEffect(() => {
-    loadCourtSettings();
+    loadCourtSettings();loadClosures();
   }, [courtId]);
 
   async function loadCourtSettings() {
-    setCourtReady(false);
-    if (!courtId) return;
-    const { data, error } = await supabaseAdmin
-      .from("courts")
-      .select("*")
-      .eq("id", courtId)
-      .single();
-    if (error) {
-      console.error(error.message);
-      return;
-    }
-    if (data) {
-      setCourtHoursStart(data.hours_start.slice(0, 5));
-      setCourtHoursEnd(data.hours_end.slice(0, 5));
-      setCourtStatus(data.status);
-      setSavedHourlyRate(Number(data.hourly_rate ?? 300));
-      setDraftHourlyRate(String(data.hourly_rate ?? 300));
-      setRateSupported(data.hourly_rate != null && data.rate_editing_enabled === true);
-      setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);
-      setCourtReady(true);
-    }
+    const request=++courtRequest.current;
+    setCourtReady(false);setCourtLoadError(false);
+    if(!courtId)return false;
+    try{
+      const {data,error}=await supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,rate_editing_enabled").eq("id",courtId).single();
+      if(request!==courtRequest.current)return false;
+      if(error||!data||!validCourtHours(data.hours_start.slice(0,5),data.hours_end.slice(0,5))||!validWalletAmount(data.hourly_rate)||Number(data.hourly_rate)<=0)throw Error("Court settings unavailable");
+      setCourtHoursStart(data.hours_start.slice(0,5));setCourtHoursEnd(data.hours_end.slice(0,5));setCourtStatus(data.status);
+      setSavedHourlyRate(Number(data.hourly_rate));setDraftHourlyRate(String(data.hourly_rate));setRateSupported(data.rate_editing_enabled===true);
+      setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);setCourtReady(true);return true;
+    }catch{if(request===courtRequest.current){setCourtLoadError(true);setRateSupported(false);}return false;}
   }
   const walkReady=walkLoad==="ready"&&walkSnapshot?.courtId===courtId&&walkSnapshot?.date===walkInDate;
   const walkHours=walkReady?walkInChoices(walkSnapshot,courtId,walkInDate,todayStr(),walkClock):[];
@@ -3566,38 +3581,32 @@ function AdminView({ courtId }) {
   useEffect(()=>{setWalkCashReceived(false);},[walkInDate,walkInHour,walkInDuration,walkRate,walkInName,walkInPhone]);
 
   async function saveHourlyRate() {
-    if (!courtReady || !rateSupported || rateSaving) return;
+    if (!courtReady || !rateSupported || courtWriteLock.current) return;
     const rate=Number(draftHourlyRate);
     if (!/^\d+(\.\d{1,2})?$/.test(draftHourlyRate.trim()) || !Number.isFinite(rate) || rate<=0) {setRateMessage("Enter a positive rate with up to two decimal places.");return;}
     if(rate===savedHourlyRate)return;
     if(!window.confirm("Change the hourly rate for new bookings to ₱"+rate.toFixed(2)+"? Existing payment quotations and bookings retain their recorded amounts."))return;
-    setRateSaving(true);setRateMessage("");
+    courtWriteLock.current=true;setRateSaving(true);setRateMessage("");
     try {
-      const {data,error}=await supabaseAdmin.from("courts").update({hourly_rate:rate}).eq("id",courtId).eq("hourly_rate",savedHourlyRate).select("hourly_rate").single();
-      if(error||Number(data?.hourly_rate)!==rate){setRateMessage("Rate could not be saved. Refresh settings and try again.");return;}
+      const {data,error}=await supabaseAdmin.from("courts").update({hourly_rate:rate}).eq("id",courtId).eq("hourly_rate",savedHourlyRate).eq("rate_editing_enabled",true).select("hourly_rate").single();
+      if(error||Number(data?.hourly_rate)!==rate){setRateMessage("Rate change could not be confirmed. Check refreshed settings.");await loadCourtSettings();return;}
       setSavedHourlyRate(rate);setDraftHourlyRate(String(rate));setRateMessage("Hourly rate saved.");
-    } catch {setRateMessage("Rate could not be saved. Try again.");}
-    finally {setRateSaving(false);}
+    } catch {setRateMessage("Rate change could not be confirmed. Check refreshed settings.");await loadCourtSettings();}
+    finally {courtWriteLock.current=false;setRateSaving(false);}
   }
 
-  async function saveCourtHours() {
-    if(!courtReady||savingCourt)return;
-    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(courtHoursStart)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(courtHoursEnd)||courtHoursStart>=courtHoursEnd){alert("Closing time must be after opening time.");return;}
-    if(Number(courtHoursEnd.slice(0,2))>23||courtHoursEnd>"23:00"||openingHour(courtHoursStart)>=Number(courtHoursEnd.slice(0,2))){alert("Operating hours must include at least one full hourly slot and end by 11 PM.");return;}
-    setSavingCourt(true);
-    const { data,error } = await supabaseAdmin
-      .from("courts")
-      .update({ hours_start: courtHoursStart, hours_end: courtHoursEnd })
-      .eq("id", courtId).select("hours_start,hours_end").single();
-    setSavingCourt(false);
-    if (error) {
-      alert(error.message);
-      return;
-    }
-    if(data?.hours_start?.slice(0,5)!==courtHoursStart||data?.hours_end?.slice(0,5)!==courtHoursEnd){alert("Saved hours could not be verified.");await loadCourtSettings();return;}
-    setSavedHours([courtHoursStart,courtHoursEnd]);
-    setCourtSaved(true);
-    setTimeout(() => setCourtSaved(false), 2000);
+  async function saveCourtHours(){
+    if(!courtReady||courtWriteLock.current||!savedHours)return;
+    if(!validCourtHours(courtHoursStart,courtHoursEnd)){setHoursNotice("Operating hours must include at least one full hourly slot and end by 11 PM.");return;}
+    if(courtHoursStart===savedHours[0]&&courtHoursEnd===savedHours[1])return;
+    if(!confirm("Change operating hours? Existing bookings and pending reservations are not cancelled. Check affected reservations before changing the schedule."))return;
+    courtWriteLock.current=true;setSavingCourt(true);setCourtSaved(false);setHoursNotice("");
+    try{
+      const {data,error}=await supabaseAdmin.from("courts").update({hours_start:courtHoursStart,hours_end:courtHoursEnd}).eq("id",courtId).eq("hours_start",savedHours[0]+":00").eq("hours_end",savedHours[1]+":00").select("hours_start,hours_end").single();
+      if(error||data?.hours_start?.slice(0,5)!==courtHoursStart||data?.hours_end?.slice(0,5)!==courtHoursEnd)throw Error("Change uncertain");
+      setSavedHours([courtHoursStart,courtHoursEnd]);setCourtSaved(true);setBookingRefresh(v=>v+1);setHoursNotice("Operating hours saved.");
+    }catch{setHoursNotice("Hours change could not be confirmed. Review refreshed settings before retrying.");await loadCourtSettings();}
+    finally{courtWriteLock.current=false;setSavingCourt(false);}
   }
 
   async function setMaintenanceMode(mode) {
@@ -3665,52 +3674,41 @@ function AdminView({ courtId }) {
     setAllBookings(data || []);
   }
 
-  async function loadClosures() {
-    const { data, error } = await supabaseAdmin.from("closures").select("*").order("start_date", { ascending: true });
-    if (error) {
-      console.error(error.message);
-      return;
-    }
-    setClosures(data || []);
+  async function loadClosures(){
+    const request=++closureRequest.current;
+    if(!courtId)return false;
+    try{
+      const {data,error}=await supabaseAdmin.from("closures").select("*").or(`court_id.eq.${courtId},court_id.is.null`).order("start_date",{ascending:true}).order("id");
+      if(request!==closureRequest.current)return false;
+      if(error||!Array.isArray(data))throw Error("Closures unavailable");
+      setClosures(data);setClosureState("ready");return true;
+    }catch{if(request===closureRequest.current)setClosureState("error");return false;}
   }
-
-  async function addClosure() {
-    if (!newClosureReason) return;
-
-    let row = { court_id: courtId, type: newClosureType, reason: newClosureReason };
-
-    if (newClosureType === "single_date") {
-      if (!newClosureDate) return;
-      row.start_date = newClosureDate;
-    } else if (newClosureType === "partial_time") {
-      if (!newClosureDate || !newClosureStartTime || !newClosureEndTime) return;
-      row.start_date = newClosureDate;
-      row.start_time = newClosureStartTime;
-      row.end_time = newClosureEndTime;
-    } else if (newClosureType === "recurring_weekly") {
-      row.day_of_week = newClosureDayOfWeek;
-    }
-
-    const { error } = await supabaseAdmin.from("closures").insert(row);
-    if (error) {
-      alert(error.message);
-      return;
-    }
-    setNewClosureDate("");
-    setNewClosureStartTime("");
-    setNewClosureEndTime("");
-    setNewClosureReason("");
-    setNewClosureOpen(false);
-    loadClosures();
+  async function addClosure(){
+    if(closureLock.current||closureState!=="ready")return;
+    let row;
+    try{row=closureDraft(courtId,newClosureType,newClosureDate,newClosureStartTime,newClosureEndTime,newClosureDayOfWeek,newClosureReason,todayStr());}
+    catch(e){setClosureNotice(e.message);return;}
+    if(!confirm("Add this closure? Existing bookings and pending reservations are retained. Review affected reservations before closing the court."))return;
+    closureLock.current=true;setClosureBusy(true);setClosureNotice("");
+    try{
+      const {data,error}=await supabaseAdmin.from("closures").insert(row).select("id").single();
+      if(error||!data?.id)throw Error("Closure uncertain");
+      setNewClosureDate("");setNewClosureStartTime("");setNewClosureEndTime("");setNewClosureReason("");setNewClosureOpen(false);
+      setClosureNotice("Closure saved.");setBookingRefresh(v=>v+1);await loadClosures();
+    }catch{setClosureState("error");setClosureNotice("Closure could not be confirmed. Refresh and review the list before retrying.");}
+    finally{closureLock.current=false;setClosureBusy(false);}
   }
-
-  async function deleteClosure(id) {
-    const { error } = await supabaseAdmin.from("closures").delete().eq("id", id);
-    if (error) {
-      alert(error.message);
-      return;
-    }
-    loadClosures();
+  async function deleteClosure(id){
+    if(closureLock.current||closureState!=="ready"||!closures.some(c=>c.id===id))return;
+    if(!confirm("Remove this closure? Unreserved hours may become available to customers."))return;
+    closureLock.current=true;setClosureBusy(true);setClosureNotice("");
+    try{
+      const {data,error}=await supabaseAdmin.from("closures").delete().eq("id",id).select("id").single();
+      if(error||data?.id!==id)throw Error("Removal uncertain");
+      setClosureNotice("Closure removed.");setBookingRefresh(v=>v+1);await loadClosures();
+    }catch{setClosureState("error");setClosureNotice("Removal could not be confirmed. Refresh the list before retrying.");}
+    finally{closureLock.current=false;setClosureBusy(false);}
   }
 
   async function loadCustomers(){
@@ -3926,7 +3924,7 @@ function AdminView({ courtId }) {
         {adminTab === "settings" && (
           <div className="berry-settings"><header><h2 style={{fontSize:26,margin:"0 0 6px"}}>Settings</h2><p style={{color:COLORS.muted,margin:"0 0 24px"}}>Manage how your court operates.</p></header>
 {!settingsPage?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:16}}>
-{[["booking","Booking preferences","Choose how customers reserve your court.",Calendar,bookingMode==="automatic"?"Automatic booking":bookingMode==="manual_approval"?"Manual payment verification":bookingMode==="admin_only"?"Admin-only booking":"View settings"],["payments","Payment methods","Choose where customers send payments.",CreditCard,"Manage payments"],["hours","Operating hours","Set opening and closing times.",Clock,courtHoursStart+" – "+courtHoursEnd],["closures","Scheduled closures","Plan private events, tournaments and other closures.",Calendar,closures.length+" scheduled"],["maintenance","Maintenance mode","Temporarily limit access to the website.",Lock,courtStatus==="active"?"Off":"Active"]].map(([id,name,description,Icon,status])=><button key={id} type="button" className="cf-btn" onClick={()=>setSettingsPage(id)} style={{display:"flex",flexDirection:"column",alignItems:"stretch",textAlign:"left",gap:12,padding:22,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,minHeight:170,color:COLORS.onyx}}><span style={{display:"grid",placeItems:"center",width:44,height:44,borderRadius:10,background:COLORS.pineLight,color:COLORS.pine}}><Icon size={23}/></span><strong style={{fontSize:17}}>{name}</strong><span style={{fontSize:14,color:COLORS.muted,flex:1}}>{description}</span><span style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid "+COLORS.border,paddingTop:12,fontSize:13}}>{status}<ChevronRight size={16}/></span></button>)}</div>:<button type="button" className="cf-btn" onClick={()=>setSettingsPage(null)} style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",border:"1px solid "+COLORS.border,borderRadius:8,background:"#fff"}}><ChevronLeft size={16}/> All settings</button>}
+{[["booking","Booking preferences","Choose how customers reserve your court.",Calendar,bookingMode==="automatic"?"Automatic booking":bookingMode==="manual_approval"?"Manual payment verification":bookingMode==="admin_only"?"Admin-only booking":"View settings"],["payments","Payment methods","Choose where customers send payments.",CreditCard,"Manage payments"],["hours","Operating hours","Set opening and closing times.",Clock,courtReady?courtHoursStart+" – "+courtHoursEnd:"Unavailable"],["closures","Scheduled closures","Plan private events, tournaments and other closures.",Calendar,closureState==="ready"?closures.length+" scheduled":"Unavailable"],["maintenance","Maintenance mode","Temporarily limit access to the website.",Lock,courtStatus==="active"?"Off":"Active"]].map(([id,name,description,Icon,status])=><button key={id} type="button" className="cf-btn" onClick={()=>{setSettingsPage(id);if(id==="hours")loadCourtSettings();if(id==="closures")loadClosures();}} style={{display:"flex",flexDirection:"column",alignItems:"stretch",textAlign:"left",gap:12,padding:22,background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,minHeight:170,color:COLORS.onyx}}><span style={{display:"grid",placeItems:"center",width:44,height:44,borderRadius:10,background:COLORS.pineLight,color:COLORS.pine}}><Icon size={23}/></span><strong style={{fontSize:17}}>{name}</strong><span style={{fontSize:14,color:COLORS.muted,flex:1}}>{description}</span><span style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderTop:"1px solid "+COLORS.border,paddingTop:12,fontSize:13}}>{status}<ChevronRight size={16}/></span></button>)}</div>:<button type="button" className="cf-btn" onClick={()=>setSettingsPage(null)} style={{display:"flex",alignItems:"center",gap:8,marginBottom:20,padding:"10px 14px",border:"1px solid "+COLORS.border,borderRadius:8,background:"#fff"}}><ChevronLeft size={16}/> All settings</button>}
 {settingsPage==="booking"&&<><section style={{background:COLORS.card,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:20,marginBottom:24,maxWidth:760}}><h2 style={{fontSize:20,color:COLORS.onyx,margin:"0 0 8px"}}>Advance booking</h2><p style={{fontSize:13,color:COLORS.muted}}>Choose how far ahead customers can reserve. Existing reservations stay unchanged.</p><label style={{display:"block",marginTop:16,fontSize:13}}>Booking window<select disabled={savedMonths===null||bookingModeError||windowSaving} value={draftMonths} onChange={e=>setDraftMonths(Number(e.target.value))} style={{display:"block",marginTop:8,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8,width:"100%",maxWidth:260}}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} {n===1?"month":"months"}</option>)}</select></label><p style={{fontSize:13,color:COLORS.muted,margin:"12px 0"}}>Bookable through {formatJoinDate(addMonths(todayStr(),draftMonths)+"T00:00:00")}</p><button className="cf-btn" disabled={savedMonths===null||bookingModeError||windowSaving||draftMonths===savedMonths} onClick={saveBookingWindow} style={{background: COLORS.pine, color: "#fff",padding:"10px 14px",borderRadius:8}}>{windowSaving?"Saving…":"Save booking window"}</button>{windowMessage&&<p role="status">{windowMessage}</p>}</section><section style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 24, maxWidth: 760 }}>
               <h2 style={{ fontSize: 20, color: COLORS.onyx, margin: "0 0 8px" }}>Booking mode</h2>
               <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Manage how customers reserve your court.</p>
@@ -3951,25 +3949,27 @@ function AdminView({ courtId }) {
               <p className="cf-label">Hourly court rate</p>
               <label className="cf-label" htmlFor="court-hourly-rate">Rate per hour (PHP)</label>
               <input id="court-hourly-rate" className="cf-input" type="number" min="0.01" step="0.01" value={draftHourlyRate} onChange={e=>{setDraftHourlyRate(e.target.value);setRateMessage("");}} disabled={!courtReady||!rateSupported||rateSaving} />
-              <p style={{fontSize:12,color:COLORS.muted,marginTop:8}}>Current rate: ₱{savedHourlyRate.toFixed(2)} per hour. New bookings only.</p>
-              {!rateSupported&&<p style={{fontSize:12,color:COLORS.muted}}>Rate editing is unavailable until the pricing database update is enabled.</p>}
+              <p style={{fontSize:12,color:COLORS.muted,marginTop:8}}>Current rate: {courtReady?"₱"+savedHourlyRate.toFixed(2)+" per hour":"Unavailable"}. New bookings only.</p>
+              {!rateSupported&&<p style={{fontSize:12,color:COLORS.muted}}>Rate editing is locked until the compatible pricing release is approved and enabled.</p>}
               <button className="cf-btn" style={{height:36,padding:"0 14px",borderRadius:8,background:COLORS.pine,color:"#fff",marginBottom:16}} disabled={!courtReady||!rateSupported||rateSaving||Number(draftHourlyRate)===savedHourlyRate} onClick={saveHourlyRate}>{rateSaving?"Saving…":"Save hourly rate"}</button>
               {rateMessage&&<p role="status">{rateMessage}</p>}
+              {courtLoadError&&<p role="alert">Court settings unavailable. <button className="cf-btn" onClick={loadCourtSettings}>Refresh settings</button></p>}
               <p className="cf-label">Operating hours</p>
               <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12 }}>
-                <input className="cf-input" type="time" value={courtHoursStart} onChange={(e) => setCourtHoursStart(e.target.value)} />
+                <input className="cf-input" aria-label="Opening time" disabled={!courtReady||savingCourt||rateSaving} type="time" value={courtHoursStart} onChange={(e) => setCourtHoursStart(e.target.value)} />
                 <span style={{ fontSize: 12, color: COLORS.muted }}>to</span>
-                <input className="cf-input" type="time" value={courtHoursEnd} onChange={(e) => setCourtHoursEnd(e.target.value)} />
+                <input className="cf-input" aria-label="Closing time" disabled={!courtReady||savingCourt||rateSaving} type="time" value={courtHoursEnd} onChange={(e) => setCourtHoursEnd(e.target.value)} />
               </div>
               <button
                 className="cf-btn"
                 onClick={saveCourtHours}
-                disabled={savingCourt}
+                disabled={!courtReady||savingCourt||rateSaving||!validCourtHours(courtHoursStart,courtHoursEnd)||(savedHours?.[0]===courtHoursStart&&savedHours?.[1]===courtHoursEnd)}
                 style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13, opacity: savingCourt ? 0.6 : 1 }}
               >
                 {savingCourt ? "Saving..." : courtSaved ? "Saved" : "Save hours"}
               </button>
-              <p style={{ fontSize: 11, color: COLORS.muted, marginTop: 8 }}>Changes apply immediately to the homepage calendar.</p>
+              {hoursNotice&&<p role="status">{hoursNotice}</p>}
+              <p style={{ fontSize: 11, color: COLORS.muted, marginTop: 8 }}>New availability reflects saved hours on refresh. Existing reservations are retained.</p>
             </div>
 
             </>}
@@ -4007,21 +4007,21 @@ function AdminView({ courtId }) {
               {testAccountError&&<p role="alert" style={{fontSize:12,color:"#b91c1c"}}>{testAccountError}</p>}
             </div>
             </>}
-{settingsPage==="closures"&&<><h3 style={{margin:"24px 0 12px"}}>Scheduled closures</h3>{closures.length===0&&<p style={{color:COLORS.muted}}>No scheduled closures.</p>}
-            {closures.map((c) => {
+{settingsPage==="closures"&&<><h3 style={{margin:"24px 0 12px"}}>Scheduled closures</h3>{closureNotice&&<p role="status">{closureNotice}</p>}{closureState!=="ready"&&<p role="status">{closureState==="error"?"Closures unavailable.":"Loading closures…"} <button className="cf-btn" disabled={closureBusy} onClick={loadClosures}>Refresh closures</button></p>}{closureState==="ready"&&closures.length===0&&<p style={{color:COLORS.muted}}>No scheduled closures.</p>}
+            {closureState==="ready"&&closures.map((c) => {
               const label =
                 c.type === "recurring_weekly"
                   ? `Every ${c.day_of_week}`
                   : c.type === "partial_time"
                   ? `${c.start_date} · ${c.start_time?.slice(0, 5)}–${c.end_time?.slice(0, 5)}`
-                  : c.start_date;
+                  : c.end_date&&c.end_date!==c.start_date?`${c.start_date} – ${c.end_date}`:c.start_date;
               return (
                 <div key={c.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: "12px 16px", marginBottom: 8, background: "#fff" }}>
                   <div>
                     <p style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx, margin: "0 0 2px" }}>{label}</p>
                     <p style={{ fontSize: 12, color: COLORS.muted, margin: 0 }}>{c.reason}</p>
                   </div>
-                  <button className="cf-btn" onClick={() => deleteClosure(c.id)} style={{ background: "none" }} aria-label="Remove closure">
+                  <button className="cf-btn" disabled={closureBusy} onClick={() => deleteClosure(c.id)} style={{ background: "none" }} aria-label="Remove closure">
                     <Trash2 size={15} color={COLORS.muted} />
                   </button>
                 </div>
@@ -4040,7 +4040,7 @@ function AdminView({ courtId }) {
                 {(newClosureType === "single_date" || newClosureType === "partial_time") && (
                   <>
                     <label className="cf-label">Date</label>
-                    <input className="cf-input" style={{ marginBottom: 12 }} type="date" value={newClosureDate} onChange={(e) => setNewClosureDate(e.target.value)} />
+                    <input className="cf-input" style={{ marginBottom: 12 }} type="date" min={todayStr()} disabled={closureBusy} value={newClosureDate} onChange={(e) => setNewClosureDate(e.target.value)} />
                   </>
                 )}
 
@@ -4071,16 +4071,16 @@ function AdminView({ courtId }) {
                 </select>
                 {newClosureReason && <p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Public notice: Court closed {newClosureType==="partial_time"?"during selected hours":"for the day"} due to: {newClosureReason}.</p>}
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="cf-btn" disabled={!newClosureReason} onClick={addClosure} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13 }}>
+                  <button className="cf-btn" disabled={closureBusy||closureState!=="ready"||!newClosureReason} onClick={addClosure} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13 }}>
                     Add closure
                   </button>
-                  <button className="cf-btn" onClick={() => setNewClosureOpen(false)} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
+                  <button className="cf-btn" disabled={closureBusy} onClick={() => setNewClosureOpen(false)} style={{ height: 36, padding: "0 14px", borderRadius: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
                     Cancel
                   </button>
                 </div>
               </div>
             ) : (
-              <button className="cf-btn" onClick={() => setNewClosureOpen(true)} style={{ marginTop: 8, height: 38, padding: "0 16px", borderRadius: 8, border: `1px solid ${COLORS.border}`, background: "transparent", fontSize: 13, color: COLORS.onyx, display: "flex", alignItems: "center", gap: 6 }}>
+              <button className="cf-btn" disabled={closureBusy||closureState!=="ready"} onClick={() => setNewClosureOpen(true)} style={{ marginTop: 8, height: 38, padding: "0 16px", borderRadius: 8, border: `1px solid ${COLORS.border}`, background: "transparent", fontSize: 13, color: COLORS.onyx, display: "flex", alignItems: "center", gap: 6 }}>
                 <Plus size={14} /> Add closure
               </button>
             )}
