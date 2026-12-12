@@ -225,3 +225,7 @@ Owner approved advancing to 2.7 semi-automated GCash verification. Task 2.6 back
 
 ### Task 2.7 — manual payment integrity audit
 Seven existing manual records: two confirmed, two expired, three cancelled; zero confirmed amount/link mismatches, missing proof in awaiting verification, or duplicate booking links. Unique hold group, booking ID and normalized channel/reference partial index present. Only GCash enabled; Maya and bank transfer disabled. Cross-channel duplicate protection revisit before enabling additional channels. Rollback test using actual proof and review RPCs with temporary receipt metadata rejected ordinary customer approval and incorrect received amount; correct approval succeeded, repeat returned same booking ID and exactly one slot. No persistent changes. Next test duplicate reference reuse, expiry and rejection/release, proof ownership. HTTP/browser QA remains pending.
+
+
+### Task 2.7 — duplicate reference, rejection and deadline tests
+Rollback test using real manual quote/proof/review RPCs and temporary receipt metadata: confirmed reference reuse with uppercase and surrounding spaces rejected unique_violation; alternate reference accepted; admin rejection set rejected status and removed slot from availability RPC occupied results; new quote for released slot succeeded; proof after simulated expired deadline rejected. No persistent changes. Next verify proof ownership, expired hold cleanup and rejection notification behavior. Actual receipt upload, HTTP and concurrent request QA outstanding.
