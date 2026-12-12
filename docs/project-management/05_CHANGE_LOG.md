@@ -97,3 +97,7 @@ Dashboard screenshots confirm custom Auth SMTP disabled, mandatory email confirm
 
 ### Task 2.2 — password validation alignment
 Commit 60cce681a53e2a01170d54d4ccefa62b7e476a87 adds shared minimum eight characters to both signup paths and reset form; existing login unchanged. Source readback verified. Shared Auth minimum remains six until compatible production frontend and explicit approval; secure password change remains pending recovery/reauthentication compatibility. SMTP and recovery test deferred by user. Next verify preview build and assess recovery compatibility; no production promotion.
+
+
+### Task 2.2 — secure password change compatibility
+Source review confirms resetPasswordForEmail and updateUser({password}), no explicit reauthentication/nonce flow; separate admin storage key. Recommend retaining current secure password change setting until recovery/reauthentication tests after SMTP access. No configuration changes. Task 2.2 remains open; browser session tests and signup/redirect verification outstanding. Initial read-only dependency inventory: is_admin and four berry_admin RPC signatures deny anonymous execute, allow authenticated execute; internal authorization must be tested in 2.3. Next run browser session checks or obtain approval to defer remaining 2.2 runtime checks to QA before advancing.
