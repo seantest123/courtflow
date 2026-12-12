@@ -3300,7 +3300,7 @@ function AdminView({ courtId }) {
       setCourtStatus(data.status);
       setSavedHourlyRate(Number(data.hourly_rate ?? 300));
       setDraftHourlyRate(String(data.hourly_rate ?? 300));
-      setRateSupported(data.hourly_rate != null);
+      setRateSupported(data.hourly_rate != null && data.rate_editing_enabled === true);
       setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);
       setCourtReady(true);
     }
@@ -3529,14 +3529,17 @@ function AdminView({ courtId }) {
     if(walkInLock.current||!courtReady||courtStatus!=="active"||!walkInName.trim()||!courtId||!walkHours.includes(walkInHour)||walkInHour+walkInDuration>walkEnd)return;
     walkInLock.current=true;setWalkInSaving(true);
     try{
-    const { error } = await supabaseAdmin.rpc("berry_admin_walkin_multi", {
+    const args = {
       p_court: courtId,
       p_date: walkInDate,
       p_hour: Number(walkInHour),
       p_duration: Number(walkInDuration),
       p_name: walkInName,
       p_phone: walkInPhone || null,
-    });
+    };
+    let {error}=await supabaseAdmin.rpc("berry_admin_walkin_multi_quoted",{...args,p_expected:Math.round(savedHourlyRate*walkInDuration*100)/100});
+    if(error?.code==="PGRST202" && savedHourlyRate===300 && !rateSupported){({error}=await supabaseAdmin.rpc("berry_admin_walkin_multi",args));}
+    if(error?.message==="Payment price changed"){await loadCourtSettings();alert("The hourly rate changed. Review the cash total before submitting again.");return;}
     if (error) {
       alert(error.message);
       return;
