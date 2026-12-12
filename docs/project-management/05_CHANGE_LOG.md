@@ -181,3 +181,7 @@ src/App.jsx commit 9adb74d3df711df594d4c67b8e4fde48eec2b00a readback verified. S
 
 ### Task 2.6 — stale balance quote protection
 Deployed pay-with-balance ignores existing frontend amount field; GCash already validates expected amount. Staged service-role-only berry_pay_balance_quoted RPC in supabase/pending/balance_price_quote.sql commit 690f78ad5212913878b707c6cfa6952c9bfb3770 readback verified. Rollback test with staged rate migration: 300 quote rejected at 400 rate, balance unchanged 2000, correct 400 quote accepted leaving 1600. No persistent changes. Next stage Edge Function routing and frontend price refresh/error handling, audit legacy clients and walk-in stale estimates, verify deployment, then shared DB activation approval. Vercel editor commit lookup still no deployment. Keep actual rate 300.
+
+
+### Task 2.6 — balance endpoint and stale quote UI staged
+Main frontend already sends amount: basePrice. Staged pay-with-balance endpoint validates positive finite amount and calls quoted RPC with expected amount, preserving auth/admin-view checks; pending source eb00e58f64a343c972d9fa10a7ca0b29e830338f, recovery source a8ebeeaec89dbaab803fa6332a9e609595b9e578, shared helper c3b511470ce141f08605bf354b8cce93d28251cb. Frontend f98c562d3336fd03f9f6b347f475b0dd39c517b5 handles stale balance quote by refreshing court settings and requiring review, no automatic retry. All readback verified. No endpoint deployed or DB activated. Next verify build, stale manual/walk-in UX, operating hours and safe rate activation gate. Actual rate remains 300.
