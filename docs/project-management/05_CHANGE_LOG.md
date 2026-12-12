@@ -265,3 +265,7 @@ Rollback-only authenticated tests passed: successful move, price preservation, p
 
 ### Task 2.9 — cancellation source recovery
 Restored deployed berry-cancel-unpaid v12 unchanged to supabase/functions/berry-cancel-unpaid/index.ts, commit 05f2ea48b2b2047af22b08c0c59ad51fd2be325b. Exact source equality verified by fetching both copies. No deployment or database changes. Remaining acceptance gates unchanged.
+
+
+### Approved transition 2.9 → 2.10
+Owner authorized milestone advancement. 2.9 backend verified within recorded scope, cancellation source restored and prior cancellation/conversion tests credited. Full acceptance remains open: exact upcoming cutoff, held-slot rejection (tool blocked), authenticated HTTP/browser integration mandatory 5.1/5.4/5.5; Admin View maintenance mismatch investigate in 2.11. Active task 2.10 customer restrictions and account management; credit prior 2.8 tests and inspect remaining enforcement paths. No production changes.
