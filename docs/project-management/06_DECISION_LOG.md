@@ -69,3 +69,7 @@ Dashboard screenshots confirm custom Auth SMTP disabled, mandatory email confirm
 
 ### 2026-12-12 — approved transition to Task 2.3
 Owner approved deferral of remaining 2.2 browser authentication tests to Phase 5 (5.8), SMTP/recovery and backend password settings to mandatory pre-turnover gates (6.4/6.9). Task 2.2 implementation reviewed, not fully complete. Active task 2.3 administrator authentication and authorization; verify internal RPC authorization, admin session and payment approval protections. No configuration changes.
+
+
+### 2026-12-12 — approved transition to 2.4
+Owner approved moving remaining 2.3 browser login/logout/revocation, live endpoint and signed URL tests to mandatory Phase 5 QA (5.2/5.8). Task 2.3 backend audit passed tested scope, not fully complete. Active task 2.4 court availability and booking engine. Preserve approved booking and manual GCash rules.
