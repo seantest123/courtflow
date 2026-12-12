@@ -1729,7 +1729,7 @@ function CustomerApp() {
   }
 
   return (
-    <div style={{ fontFamily: "var(--font-body)", background: COLORS.ivory, minHeight: "100vh", color: COLORS.text }}>
+    <div style={{ fontFamily: "'Stack Sans Text', 'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", color: COLORS.text }}>
       <style>{`
         .cf-btn { cursor: pointer; border: none; font-family: inherit; transition: opacity 0.15s, transform 0.1s, box-shadow 0.15s, background-color 0.15s; }
         .cf-btn:active:not(:disabled) { transform: scale(0.97); }
@@ -2018,12 +2018,7 @@ function CustomerApp() {
         .cf-hero-inner { padding-inline: clamp(20px, 5vw, 48px); }
         .cf-hero-inner h1 { max-width: 760px; margin-inline: auto; }
         .cf-hero-eyebrow { line-height: 1.6; }
-        .cf-hero-cta-group { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:12px; }
         .cf-hero-cta-group .cf-cta-pill { min-height: 44px; max-width: 100%; white-space: normal; line-height: 1.4; }
-        .cf-hero-cta-group .berry-hero-secondary { border:1px solid white; background:transparent; color:white; min-height:44px; padding:12px 18px; border-radius:999px; font-weight:600; line-height:1.4; }
-        .cf-hero-cta-group button:focus-visible { outline:3px solid white; outline-offset:4px; }
-        #blog.cf-scroll-section { min-height:0; }
-        .berry-customer-footer { padding-bottom:76px!important; }
         #membership .cf-input { min-width: 0; width: 100%; }
         #membership form > div > div { min-width: 0; }
         #membership .cf-card { padding: clamp(16px, 4vw, 24px) !important; }
@@ -2070,7 +2065,7 @@ function CustomerApp() {
           .cf-topnav .berry-desktop-spacer,.cf-topnav .cf-nav-links,.cf-topnav .berry-desktop-account{display:none!important}
           .cf-topnav .berry-mobile-nav{display:flex!important;align-items:center;gap:8px;width:100%;min-width:0}
           .berry-mobile-brand{flex:1;min-width:0;text-align:left;font-family:var(--font-display);font-size:clamp(14px,4.3vw,20px);color:var(--brand-primary);background:none;padding:0;line-height:1.15}
-          .berry-mobile-book{background:var(--brand-primary);color:var(--palette-white);border-radius:8px;padding:0 12px;height:40px;font-size:12px;font-weight:600;white-space:nowrap}
+          .berry-mobile-book{background:var(--brand-primary);color:var(--brand-secondary);border-radius:8px;padding:0 12px;height:40px;font-size:12px;font-weight:600;white-space:nowrap}
           .berry-mobile-toggle{display:grid;place-items:center;width:40px;height:44px;flex-shrink:0;background:none;color:var(--brand-primary)}
           .berry-mobile-menu{position:absolute;top:100%;left:12px;right:12px;background:white;border:1px solid var(--brand-border);border-radius:12px;box-shadow:var(--shadow-md);padding:8px;max-height:70vh;overflow:auto}
           .berry-mobile-menu button{display:block;width:100%;text-align:left;padding:12px;min-height:44px;background:none;color:var(--brand-primary);font-size:14px;border-radius:6px}
@@ -2199,10 +2194,7 @@ function CustomerApp() {
                 <AnimatedHeadline text="Book Your Court in Seconds" startDelay={0.5} />
               </h1>
               <div className="cf-hero-cta-group" style={{ marginTop: 20 }}>
-                <button className="cf-btn cf-cta-pill" onMouseMove={handleCtaGlowMove} onClick={() => scrollToSection("booking")}>
-                  Book a court
-                </button>
-                <button className="cf-btn berry-hero-secondary" onClick={() => scrollToSection("membership")}>
+                <button className="cf-btn cf-cta-pill" onMouseMove={handleCtaGlowMove} onClick={() => scrollToSection("membership")}>
                   Join The Berry Smash Community
                 </button>
               </div>
@@ -2310,7 +2302,7 @@ function CustomerApp() {
             </div>
           </section>
 
-          <footer className="berry-customer-footer" style={{ textAlign: "center", padding: "20px 32px", fontSize: 12.5, color: COLORS.muted }}>
+          <footer style={{ textAlign: "center", padding: "20px 32px", fontSize: 12.5, color: COLORS.muted }}>
             © 2026 The Berry Smash • All rights reserved.
           </footer>
         </>
