@@ -2708,14 +2708,6 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
     return()=>{active=false;};
   }, [rescheduleId, rescheduleDate, courtId]);
 
-  function notifyStatusEmail(payload) {
-    fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/send-status-email", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }).catch(() => {});
-  }
-
   async function convertToBalance(booking) {
     if(actionLock.current)return;
     if (!confirm(`Convert your booking on ${booking.dateLabel} · ${booking.timeLabel} to account balance? You'll be credited what you paid, usable on a future booking.`)) return;
@@ -2741,13 +2733,6 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
       alert(result?.error||"Conversion not confirmed. Check your balance and bookings before retrying.");
       return;
     }
-    notifyStatusEmail({
-      email: profile.email,
-      name: profile.name,
-      type: "cancelled",
-      dateLabel: booking.dateLabel,
-      times: booking.timeLabel,
-    });
     await loadMyBookings();
     await loadAvailability(selectedDate);
     await reloadProfile();
@@ -2760,21 +2745,11 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
     if (!confirm(`Move this booking to ${formatDateLabel(rescheduleDate)} · ${newLabel}? Your current slot will be given up.`)) return;
     actionLock.current=true;
     try {
-    const oldBooking = bookings.find((b) => b.id === id);
     const {data:sessionData}=await supabase.auth.getSession(); const token=sessionData.session?.access_token; const response=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/reschedule-booking",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`,...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{})},body:JSON.stringify({slotId:id,slotDate:rescheduleDate,startTime:newStart,endTime:newEnd})}); const result=await response.json(); const data=response.ok&&result?.success?{id:result.id}:null; const error=response.ok?null:{message:result?.error||"Reservation could not be moved"};
     if (error||!data) {
       alert(error?.message||"Reservation could not be moved. Refresh your bookings.");
       return;
     }
-    notifyStatusEmail({
-      email: profile.email,
-      name: profile.name,
-      type: "rescheduled",
-      dateLabel: oldBooking?.dateLabel,
-      times: oldBooking?.timeLabel,
-      newDateLabel: formatDateLabel(rescheduleDate),
-      newTimes: newLabel,
-    });
     await loadMyBookings();
     await loadAvailability(selectedDate);
     setRescheduleId(null);
@@ -3507,20 +3482,6 @@ function AdminView({ courtId }) {
     if (error) {
       alert(error.message);
       return;
-    }
-    const email = booking.bookings?.users?.email;
-    if (email) {
-      fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/send-status-email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          name: booking.bookings?.guest_name || booking.bookings?.users?.name,
-          type: "cancelled",
-          dateLabel: booking.slot_date,
-          times: `${booking.start_time.slice(0, 5)}-${booking.end_time.slice(0, 5)}`,
-        }),
-      }).catch(() => {});
     }
     setBookingRefresh(v=>v+1);
     loadStats();
