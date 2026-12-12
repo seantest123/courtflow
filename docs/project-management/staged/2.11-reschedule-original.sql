@@ -1,3 +1,4 @@
+BEGIN;
 CREATE OR REPLACE FUNCTION public.berry_guard_reschedule()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -17,3 +18,6 @@ BEGIN
  RETURN NEW;
 END; $function$
 ;
+
+DROP FUNCTION IF EXISTS public.berry_admin_view_reschedule(uuid,uuid,text,uuid,date,time,time);
+COMMIT;
