@@ -1,0 +1,20 @@
+[
+  {
+    "signature": "berry_private.confirm_paddle_launch()",
+    "definition": "CREATE OR REPLACE FUNCTION berry_private.confirm_paddle_launch()\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare n integer;\nbegin\n if auth.uid() is null or not coalesce(public.is_admin(auth.uid()),false) then raise exception 'Unauthorized'; end if;\n perform 1 from public.berry_paddle_rental_settings where id=1 and public_enabled and booking_addon_enabled for update;\n if not found then raise exception 'Catalog and rental checkout must both be enabled'; end if;\n insert into public.berry_paddle_launch_campaign(id,confirmed_by) values(1,auth.uid()) on conflict do nothing;\n if not found then raise exception 'Launch already confirmed'; end if;\n insert into public.berry_paddle_launch_delivery(user_id)\n select s.user_id from public.berry_paddle_launch_subscriptions s\n join auth.users u on u.id=s.user_id\n join public.berry_email_verifications v on v.user_id=u.id\n where v.verified_at is not null and lower(v.email)=lower(u.email) and not coalesce(u.is_anonymous,false)\n and not exists (select 1 from public.berry_admin_view_test_accounts t where lower(t.email)=lower(u.email))\n on conflict do nothing;\n get diagnostics n=row_count;\n return n;\nend $function$\n",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+    "owner": "postgres"
+  },
+  {
+    "signature": "berry_private.rental_email_verified()",
+    "definition": "CREATE OR REPLACE FUNCTION berry_private.rental_email_verified()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n select exists (\n select 1 from auth.users u\n join public.berry_email_verifications v on v.user_id = u.id\n where u.id = (select auth.uid()) and v.verified_at is not null\n and lower(v.email) = lower(u.email)\n and u.email is not null\n and not coalesce(u.is_anonymous,false)\n );\n$function$\n",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+    "owner": "postgres"
+  },
+  {
+    "signature": "berry_verify_confirmation_worker(text)",
+    "definition": "CREATE OR REPLACE FUNCTION public.berry_verify_confirmation_worker(candidate text)\n RETURNS boolean\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$ select coalesce((select extensions.digest(candidate,'sha256') = extensions.digest(decrypted_secret,'sha256') from vault.decrypted_secrets where name='berry_confirmation_worker_secret'),false) $function$\n",
+    "acl": "{postgres=X/postgres,service_role=X/postgres}",
+    "owner": "postgres"
+  }
+]
