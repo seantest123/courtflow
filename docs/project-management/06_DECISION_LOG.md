@@ -53,3 +53,7 @@ User approved activation. Inspected existing records, database functions, develo
 
 ### 2026-12-12 — Recovery prerequisite
 User approved bringing essential Task 6.5 recovery work forward before Task 2.1 Issue 5 permission changes. Created recovery/2026-12-12-pre-permissions from feature/admin-studio. Supabase project healthy; backup availability and restore capability not verified by connector. Next: inspect dashboard database backups and establish secure recovery plan, including schema/data, auth, storage, edge functions and configuration. No database permissions changed. Resume Issue 5 after recovery readiness verified.
+
+
+### Resume development — 2026-12-12
+User explicitly requested resuming development due to approaching turnover and no terminal access. Defer remaining full data backup/restore rehearsal, Edge Function archive and Vercel rollback verification to 6.5. Existing recovery artifacts retained. No destructive operations; require targeted reversal and compatibility verification for changes. Resume 2.1 Issue 5, preserving legacy frontend dependencies. Full data recovery remains unverified.
