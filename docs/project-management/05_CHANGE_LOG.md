@@ -217,3 +217,7 @@ Legacy and current validators returned 900 for three nonconsecutive slots after 
 
 ### Task 2.6 — post-activation authorization and runtime review
 Live RPC ACL audit: quoted balance anon/authenticated denied, service_role allowed; quoted walk-in anon denied, authenticated allowed with internal admin check. Rollback test ordinary authenticated customer invoking quoted walk-in rejected insufficient_privilege. Runtime log query for pay-with-balance returned no matching events; not evidence of successful HTTP execution. Authenticated endpoint and browser QA still required. Recommend owner-approved transition to 2.7 with explicit outstanding 2.6 QA gates; retain rate lock until compatible production rollout. No persistent database changes.
+
+
+### Approved transition 2.6 → 2.7
+Owner approved advancing to 2.7 semi-automated GCash verification. Task 2.6 backend implementation verified within tested scope; final acceptance remains open. Mandatory Phase 5 QA: authenticated balance endpoint, stale quotes, walk-in and customer calendar browser tests, build verification. Rate stays locked at 300 until approved compatible production rollout. Active task 2.7: audit manual payment state transitions, proof ownership, amount matching, expiry and duplicate confirmation before changes.
