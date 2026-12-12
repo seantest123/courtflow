@@ -136,3 +136,7 @@ User approved activation with full concurrency verification deferred to mandator
 
 ### 2026-12-12 — Task 2.1 Issue 4 status integrity
 User approved activation. Inspected existing records, database functions, development frontend and relevant deployed legacy payment functions. Rollback tests validated existing records and rejected invalid values in bookings, booking_slots and balance_transactions. Migration booking_status_constraints from commit 76e3697b1d23a4849d5b25ca357737bb804fc4f7 applied successfully; all three constraints validated. Existing manual payment and hold constraints retained. No frontend deployment or payment activation. Status transition and end-to-end workflow verification remain in later roadmap tasks. Issue 4 remediation complete; next Issue 5 anonymous database permissions.
+
+
+### 2026-12-12 — Task 2.1 Issue 5
+User approved narrow shared database migration restrict_table_administrative_privileges; applied successfully. Rollback-only pretest showed zero ordinary CRUD privilege changes for anon/authenticated/service_role across 28 public tables. Postcheck zero effective TRUNCATE/TRIGGER/REFERENCES table privileges for anon/authenticated; anonymous courts, closures, booking_slots and settings reads succeeded. SQL and reversal committed under supabase/pending and supabase/recovery. Preserve legacy booking reads; broader anonymous CRUD review remains pending, full workflow QA pending. Next: finish 2.1 foreign key and migration baseline audit, then 2.2. No frontend deployment or data deletion.
