@@ -679,7 +679,7 @@ function ManualPaymentResume({paymentId,onCancelled,onSubmitted,autoOpen=false})
   }
   useEffect(()=>{if(autoOpen)open();},[autoOpen,paymentId]);
   async function submit(){
-    if(lock.current||uncertain||!file||reference.trim().length<3||reference.trim().length>100||!details)return;
+    if(lock.current||uncertain||!file||!file.size||file.size>5242880||!["image/png","image/jpeg","image/webp"].includes(file.type)||reference.trim().length<3||reference.trim().length>100||!details)return;
     if(!Number.isFinite(Date.parse(details.payment_deadline))||Date.parse(details.payment_deadline)<=Date.now()){setError("Payment deadline passed. If you already transferred funds, contact the court. Do not pay again.");return;}
     lock.current=true;setBusy(true);setError("");
     try{
@@ -691,8 +691,9 @@ function ManualPaymentResume({paymentId,onCancelled,onSubmitted,autoOpen=false})
     finally{lock.current=false;setBusy(false);}
   }
   async function cancelUnpaid(){
-    if(lock.current||submitted||uncertain||reservationStatus!=="awaiting_payment"||remaining<=0)return;
+    if(lock.current||submitted||uncertain||reservationStatus!=="awaiting_payment"||!details||!!file||!!reference.trim()||!Number.isFinite(expiresAt)||expiresAt<=Date.now())return;
     if(!window.confirm("Cancel this reservation only if you have NOT transferred any funds. Your reserved court times will be released. Confirm that you have not paid?"))return;
+    if(expiresAt<=Date.now())return;
     lock.current=true;setBusy(true);setError("");
     try{
       const {data,error}=await supabase.functions.invoke("berry-cancel-unpaid",{body:{paymentId,noFundsTransferred:true}});
@@ -717,7 +718,7 @@ function ManualPaymentResume({paymentId,onCancelled,onSubmitted,autoOpen=false})
       {d.instructions&&<p style={{whiteSpace:"pre-wrap"}}>{d.instructions}</p>}
       <p className="berry-manual-note">Transfer the exact amount once. Then enter the transaction reference and upload the receipt. Confirmation happens after staff verifies the funds.</p>
       <label className="berry-manual-field"><span>Transaction reference</span><input className="cf-input" value={reference} maxLength={100} disabled={busy} onChange={e=>setReference(e.target.value)}/></label>
-      <label className="berry-manual-field"><span>Payment receipt <small>PNG, JPEG or WebP · max 5 MB</small></span><div className="berry-file-picker"><span className="berry-file-button">Upload receipt</span><span className="berry-file-name">{file?.name||"No file selected"}</span><input className="berry-file-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f&&(f.size>5242880||!["image/png","image/jpeg","image/webp"].includes(f.type))){setFile(null);e.target.value="";setError("Choose a supported image up to 5 MB.");}else{setFile(f||null);setError("");}}}/></div></label>
+      <label className="berry-manual-field"><span>Payment receipt <small>PNG, JPEG or WebP · max 5 MB</small></span><div className="berry-file-picker"><span className="berry-file-button">Upload receipt</span><span className="berry-file-name">{file?.name||"No file selected"}</span><input className="berry-file-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f&&(!f.size||f.size>5242880||!["image/png","image/jpeg","image/webp"].includes(f.type))){setFile(null);e.target.value="";setError("Choose a supported image up to 5 MB.");}else{setFile(f||null);setError("");}}}/></div></label>
       <button className="cf-btn berry-manual-submit" disabled={busy||uncertain||remaining<=0||!file||reference.trim().length<3} onClick={submit}>Submit receipt for verification</button>
     </div>}
   </div>;
@@ -883,7 +884,7 @@ function CustomerApp() {
       sessionIdentity.current = { id, generation: sessionIdentity.current.generation + 1 };
       setProfile({ name: "", email: "", phone: "", balance: 0, avatar_url: null, created_at:null });
       setBookings([]);setBookingHistoryState("loading");
-      setProfileState("loading");setBalanceUncertain(false);
+      setProfileState("loading");setBalanceUncertain(false);setReservationUncertain(false);
       setRestriction(null);
       setRescheduleId(null);
       setMyTab("upcoming");
@@ -944,6 +945,7 @@ function CustomerApp() {
   const [profileState,setProfileState]=useState("loading");
   const profileRequest=useRef(0);
   const [balanceUncertain,setBalanceUncertain]=useState(false);
+  const [reservationUncertain,setReservationUncertain]=useState(false);
   const balanceReady=profileState==="ready"&&validWalletAmount(profile.balance);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [headerNotificationsOpen, setHeaderNotificationsOpen] = useState(false);
@@ -1254,6 +1256,7 @@ function CustomerApp() {
 
   function handleBookNow() {
     if(bookingRestricted||!selectionValid)return;
+    if(reservationUncertain)setBookingError("Previous reservation could not be confirmed. Reload and check active reservations before booking again.");
     if (!loggedIn) {
       setShowLogin(true);
       return;
@@ -1541,6 +1544,7 @@ function CustomerApp() {
     if(!stillCurrent()||manualLock.current)return;
     setBookingError("");
     if(!agree1||!agree2||!name.trim()||!email.trim()||!phone.trim()){setBookingError("Complete the booking details and accept the terms before continuing.");return;}
+    if(reservationUncertain){setBookingError("Previous reservation could not be confirmed. Reload and check active reservations before booking again.");return;}
     if(balanceUncertain){setBookingError("Previous payment unconfirmed. Reload and review your bookings and balance before paying again.");return;}
     if(payment==="balance"&&!balanceReady){setBookingError("Balance unavailable. Refresh your wallet before paying.");return;}
     if(payment==="balance"&&Number(profile.balance)<basePrice){setBookingError("Insufficient account balance.");return;}
@@ -1564,7 +1568,7 @@ function CustomerApp() {
         if(error||data?.success!==true||!data.reservation?.id)throw new Error("Reservation uncertain");
         setCheckoutManualPaymentId(data.reservation.id);setAutoOpenManual(false);setStep("manual");setPanelOpen(true);setHoldDeadline(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
-      }catch{if(stillCurrent()){setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Close this panel and check your active reservations before retrying.");}}
+      }catch{if(stillCurrent()){setReservationUncertain(true);setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Reload and check your active reservations before retrying.");}}
       finally{manualLock.current=false;setManualStarting(false);}
       return;
     }
@@ -1674,7 +1678,7 @@ function CustomerApp() {
   }
 
   const paymentEligible=payment==="balance"?balanceReady&&!balanceUncertain&&restrictionReady&&!restriction?.balance_frozen&&Number(profile.balance)>=basePrice:customerMode==="manual_approval"&&manualMethods.some(m=>m.id===payment);
-  const canSubmitDetails = selectionValid && !bookingRestricted && !balanceUncertain && paymentEligible && name.trim() && email.trim() && phone.trim() && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
+  const canSubmitDetails = selectionValid && !bookingRestricted && !balanceUncertain && !reservationUncertain && paymentEligible && name.trim() && email.trim() && phone.trim() && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
   function openPendingPayments(){
     resetSelection();setCheckoutManualPaymentId(null);setMyTab("pending");setAutoOpenManual(false);setRecoveryVersion(v=>v+1);goToView("account");
   }
