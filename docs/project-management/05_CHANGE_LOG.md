@@ -233,3 +233,7 @@ Rollback test using real manual quote/proof/review RPCs and temporary receipt me
 
 ### Task 2.7 — ownership and pending-proof cleanup verification
 Rollback test using actual RPCs: second customer proof submission and cancellation denied Reservation unavailable; owner cancellation after proof denied; simulated elapsed payment deadline and hold expiry followed by actual berry_expire_unpaid_holds preserved awaiting_verification and occupied calendar slot. All assertions passed; no persistent changes. Temporary receipt metadata only. Next verify unpaid expiry releases slots and notification behavior; scheduled job execution and browser/HTTP QA outstanding.
+
+
+### Task 2.7 — unpaid expiry and cancellation
+Rollback test actual quote, expiry and cancellation RPCs: initial occupied slot verified, simulated deadline and hold expiry, cleanup marked payment expired and released hold, calendar no longer occupied, new quote same slot succeeded, owner unpaid cancellation released slot. All assertions passed. No persistent changes. Scheduled execution not yet verified. Next inspect confirmation/rejection notification and reconcile payment records.
