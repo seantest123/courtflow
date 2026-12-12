@@ -121,3 +121,7 @@ Deployed manual review endpoint validates authenticated nonanonymous admin befor
 
 ### Task 2.3 — positive administrator access verification
 Existing administrator identity simulated under authenticated role in rollback transactions. is_admin true; visible courts 1, bookings 15, manual payments 7, payment channels 3, feedback 14, feedback images 1, QR images 2; admin customer history returned 11 rows; no-op court update affected 1 row and rolled back. No persistent changes. Prior admin session commit e40b9f281676fd6a3f39cbc4cce47bbddb7f099c Vercel READY preview courtflow-3xh6c4tq0-iseany.vercel.app. Backend authorization audit passed tested scope; browser login/logout/revocation, live endpoint and signed URL tests outstanding. Recommend consolidation into mandatory 5.2/5.8 QA with owner approval before advancing 2.4. Task 2.3 not fully complete.
+
+
+### 2026-12-12 — approved transition to 2.4
+Owner approved moving remaining 2.3 browser login/logout/revocation, live endpoint and signed URL tests to mandatory Phase 5 QA (5.2/5.8). Task 2.3 backend audit passed tested scope, not fully complete. Active task 2.4 court availability and booking engine. Preserve approved booking and manual GCash rules.
