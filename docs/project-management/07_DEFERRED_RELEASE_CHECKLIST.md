@@ -16,3 +16,6 @@ This is an execution index supplementing the six authoritative project-managemen
 - [ ] Maintenance allowed-values constraint staged/3.11-maintenance-mode-constraint.sql (c50d31dd69e65b4524662e8e23947e8660ab0e65): preflight legacy clients/jobs, rollback tests and explicit shared database activation approval before applying.
 - [ ] Verify manual GCash only; automated payments and actual rental checkout remain deferred. Do not activate launch campaign or maintenance during release testing without authorization.
 - [ ] Record exact release commit, build, deployment, database activation evidence, test outcomes, remaining blockers and rollback plan in six permanent records. No task marked completed without applicable acceptance criteria and deployment verification.
+
+## Email worker compatibility addendum — 4.8
+- [ ] Review staged/4.8-manual-confirmation-guard/index.ts (9221d0ac1a4e81e2572e1334ffdfcda008c154c8); verify deployed v9 baseline, retain exact recovery source, validate full worker with mock SMTP and concurrent reservation status changes; obtain explicit shared backend deployment approval; verify source readback and controlled delivery. No template redesign. Current guard not deployed; uncertain confirmation queue records require manual review. Include Auth-managed email templates in Phase 5.6.
