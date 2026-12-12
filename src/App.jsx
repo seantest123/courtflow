@@ -3771,7 +3771,7 @@ function AdminView({ courtId }) {
     if (!confirm("Cancel this hourly reservation? This does not process a refund or credit.")) return;
     cancelBookingLock.current=true;setCancelBookingBusy(true);
     try{
-      const {data,error}=await supabaseAdmin.from("booking_slots").update({status:"cancelled"}).eq("id",booking.id).eq("court_id",courtId).eq("slot_date",bookingDate).eq("status","booked").select("id").maybeSingle();
+      const {data,error}=await supabaseAdmin.from("booking_slots").update({status:"cancelled"}).eq("id",booking.id).eq("court_id",courtId).eq("slot_date",bookingDate).eq("start_time",booking.start_time).eq("end_time",booking.end_time).eq("status","booked").select("id").maybeSingle();
       if(error||data?.id!==booking.id)throw Error("Cancellation unconfirmed");
     }catch{alert("Cancellation could not be confirmed. Refresh and review the reservation before retrying.");}
     finally{setBookingRefresh(v=>v+1);setCancelBookingBusy(false);cancelBookingLock.current=false;}
