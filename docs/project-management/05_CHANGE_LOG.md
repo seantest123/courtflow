@@ -153,3 +153,7 @@ Rollback-only admin identity multi-hour walk-in RPC created two booked slots, to
 
 ### Task 2.4 — backend verification exit
 Rollback test maintenance_booking status rejects ordinary validator and permits explicit trusted Admin View true, returns 300. Deployed berry-manual-checkout shared requireBookingAccess source validates admin token, admin role, confirmed customer email and allowlist before passing flag; live HTTP/browser tests remain 2.11/5.7/5.8. Task 2.4 backend scope verified; no persistent changes. Proceed to 2.5 conflict prevention; actual concurrency remains outstanding, payment settlement 2.7, pricing 2.6. Inactive automatic payment hold path not exercised; automated payments deferred by approved scope. No claim of full end-to-end completion.
+
+
+### Task 2.5 exit / 2.6 entry
+Owner approved retaining simultaneous booking test as mandatory 5.4 QA; existing unique indexes and reciprocal triggers verified active, zero current booked/hold conflicts. Concurrency not certified. Active task 2.6 pricing and operating hours; owner-approved customizable hourly rate, initial 300, historical amounts preserved. Audit before changes.
