@@ -85,3 +85,7 @@ Commit 744a745ab876c08895587abed475b9bbd2386211 modifies src/App.jsx: both signu
 
 ### Task 2.2 — session data guard
 Commit 2dffc22c6c24c11c1919d1d63b1d579a5c8cd65d adds session identity guard for profile and booking history requests and clears these on identity changes. Readback verified. Auth aggregate: seven accounts confirmed in Auth, all have password credentials; separate custom email verification unchanged. Auth configuration not exposed by connector. Runtime logout/account-switch and password recovery tests pending. No database change or production promotion.
+
+
+### Task 2.2 — customer authorization tests
+Rollback-only SQL under authenticated non-admin identity: zero other profiles, bookings, ledger rows visible; direct own balance increase and is_admin escalation blocked. No persistent changes. Booking-slot public privacy gate remains deferred as documented. Next manual Auth configuration review and browser login/logout/account-switch/password recovery checks; connector does not expose Auth configuration or interactive browser. Task remains active.
