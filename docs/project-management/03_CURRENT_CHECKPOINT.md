@@ -58,3 +58,7 @@ User approved narrow shared database migration restrict_table_administrative_pri
 
 ### 2026-12-12 — Task 2.1 audit exit
 Verified 33 validated foreign keys, 38 recorded migrations (including four recent corrections), zero orphan profiles, bookings without slots, invalid balances, confirmed manual payments without booking IDs, and overlapping booked intervals. No additional schema changes justified by these checks. Audit implementation exit accepted with outstanding gates: booking privacy activation at compatible production deployment, broader anonymous CRUD/security review in 2.14, full concurrency 2.5/5.4, workflow QA and backup/restore 6.5. Migration history is an inventory, not a reproducible clean restore baseline. Missing auth FK on public.users deferred to account lifecycle review 2.2; no current orphans. Next active task 2.2 customer authentication and account security. Do not mark deferred gates complete.
+
+
+### Task 2.2 — authentication frontend corrections
+Commit 744a745ab876c08895587abed475b9bbd2386211 modifies src/App.jsx: both signup paths require session and user before logged-in UI; email_verify success URL requires server RPC confirmation. Readback verified. Deployed berry-verify-email v8 inspected: hashed random token, 30min expiry, JWT validation, per-user resend delay. No backend changes. Preview deployment dpl_Gq6w69LaFpozLZ6z3oWyzmrYufSk initially BUILDING; runtime verification pending. Auth configuration and password reset/session lifecycle testing remain. Next verify preview and authentication settings; no production promotion.
