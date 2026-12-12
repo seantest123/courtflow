@@ -116,3 +116,7 @@ Phase gate: Client can operate independently and understands support scope.
 | 7.5 | Maintenance and support responsibilities | Awaiting verification |
 | 7.6 | Final deliverables checklist | Awaiting verification |
 | 7.7 | Formal acceptance and turnover | Awaiting verification |
+
+
+### 2026-12-12 — Booking privacy deployment dependency
+Main App.jsx lines 712 and 2224 query booking_slots directly for availability; development uses berry_calendar_availability. User approved deferring activation until compatible production frontend is deployed. Migration 1bdb4aeaac3f5d530225f2a9fdc71263acaf4403 remains unapplied. Mandatory phase 6 deployment gate: verify compatible frontend, apply policy, verify public availability, customer own-only and admin access, rescheduling and walk-ins; record results before turnover. Task 2.1 continues with Issue 2 financial integrity constraints; Issue 1 remains open pending deployment. No production changes.
