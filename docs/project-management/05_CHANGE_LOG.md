@@ -101,3 +101,7 @@ Commit 60cce681a53e2a01170d54d4ccefa62b7e476a87 adds shared minimum eight charac
 
 ### Task 2.2 — secure password change compatibility
 Source review confirms resetPasswordForEmail and updateUser({password}), no explicit reauthentication/nonce flow; separate admin storage key. Recommend retaining current secure password change setting until recovery/reauthentication tests after SMTP access. No configuration changes. Task 2.2 remains open; browser session tests and signup/redirect verification outstanding. Initial read-only dependency inventory: is_admin and four berry_admin RPC signatures deny anonymous execute, allow authenticated execute; internal authorization must be tested in 2.3. Next run browser session checks or obtain approval to defer remaining 2.2 runtime checks to QA before advancing.
+
+
+### 2026-12-12 — approved transition to Task 2.3
+Owner approved deferral of remaining 2.2 browser authentication tests to Phase 5 (5.8), SMTP/recovery and backend password settings to mandatory pre-turnover gates (6.4/6.9). Task 2.2 implementation reviewed, not fully complete. Active task 2.3 administrator authentication and authorization; verify internal RPC authorization, admin session and payment approval protections. No configuration changes.
