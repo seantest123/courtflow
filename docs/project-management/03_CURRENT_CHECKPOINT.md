@@ -246,3 +246,7 @@ Owner approved deferring independent simultaneous financial transaction testing 
 
 ### Task 2.9 verification progress
 Rollback-only authenticated tests passed: successful move, price preservation, price mutation denied, foreign ownership denied, occupied slot denied, outside hours denied, past reservation denied, partial closure denied. Held-slot transaction test blocked by execution safety checks; do not retry blocked operation. Upcoming exact 12-hour boundary remains untested. Deployed reschedule-booking v9 and berry-cancel-unpaid v12 active, JWT enabled; source inspected. Cancellation source missing at expected GitHub path; reconcile source inventory. Potential Admin View maintenance mismatch: endpoint allows authorized maintenance_booking but customer trigger requires active court; verify in 2.11. HTTP/browser and cancellation integration remain open; prior 2.7 cancellation and 2.8 conversion evidence retained. No persistent database changes or deployment. Active task 2.9.
+
+
+### Task 2.9 — cancellation source recovery
+Restored deployed berry-cancel-unpaid v12 unchanged to supabase/functions/berry-cancel-unpaid/index.ts, commit 05f2ea48b2b2047af22b08c0c59ad51fd2be325b. Exact source equality verified by fetching both copies. No deployment or database changes. Remaining acceptance gates unchanged.
