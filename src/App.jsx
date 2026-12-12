@@ -805,6 +805,7 @@ function CustomerApp() {
   useEffect(()=>{let active=true;async function verifyAdminView(){const {data:{user},error}=await supabaseAdmin.auth.getUser();if(error||!user){if(active){setAdminViewAuthorized(false);setAdminViewToken(null);}return;}const {data:row,error:rowError}=await supabaseAdmin.from("users").select("is_admin").eq("id",user.id).single();const {data:sessionData}=await supabaseAdmin.auth.getSession();if(active){const ok=!rowError&&row?.is_admin===true&&!!sessionData.session?.access_token;setAdminViewAuthorized(ok);setAdminViewToken(ok?sessionData.session.access_token:null);}}verifyAdminView();const {data:listener}=supabaseAdmin.auth.onAuthStateChange(()=>verifyAdminView());return()=>{active=false;listener.subscription.unsubscribe();};},[]);
   useEffect(()=>{if(!currentUserId){setRestriction(null);return;}let active=true;async function refresh(){const {data,error}=await supabase.rpc("berry_my_restriction_status");if(active)setRestriction(error||!data?null:{...data,userId:currentUserId});}refresh();window.addEventListener("focus",refresh);const timer=setInterval(refresh,30000);return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);};},[currentUserId]);
   const restrictionReady=restriction?.userId===currentUserId&&!!restriction;
+  useEffect(()=>{if(restrictionReady&&restriction.balance_frozen)setPayment(p=>p==="balance"?null:p);},[restrictionReady,restriction?.balance_frozen]);
   const bookingRestricted=loggedIn&&(!restrictionReady||restriction.banned||new Date(restriction.suspended_until)>new Date());
   const restrictionMessage=!restrictionReady?"Checking booking access. If this persists, refresh the page.":restriction.banned?"Your account is not permitted to make new reservations. Please contact the court for assistance.":"Your booking access is temporarily suspended until "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila"})+". Please contact the court for assistance.";
   const [profile, setProfile] = useState({ name: "", email: "", phone: "", balance: 0 });
@@ -2165,11 +2166,11 @@ function CustomerApp() {
                 <p className="cf-label">Payment method</p>
                 <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>{modeError?"Unable to load booking settings. Reopen the booking panel.":customerMode==="manual_approval"?"Transfer payment directly and submit your receipt for verification.":customerMode==="admin_only"?"Contact the court to book.":customerMode==="automatic"?"Online payments are temporarily unavailable. Account balance may still be used.":"Loading payment methods..."}</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-                  {(customerMode==="manual_approval"?[{id:"balance",label:"Account balance",feePct:0,available:profile.balance>=basePrice,isBalance:true},...manualMethods.map(m=>({...m,feePct:0,available:true}))]:customerMode==="automatic"?[
-                    { id: "balance", label: "Account balance", feePct: 0, available: profile.balance >= basePrice, isBalance: true },
+                  {(customerMode==="manual_approval"?[{id:"balance",label:"Account balance",feePct:0,available:restrictionReady&&!restriction.balance_frozen&&profile.balance>=basePrice,isBalance:true},...manualMethods.map(m=>({...m,feePct:0,available:true}))]:customerMode==="automatic"?[
+                    { id: "balance", label: "Account balance", feePct: 0, available: restrictionReady&&!restriction.balance_frozen&&profile.balance >= basePrice, isBalance: true },
                     ...PAYMENT_METHODS,
                   ]:[]).map((m) => {
-                    const isSelected = payment === m.id;
+                    const isSelected = m.available && payment === m.id;
                     const methodTotal = m.isBalance ? basePrice : computeTotal(basePrice, m);
                     return (
                       <button
@@ -2199,7 +2200,7 @@ function CustomerApp() {
                         </span>
                         <span style={{ fontSize: 12 }}>
                           {m.isBalance
-                            ? m.available ? `₱${methodTotal}` : "Insufficient balance"
+                            ? m.available ? `₱${methodTotal}` : !restrictionReady ? "Checking access" : restriction.balance_frozen ? "Balance frozen" : "Insufficient balance"
                             : m.available ? `₱${methodTotal}` : ["qrph", "gcash"].includes(m.id) ? "Unavailable" : "Coming soon"}
                         </span>
                       </button>
