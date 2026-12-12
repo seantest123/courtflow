@@ -130,3 +130,7 @@ Rollback-only tests passed full-day, partial-time and recurring weekly closure r
 
 ### Task 2.4 — actual booking RPC tests
 Rollback-only admin identity multi-hour walk-in RPC created two booked slots, total 600, calendar blocked both and overlapping walk-in rejected. Current mode manual_approval; tested seven-argument quoted manual payment RPC with eligible customer and enabled channel, explicit Admin View false, three nonconsecutive hours, expected amount including configured fee, awaiting_payment record and three calendar holds verified. No persistent data or mode changes, no real payment or email. Next verify Admin View true authorization and maintenance behavior; automatic hold flow deferred as inactive legacy mode, concurrency and settlement remain 2.5/2.7. Browser QA outstanding.
+
+
+### Task 2.4 — backend verification exit
+Rollback test maintenance_booking status rejects ordinary validator and permits explicit trusted Admin View true, returns 300. Deployed berry-manual-checkout shared requireBookingAccess source validates admin token, admin role, confirmed customer email and allowlist before passing flag; live HTTP/browser tests remain 2.11/5.7/5.8. Task 2.4 backend scope verified; no persistent changes. Proceed to 2.5 conflict prevention; actual concurrency remains outstanding, payment settlement 2.7, pricing 2.6. Inactive automatic payment hold path not exercised; automated payments deferred by approved scope. No claim of full end-to-end completion.
