@@ -31,7 +31,7 @@
   --status-mine: #146C85;
   --status-mine-text: var(--palette-white);
   --status-booked: #A79E88;
-  --status-booked-text: var(--palette-ink);
+  --status-booked-text: #252825;
   --status-unavailable: #A5382E;
   --status-unavailable-text: var(--palette-white);
   --status-coming-soon: #E1DACB;
