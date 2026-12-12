@@ -269,3 +269,7 @@ Restored deployed berry-cancel-unpaid v12 unchanged to supabase/functions/berry-
 
 ### Approved transition 2.9 → 2.10
 Owner authorized milestone advancement. 2.9 backend verified within recorded scope, cancellation source restored and prior cancellation/conversion tests credited. Full acceptance remains open: exact upcoming cutoff, held-slot rejection (tool blocked), authenticated HTTP/browser integration mandatory 5.1/5.4/5.5; Admin View maintenance mismatch investigate in 2.11. Active task 2.10 customer restrictions and account management; credit prior 2.8 tests and inspect remaining enforcement paths. No production changes.
+
+
+### Task 2.10 — restriction enforcement audit
+Installed function source confirms booking restrictions in manual checkout, balance checkout, rescheduling and conversion; balance freeze blocks spending but not GCash or conversion. Existing proof and unpaid cancellation retain ownership/status/deadline checks without new-booking restriction. All inspected financial RPC overloads deny authenticated and anonymous direct execution; admin action requires internal admin authorization previously transaction-tested. Restriction and admin audit tables have RLS enabled and deny authenticated SELECT/INSERT/UPDATE/DELETE and anonymous SELECT. Prior 2.8 rollback restriction and audit tests credited. Workflow-level runtime tests remain pending. No database or production changes.
