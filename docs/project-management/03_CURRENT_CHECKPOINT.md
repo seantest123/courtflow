@@ -266,3 +266,7 @@ Owner authorized independent verification and advancement. Rollback-only actual 
 
 ### Owner-directed 2.10 completion gate
 Owner clarified that 2.10 must be completed before advancing. Restore 2.10 as active; 2.11 awaits verification. Preserve all verified evidence. Outstanding positive GCash checkout with frozen balance, restricted reschedule/conversion runtime and authenticated workflow verification must be resolved before advancement unless owner explicitly approves a revised gate.
+
+
+### Task 2.10 remaining database acceptance tests
+Rollback-only tests passed: frozen balance permits actual quoted GCash checkout creating awaiting_payment; banned conversion RPC rejects at restriction guard before slot validation; banned authenticated customer UPDATE of temporary paid booking slot rejects with Customer booking access restricted. No persistent changes or money transfer. Remaining gate: authenticated browser workflow testing; 2.10 remains active per owner direction.
