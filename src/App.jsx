@@ -794,9 +794,26 @@ function CustomerApp() {
   const sessionIdentity = useRef({ id: null, generation: 0 });
   function syncSessionIdentity(id) {
     if (sessionIdentity.current.id !== id) {
+      const previousId=sessionIdentity.current.id;
       sessionIdentity.current = { id, generation: sessionIdentity.current.generation + 1 };
-      setProfile({ name: "", email: "", phone: "", balance: 0, avatar_url: null });
+      setProfile({ name: "", email: "", phone: "", balance: 0, avatar_url: null, created_at:null });
       setBookings([]);
+      setRestriction(null);
+      setRescheduleId(null);
+      setMyTab("upcoming");
+      setAccountMenuOpen(false);
+      setHeaderNotificationsOpen(false);
+      setName("");setEmail("");setPhone("");
+      if(previousId){
+        // Preserve guest slot selections on first login, never an earlier customer's checkout.
+        setPanelOpen(false);setStep("details");setSelected([]);setPayment(null);
+        setAgree1(false);setAgree2(false);setHoldDeadline(null);setHoldSeconds(900);
+        setCheckoutManualPaymentId(null);setQrInfo(null);setAutoOpenManual(false);
+        setBookingError("");setMemberSuccess(false);setMemberFirstName("");setMemberLastName("");
+        setMemberPreferredName("");setMemberEmail("");setMemberPassword("");setMemberConfirmPassword("");
+        setAuthPassword("");setShowPw(false);setAuthError("");setAuthMode("login");
+        setRecoveryVersion(v=>v+1);
+      }
     }
   }
   const [restriction,setRestriction]=useState(null);
@@ -824,6 +841,9 @@ function CustomerApp() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
+  const authActionLock=useRef(false);
+  const [logoutError,setLogoutError]=useState("");
+  const [logoutBusy,setLogoutBusy]=useState(false);
   const [authError, setAuthError] = useState("");
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
@@ -1137,15 +1157,20 @@ function CustomerApp() {
     verify();window.addEventListener("focus",verify);const timer=setInterval(verify,15000);
     return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",verify);};
   },[courtSettings.status,adminViewAuthorized,currentUserId]);
-  async function handleLoginSubmit(e) {
+  async function handleLoginSubmit(e, forcedMode) {
     e.preventDefault();
+    if(authActionLock.current)return;
+    const mode=forcedMode || authMode;
+    const normalizedEmail=authEmail.trim();
+    if(mode!=="login" && (authName.trim().length<2 || authName.trim().length>60)){setAuthError("Enter a name of 2–60 characters.");return;}
+    authActionLock.current=true;
     setAuthError("");
     setAuthLoading(true);
     try {
-    if(!(await approvedTestEmail(authEmail))){setAuthError("This customer account is not approved for Admin View.");return;}
-    if (authMode === "login") {
+    if(!(await approvedTestEmail(normalizedEmail))){setAuthError("This customer account is not approved for Admin View.");return;}
+    if (mode === "login") {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: authEmail,
+        email: normalizedEmail,
         password: authPassword,
       });
       if (error) {
@@ -1190,9 +1215,9 @@ function CustomerApp() {
         return;
       }
       const { data, error } = await supabase.auth.signUp({
-        email: authEmail,
+        email: normalizedEmail,
         password: authPassword,
-        options: { data: { name: authName } },
+        options: { data: { name: authName.trim() } },
       });
       setAuthLoading(false);
       if (error) {
@@ -1206,8 +1231,8 @@ function CustomerApp() {
       if (sessionIdentity.current.id !== data.user.id) return;
       setShowLogin(false);
       setAuthPassword("");
-      setName(authName);
-      setEmail(authEmail);
+      setName(authName.trim());
+      setEmail(normalizedEmail);
       setPhone("");
       if (selected.length > 0) {
         setStep("details");
@@ -1216,7 +1241,19 @@ function CustomerApp() {
     }
     } catch {
       setAuthError("Unable to complete authentication. Please try again.");
-    } finally { setAuthLoading(false); }
+    } finally { authActionLock.current=false;setAuthLoading(false); }
+  }
+
+  async function handleCustomerLogout(){
+    if(authActionLock.current)return;
+    authActionLock.current=true;setLogoutBusy(true);setLogoutError("");
+    try{
+      const {error}=await supabase.auth.signOut({scope:"local"});
+      if(error)throw error;
+      syncSessionIdentity(null);setLoggedIn(false);setCurrentUserId(null);
+      setView("home");setMobileNavOpen(false);setShowLogin(false);
+    }catch{setLogoutError("Unable to log out. Please try again.");}
+    finally{authActionLock.current=false;setLogoutBusy(false);}
   }
 
   const PAYMONGO_TYPE = { qrph: "qrph", gcash: "gcash", maya: "paymaya" };
@@ -1246,6 +1283,9 @@ function CustomerApp() {
   async function handleMembershipSubmit(e) {
     e.preventDefault();
     setMemberError("");
+    if(authActionLock.current)return;
+    if(loggedIn){setMemberError("You already have an account. Log out before registering another.");return;}
+    if(!memberFirstName.trim()||!memberLastName.trim()||(`${memberFirstName.trim()} ${memberLastName.trim()}`).length>60){setMemberError("Enter your first and last name (up to 60 characters combined).");return;}
 
     if (memberPassword !== memberConfirmPassword) {
       setMemberError("Passwords do not match.");
@@ -1256,12 +1296,12 @@ function CustomerApp() {
       return;
     }
 
-    setMemberLoading(true);
+    authActionLock.current=true;setMemberLoading(true);
     try {
-    if(!(await approvedTestEmail(memberEmail))){setMemberError("This email is not approved for Admin View.");return;}
-    const fullName = `${memberFirstName} ${memberLastName}`.trim();
+    if(!(await approvedTestEmail(memberEmail.trim()))){setMemberError("This email is not approved for Admin View.");return;}
+    const fullName = `${memberFirstName.trim()} ${memberLastName.trim()}`;
     const { data, error } = await supabase.auth.signUp({
-      email: memberEmail,
+      email: memberEmail.trim(),
       password: memberPassword,
       options: {
         data: {
@@ -1291,7 +1331,7 @@ function CustomerApp() {
     setMemberSuccess(true);
     } catch {
       setMemberError("Unable to complete registration. Please try again.");
-    } finally { setMemberLoading(false); }
+    } finally { authActionLock.current=false;setMemberLoading(false); }
   }
 
   async function callFinalize(intentId) {
@@ -1481,7 +1521,7 @@ function CustomerApp() {
         <div style={{ maxWidth: 420, width: "100%", textAlign: "center" }}>
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, color: COLORS.onyx, marginBottom: 12 }}>We'll be right back</h1>
           <p style={{ fontSize: 14, color: COLORS.muted, marginBottom: 20 }}>The Berry Smash is temporarily under maintenance. Existing customers can still access their account.</p>
-          <form onSubmit={(e) => { setAuthMode("login"); handleLoginSubmit(e); }} style={{ textAlign: "left", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 20 }}>
+          <form onSubmit={(e) => handleLoginSubmit(e,"login")} style={{ textAlign: "left", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 20 }}>
             <label className="cf-label">Email</label>
             <input className="cf-input" type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} style={{ marginBottom: 12 }} />
             <label className="cf-label">Password</label>
@@ -1862,7 +1902,8 @@ function CustomerApp() {
           {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu" onKeyDown={e=>{if(e.key==="Escape")setMobileNavOpen(false);}}>
             {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddle Rentals","rentals"],["Blog","blog"],["Membership","membership"]].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);id==="rentals"?goToView("rentals"):scrollToSection(id);}}>{label}</button>)}</>}
             <div className="berry-mobile-account">
-            {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" onClick={async()=>{await supabase.auth.signOut();setMobileNavOpen(false);setView("home");}}>Log out</button><div>Balance: ₱{Number(profile.balance).toFixed(2)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
+            {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" disabled={logoutBusy} onClick={handleCustomerLogout}>{logoutBusy?"Logging out…":"Log out"}</button><div>Balance: ₱{Number(profile.balance).toFixed(2)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
+            {logoutError&&<p role="alert" style={{fontSize:12,color:COLORS.danger}}>{logoutError}</p>}
             </div>
           </div>}
         </div>
@@ -1920,15 +1961,13 @@ function CustomerApp() {
                   </button>
                   <button
                     className="cf-btn"
-                    onClick={async () => {
-                      await supabase.auth.signOut();
-                      setAccountMenuOpen(false);
-                      setView("home");
-                    }}
+                    disabled={logoutBusy}
+                    onClick={handleCustomerLogout}
                     style={{ width: "100%", textAlign: "left", padding: "10px 14px", background: "none", fontSize: 13, color: COLORS.onyx }}
                   >
-                    Log out
+                    {logoutBusy?"Logging out…":"Log out"}
                   </button>
+                  {logoutError&&<p role="alert" style={{padding:"0 14px",fontSize:12,color:COLORS.danger}}>{logoutError}</p>}
                   {restrictionReady&&!restriction.banned&&(<div style={{ padding: "10px 14px", borderTop: `1px solid ${COLORS.border}`, fontSize: 12, color: COLORS.muted }}>
                     Balance: <span style={{ color: COLORS.goldDark, fontWeight: 500 }}>₱{Number(profile.balance).toFixed(2)}</span>
                   </div>)}
@@ -1990,10 +2029,10 @@ function CustomerApp() {
                 Create your account to book faster, track your bookings, and manage your balance.
               </p>
 
-              {memberSuccess ? (
+              {loggedIn ? (
                 <div className="cf-card" style={{ background: "#fff", border: `1px solid ${COLORS.border}`, padding: 24, textAlign: "center" }}>
-                  <p style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>Welcome to The Berry Smash!</p>
-                  <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Your account has been created.</p>
+                  <p style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>{memberSuccess?"Welcome to The Berry Smash!":"You're already a member"}</p>
+                  <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>{memberSuccess?"Your account has been created.":"Manage your existing account or book a court."}</p>
                   <button className="cf-btn" onClick={() => scrollToSection("booking")} style={{ height: 40, padding: "0 18px", borderRadius: 999, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, fontWeight: 500 }}>
                     Start booking
                   </button>
@@ -2369,7 +2408,7 @@ function CustomerApp() {
                 </form>
               )
             ) : (
-            <form onSubmit={handleLoginSubmit}>
+            <form onSubmit={e=>handleLoginSubmit(e)}>
               {authError && (
                 <div style={{ background: COLORS.dangerBg, color: COLORS.danger, fontSize: 12, borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>
                   {authError}
