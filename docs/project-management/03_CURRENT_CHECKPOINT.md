@@ -46,3 +46,7 @@ Read-only export committed and read-back verified under supabase/recovery/schema
 
 ### Recovery function archive and deployment check
 All 51 public and 2 berry_private application function definitions archived and read-back verified. Worker verifier references Vault by name, no embedded secret value observed. Screening is not comprehensive. Vercel returned three READY production-target deployments from feature/admin-studio, all isRollbackCandidate=false; actual alias and safe recovery target not verified. No promotion or rollback. Prioritize secure manual data export and isolated restore over exhaustive inventory; Edge Function archive pending. Issue 5 paused.
+
+
+### Resume development — 2026-12-12
+User explicitly requested resuming development due to approaching turnover and no terminal access. Defer remaining full data backup/restore rehearsal, Edge Function archive and Vercel rollback verification to 6.5. Existing recovery artifacts retained. No destructive operations; require targeted reversal and compatibility verification for changes. Resume 2.1 Issue 5, preserving legacy frontend dependencies. Full data recovery remains unverified.
