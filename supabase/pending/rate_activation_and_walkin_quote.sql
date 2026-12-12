@@ -1,4 +1,7 @@
 begin;
+set local lock_timeout='5s';
+alter table public.courts add column rate_editing_enabled boolean not null default false;
+alter table public.courts add constraint berry_rate_editor_locked check (not rate_editing_enabled);
 alter table public.courts add constraint berry_rate_activation_gate check (hourly_rate=300);
 CREATE OR REPLACE FUNCTION public.berry_admin_walkin_multi_quoted(p_court uuid, p_date date, p_hour integer, p_duration integer, p_name text, p_phone text, p_expected numeric)
  RETURNS uuid
