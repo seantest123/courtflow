@@ -210,3 +210,7 @@ Seven existing manual records: two confirmed, two expired, three cancelled; zero
 
 ### Task 2.7 — duplicate reference, rejection and deadline tests
 Rollback test using real manual quote/proof/review RPCs and temporary receipt metadata: confirmed reference reuse with uppercase and surrounding spaces rejected unique_violation; alternate reference accepted; admin rejection set rejected status and removed slot from availability RPC occupied results; new quote for released slot succeeded; proof after simulated expired deadline rejected. No persistent changes. Next verify proof ownership, expired hold cleanup and rejection notification behavior. Actual receipt upload, HTTP and concurrent request QA outstanding.
+
+
+### Task 2.7 — ownership and pending-proof cleanup verification
+Rollback test using actual RPCs: second customer proof submission and cancellation denied Reservation unavailable; owner cancellation after proof denied; simulated elapsed payment deadline and hold expiry followed by actual berry_expire_unpaid_holds preserved awaiting_verification and occupied calendar slot. All assertions passed; no persistent changes. Temporary receipt metadata only. Next verify unpaid expiry releases slots and notification behavior; scheduled job execution and browser/HTTP QA outstanding.
