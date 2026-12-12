@@ -28,8 +28,8 @@ Phase gate: Required rules enforced server-side.
 | 2.7 | Semi-automated GCash payment verification and admin booking confirmation | Awaiting verification |
 | 2.8 | Account balance and transaction integrity | Awaiting verification |
 | 2.9 | Rescheduling and cancellation rules | Awaiting verification |
-| 2.10 | Customer restrictions and account management | In progress |
-| 2.11 | Maintenance modes and Admin View authorization | Awaiting verification |
+| 2.10 | Customer restrictions and account management | Completed |
+| 2.11 | Maintenance modes and Admin View authorization | In progress |
 | 2.12 | Email automation and scheduled jobs | Awaiting verification |
 | 2.13 | Paddle Rentals subscription and notification backend | Awaiting verification |
 | 2.14 | Backend security and error handling | Awaiting verification |
@@ -192,3 +192,7 @@ Owner authorized independent verification and advancement. Rollback-only actual 
 
 ### Owner-directed 2.10 completion gate
 Owner clarified that 2.10 must be completed before advancing. Restore 2.10 as active; 2.11 awaits verification. Preserve all verified evidence. Outstanding positive GCash checkout with frozen balance, restricted reschedule/conversion runtime and authenticated workflow verification must be resolved before advancement unless owner explicitly approves a revised gate.
+
+
+### 2.10 acceptance closure / 2.11 entry
+Owner confirmed corrected browser behavior after requested freeze/unfreeze retest (interpreted as passing both and GCash availability). Prior owner first four checks passed; rollback database acceptance tests passed. Fix ddd1c41 deployed to preview dpl_A4vpRCMcnQ71tQuGTGyjREVmdMB1, READY verified. Automatic deployment trigger cause unresolved; manual preview successful. 2.10 complete within acceptance scope; general Phase 5 regression remains. Active 2.11 maintenance modes and Admin View authorization. No production promotion. Test account cleanup after final retest not explicitly confirmed.
