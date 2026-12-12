@@ -1,0 +1,32 @@
+[
+  {
+    "relname": "berry_manual_payments",
+    "tgname": "berry_queue_manual_confirmation",
+    "tgenabled": "O",
+    "definition": "CREATE TRIGGER berry_queue_manual_confirmation AFTER UPDATE OF status ON public.berry_manual_payments FOR EACH ROW EXECUTE FUNCTION berry_queue_manual_confirmation()"
+  },
+  {
+    "relname": "berry_reservation_holds",
+    "tgname": "berry_guard_booked_hold",
+    "tgenabled": "O",
+    "definition": "CREATE TRIGGER berry_guard_booked_hold BEFORE INSERT OR UPDATE ON public.berry_reservation_holds FOR EACH ROW EXECUTE FUNCTION berry_guard_booked_hold()"
+  },
+  {
+    "relname": "booking_slots",
+    "tgname": "berry_guard_held_slot",
+    "tgenabled": "O",
+    "definition": "CREATE TRIGGER berry_guard_held_slot BEFORE INSERT OR UPDATE ON public.booking_slots FOR EACH ROW EXECUTE FUNCTION berry_guard_held_slot()"
+  },
+  {
+    "relname": "booking_slots",
+    "tgname": "berry_guard_reschedule",
+    "tgenabled": "O",
+    "definition": "CREATE TRIGGER berry_guard_reschedule BEFORE UPDATE ON public.booking_slots FOR EACH ROW EXECUTE FUNCTION berry_guard_reschedule()"
+  },
+  {
+    "relname": "users",
+    "tgname": "berry_guard_profile_financial_fields",
+    "tgenabled": "O",
+    "definition": "CREATE TRIGGER berry_guard_profile_financial_fields BEFORE INSERT OR UPDATE ON public.users FOR EACH ROW EXECUTE FUNCTION berry_guard_profile_financial_fields()"
+  }
+]
