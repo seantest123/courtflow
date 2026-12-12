@@ -1753,10 +1753,10 @@ function CustomerApp() {
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, color: COLORS.onyx, marginBottom: 12 }}>We'll be right back</h1>
           <p style={{ fontSize: 14, color: COLORS.muted, marginBottom: 20 }}>The Berry Smash is temporarily under maintenance. Existing customers can still access their account.</p>
           <form onSubmit={(e) => handleLoginSubmit(e,"login")} style={{ textAlign: "left", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 20 }}>
-            <label className="cf-label">Email</label>
-            <input className="cf-input" type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} style={{ marginBottom: 12 }} />
-            <label className="cf-label">Password</label>
-            <input className="cf-input" type={showPw ? "text" : "password"} required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} style={{ marginBottom: 16 }} />
+            <label className="cf-label" htmlFor="berry-field-auth-email">Email</label>
+            <input id="berry-field-auth-email" className="cf-input" type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} style={{ marginBottom: 12 }} />
+            <label className="cf-label" htmlFor="berry-field-auth-password">Password</label>
+            <input id="berry-field-auth-password" className="cf-input" type={showPw ? "text" : "password"} required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} style={{ marginBottom: 16 }} />
             {authError && <p style={{ fontSize: 12, color: COLORS.danger, margin: "0 0 12px" }}>{authError}</p>}
             <button className="cf-btn" type="submit" disabled={authLoading} style={{ width: "100%", height: 42, borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, opacity: authLoading ? 0.6 : 1 }}>{authLoading ? "Signing in…" : "Log in to your account"}</button>
           </form>
@@ -2278,22 +2278,22 @@ function CustomerApp() {
                   )}
                   <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
                     <div style={{ flex: 1 }}>
-                      <label className="cf-label">First name</label>
-                      <input className="cf-input" required value={memberFirstName} onChange={(e) => setMemberFirstName(e.target.value)} />
+                      <label className="cf-label" htmlFor="berry-field-member-first-name">First name</label>
+                      <input id="berry-field-member-first-name" className="cf-input" required value={memberFirstName} onChange={(e) => setMemberFirstName(e.target.value)} />
                     </div>
                     <div style={{ flex: 1 }}>
-                      <label className="cf-label">Last name</label>
-                      <input className="cf-input" required value={memberLastName} onChange={(e) => setMemberLastName(e.target.value)} />
+                      <label className="cf-label" htmlFor="berry-field-member-last-name">Last name</label>
+                      <input id="berry-field-member-last-name" className="cf-input" required value={memberLastName} onChange={(e) => setMemberLastName(e.target.value)} />
                     </div>
                   </div>
-                  <label className="cf-label">Preferred name</label>
-                  <input className="cf-input" style={{ marginBottom: 12 }} placeholder="What should we call you?" value={memberPreferredName} onChange={(e) => setMemberPreferredName(e.target.value)} />
-                  <label className="cf-label">Email address</label>
-                  <input className="cf-input" style={{ marginBottom: 12 }} type="email" required placeholder="name@email.com" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} />
-                  <label className="cf-label">Password</label>
-                  <input className="cf-input" style={{ marginBottom: 12 }} type="password" required value={memberPassword} onChange={(e) => setMemberPassword(e.target.value)} />
-                  <label className="cf-label">Confirm password</label>
-                  <input className="cf-input" style={{ marginBottom: 20 }} type="password" required value={memberConfirmPassword} onChange={(e) => setMemberConfirmPassword(e.target.value)} />
+                  <label className="cf-label" htmlFor="berry-field-member-preferred-name">Preferred name</label>
+                  <input id="berry-field-member-preferred-name" className="cf-input" style={{ marginBottom: 12 }} placeholder="What should we call you?" value={memberPreferredName} onChange={(e) => setMemberPreferredName(e.target.value)} />
+                  <label className="cf-label" htmlFor="berry-field-member-email">Email address</label>
+                  <input id="berry-field-member-email" className="cf-input" style={{ marginBottom: 12 }} type="email" required placeholder="name@email.com" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} />
+                  <label className="cf-label" htmlFor="berry-field-member-password">Password</label>
+                  <input id="berry-field-member-password" className="cf-input" style={{ marginBottom: 12 }} type="password" required value={memberPassword} onChange={(e) => setMemberPassword(e.target.value)} />
+                  <label className="cf-label" htmlFor="berry-field-member-confirm-password">Confirm password</label>
+                  <input id="berry-field-member-confirm-password" className="cf-input" style={{ marginBottom: 20 }} type="password" required value={memberConfirmPassword} onChange={(e) => setMemberConfirmPassword(e.target.value)} />
                   <button
                     type="submit"
                     className="cf-btn"
@@ -2442,12 +2442,12 @@ function CustomerApp() {
                   </div>
                 </div>
 
-                <label className="cf-label">Name</label>
-                <input className="cf-input" style={{ marginBottom: 12 }} value={name} onChange={(e) => setName(e.target.value)} placeholder="Juan Dela Cruz" />
-                <label className="cf-label">Email</label>
-                <input className="cf-input" style={{ marginBottom: 12 }} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@email.com" />
-                <label className="cf-label">Phone</label>
-                <input className="cf-input" style={{ marginBottom: 16 }} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09XX XXX XXXX" />
+                <label className="cf-label" htmlFor="berry-field-name">Name</label>
+                <input id="berry-field-name" className="cf-input" style={{ marginBottom: 12 }} value={name} onChange={(e) => setName(e.target.value)} placeholder="Juan Dela Cruz" />
+                <label className="cf-label" htmlFor="berry-field-email">Email</label>
+                <input id="berry-field-email" className="cf-input" style={{ marginBottom: 12 }} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@email.com" />
+                <label className="cf-label" htmlFor="berry-field-phone">Phone</label>
+                <input id="berry-field-phone" className="cf-input" style={{ marginBottom: 16 }} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09XX XXX XXXX" />
 
                 <p className="cf-label">Payment method</p>
                 <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>{modeError?"Unable to load booking settings. Reopen the booking panel.":customerMode==="manual_approval"?"Transfer payment directly and submit your receipt for verification.":customerMode==="admin_only"?"Contact the court to book.":customerMode==="automatic"?"Online payments are temporarily unavailable. Account balance may still be used.":"Loading payment methods..."}</p>
@@ -2593,6 +2593,10 @@ function CustomerApp() {
                 {["login", "register"].map((m) => (
                   <div
                     key={m}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={authMode===m}
+                    onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setAuthMode(m);}}}
                     onClick={() => setAuthMode(m)}
                     style={{ flex: 1, textAlign: "center", padding: "10px 0", cursor: "pointer", borderBottom: authMode === m ? `2px solid ${COLORS.onyx}` : "none", fontSize: 14, fontWeight: authMode === m ? 500 : 400, color: authMode === m ? COLORS.onyx : COLORS.muted }}
                   >
@@ -2626,8 +2630,8 @@ function CustomerApp() {
                       {forgotError}
                     </div>
                   )}
-                  <label className="cf-label">Email</label>
-                  <input className="cf-input" style={{ marginBottom: 16 }} type="email" required value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
+                  <label className="cf-label" htmlFor="berry-field-forgot-email">Email</label>
+                  <input id="berry-field-forgot-email" className="cf-input" style={{ marginBottom: 16 }} type="email" required value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
                   <button
                     type="submit"
                     className="cf-btn"
@@ -2655,15 +2659,15 @@ function CustomerApp() {
               )}
               {authMode === "register" && (
                 <>
-                  <label className="cf-label">Name</label>
-                  <input className="cf-input" style={{ marginBottom: 12 }} required value={authName} onChange={(e) => setAuthName(e.target.value)} />
+                  <label className="cf-label" htmlFor="berry-field-auth-name">Name</label>
+                  <input id="berry-field-auth-name" className="cf-input" style={{ marginBottom: 12 }} required value={authName} onChange={(e) => setAuthName(e.target.value)} />
                 </>
               )}
-              <label className="cf-label">Email</label>
-              <input className="cf-input" style={{ marginBottom: 12 }} type="email" required placeholder="name@email.com" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} />
-              <label className="cf-label">Password</label>
+              <label className="cf-label" htmlFor="berry-field-auth-email-14">Email</label>
+              <input id="berry-field-auth-email-14" className="cf-input" style={{ marginBottom: 12 }} type="email" required placeholder="name@email.com" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} />
+              <label className="cf-label" htmlFor="berry-field-auth-modal-password">Password</label>
               <div style={{ position: "relative", marginBottom: 8 }}>
-                <input className="cf-input" type={showPw ? "text" : "password"} required style={{ paddingRight: 36 }} placeholder="Enter your password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} />
+                <input id="berry-field-auth-modal-password" className="cf-input" type={showPw ? "text" : "password"} required style={{ paddingRight: 36 }} placeholder="Enter your password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} />
                 <button type="button" className="cf-btn" onClick={() => setShowPw((v) => !v)} style={{ position: "absolute", right: 8, top: 8, background: "none" }} aria-label={showPw ? "Hide password" : "Show password"}>
                   {showPw ? <EyeOff size={16} color={COLORS.muted} /> : <Eye size={16} color={COLORS.muted} />}
                 </button>
@@ -4043,21 +4047,21 @@ function AdminView({ courtId }) {
         {!walkInOpen&&walkNotice&&<p role="status">{walkNotice}</p>}
 {walkInOpen ? (
               <StudioModal title="Walk-in booking" busy={walkInSaving} onClose={()=>{if(!walkInSaving&&window.confirm("Discard unsaved booking details?"))setWalkInOpen(false);}}>
-                <label className="cf-label">Customer name</label>
-                <input className="cf-input" style={{ marginBottom: 12 }} value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Juan Dela Cruz" />
-                <label className="cf-label">Phone</label>
-                <input className="cf-input" style={{ marginBottom: 12 }} value={walkInPhone} onChange={(e) => setWalkInPhone(e.target.value)} placeholder="09XX XXX XXXX" />
-                <label className="cf-label">Date</label>
-                <input className="cf-input" style={{ marginBottom: 12 }} type="date" min={todayStr()} max={walkMaxDate} disabled={walkInSaving} value={walkInDate} onChange={(e) => {if(e.target.value){setWalkLoad("loading");setWalkCashReceived(false);setWalkInDate(e.target.value);}}} />
-                <label className="cf-label">Start hour</label>
-                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInHour} disabled={walkInSaving||!walkHours.length} onChange={(e) => { setWalkInHour(Number(e.target.value)); setWalkInDuration(1);setWalkCashReceived(false); }}>
+                <label className="cf-label" htmlFor="berry-field-walk-in-name">Customer name</label>
+                <input id="berry-field-walk-in-name" className="cf-input" style={{ marginBottom: 12 }} value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Juan Dela Cruz" />
+                <label className="cf-label" htmlFor="berry-field-walk-in-phone">Phone</label>
+                <input id="berry-field-walk-in-phone" className="cf-input" style={{ marginBottom: 12 }} value={walkInPhone} onChange={(e) => setWalkInPhone(e.target.value)} placeholder="09XX XXX XXXX" />
+                <label className="cf-label" htmlFor="berry-field-walk-in-date">Date</label>
+                <input id="berry-field-walk-in-date" className="cf-input" style={{ marginBottom: 12 }} type="date" min={todayStr()} max={walkMaxDate} disabled={walkInSaving} value={walkInDate} onChange={(e) => {if(e.target.value){setWalkLoad("loading");setWalkCashReceived(false);setWalkInDate(e.target.value);}}} />
+                <label className="cf-label" htmlFor="berry-field-walk-in-hour">Start hour</label>
+                <select id="berry-field-walk-in-hour" className="cf-input" style={{ marginBottom: 12 }} value={walkInHour} disabled={walkInSaving||!walkHours.length} onChange={(e) => { setWalkInHour(Number(e.target.value)); setWalkInDuration(1);setWalkCashReceived(false); }}>
                   {!walkHours.length&&<option value={-1}>No available start time</option>}
                   {walkHours.map((h) => (
                     <option key={h} value={h}>{formatHourLabel(h)}</option>
                   ))}
                 </select>
-                <label className="cf-label">Duration</label>
-                <select className="cf-input" style={{ marginBottom: 12 }} value={walkInDuration} disabled={walkInSaving||!walkDurations.length} onChange={(e) => {setWalkInDuration(Number(e.target.value));setWalkCashReceived(false);}}>
+                <label className="cf-label" htmlFor="berry-field-walk-in-duration">Duration</label>
+                <select id="berry-field-walk-in-duration" className="cf-input" style={{ marginBottom: 12 }} value={walkInDuration} disabled={walkInSaving||!walkDurations.length} onChange={(e) => {setWalkInDuration(Number(e.target.value));setWalkCashReceived(false);}}>
                   {walkDurations.map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
                 </select>
                 <p role="status" style={{fontSize:13}}>{walkLoad==="error"?"Availability unavailable. Retrying automatically.":!walkReady?"Checking available hours…":!walkHours.length?"No eligible hours available on this date.":""}</p>
@@ -4257,8 +4261,8 @@ function AdminView({ courtId }) {
 
             {newClosureOpen ? (
               <div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginTop: 8, maxWidth: 640 }}>
-                <label className="cf-label">Type</label>
-                <select className="cf-input" style={{ marginBottom: 12 }} value={newClosureType} onChange={(e) => setNewClosureType(e.target.value)}>
+                <label className="cf-label" htmlFor="berry-field-new-closure-type">Type</label>
+                <select id="berry-field-new-closure-type" className="cf-input" style={{ marginBottom: 12 }} value={newClosureType} onChange={(e) => setNewClosureType(e.target.value)}>
                   <option value="single_date">Single date (full day)</option>
                   <option value="partial_time">Partial time range</option>
                   <option value="recurring_weekly">Recurring weekly</option>
@@ -4266,24 +4270,24 @@ function AdminView({ courtId }) {
 
                 {(newClosureType === "single_date" || newClosureType === "partial_time") && (
                   <>
-                    <label className="cf-label">Date</label>
-                    <input className="cf-input" style={{ marginBottom: 12 }} type="date" min={todayStr()} disabled={closureBusy} value={newClosureDate} onChange={(e) => setNewClosureDate(e.target.value)} />
+                    <label className="cf-label" htmlFor="berry-field-new-closure-date">Date</label>
+                    <input id="berry-field-new-closure-date" className="cf-input" style={{ marginBottom: 12 }} type="date" min={todayStr()} disabled={closureBusy} value={newClosureDate} onChange={(e) => setNewClosureDate(e.target.value)} />
                   </>
                 )}
 
                 {newClosureType === "partial_time" && (
                   <>
-                    <label className="cf-label">From</label>
-                    <input className="cf-input" style={{ marginBottom: 12 }} type="time" value={newClosureStartTime} onChange={(e) => setNewClosureStartTime(e.target.value)} />
-                    <label className="cf-label">To</label>
-                    <input className="cf-input" style={{ marginBottom: 12 }} type="time" value={newClosureEndTime} onChange={(e) => setNewClosureEndTime(e.target.value)} />
+                    <label className="cf-label" htmlFor="berry-field-new-closure-start-time">From</label>
+                    <input id="berry-field-new-closure-start-time" className="cf-input" style={{ marginBottom: 12 }} type="time" value={newClosureStartTime} onChange={(e) => setNewClosureStartTime(e.target.value)} />
+                    <label className="cf-label" htmlFor="berry-field-new-closure-end-time">To</label>
+                    <input id="berry-field-new-closure-end-time" className="cf-input" style={{ marginBottom: 12 }} type="time" value={newClosureEndTime} onChange={(e) => setNewClosureEndTime(e.target.value)} />
                   </>
                 )}
 
                 {newClosureType === "recurring_weekly" && (
                   <>
-                    <label className="cf-label">Day of week</label>
-                    <select className="cf-input" style={{ marginBottom: 12 }} value={newClosureDayOfWeek} onChange={(e) => setNewClosureDayOfWeek(e.target.value)}>
+                    <label className="cf-label" htmlFor="berry-field-new-closure-day-of-week">Day of week</label>
+                    <select id="berry-field-new-closure-day-of-week" className="cf-input" style={{ marginBottom: 12 }} value={newClosureDayOfWeek} onChange={(e) => setNewClosureDayOfWeek(e.target.value)}>
                       {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((d) => (
                         <option key={d} value={d}>{d}</option>
                       ))}
@@ -4291,8 +4295,8 @@ function AdminView({ courtId }) {
                   </>
                 )}
 
-                <label className="cf-label">Reason (shown to customers)</label>
-                <select className="cf-input" aria-label="Public reason for closure" style={{ marginBottom: 12 }} value={newClosureReason} onChange={(e) => setNewClosureReason(e.target.value)}>
+                <label className="cf-label" htmlFor="berry-field-new-closure-reason">Reason (shown to customers)</label>
+                <select id="berry-field-new-closure-reason" className="cf-input" aria-label="Public reason for closure" style={{ marginBottom: 12 }} value={newClosureReason} onChange={(e) => setNewClosureReason(e.target.value)}>
                   <option value="">Select a reason</option>
                   {["Private event", "Exclusive booking", "Tournament", "Open play", "Maintenance", "Holiday", "Other"].map(reason => <option key={reason} value={reason}>{reason}</option>)}
                 </select>
@@ -4657,10 +4661,10 @@ function ResetPassword() {
                 {error}
               </div>
             )}
-            <label className="cf-label">New password</label>
-            <input className="cf-input" style={{ marginBottom: 12 }} type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-            <label className="cf-label">Confirm new password</label>
-            <input className="cf-input" style={{ marginBottom: 16 }} type="password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+            <label className="cf-label" htmlFor="berry-field-password">New password</label>
+            <input id="berry-field-password" className="cf-input" style={{ marginBottom: 12 }} type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <label className="cf-label" htmlFor="berry-field-confirm-password">Confirm new password</label>
+            <input id="berry-field-confirm-password" className="cf-input" style={{ marginBottom: 16 }} type="password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
             <button
               type="submit"
               className="cf-btn"
