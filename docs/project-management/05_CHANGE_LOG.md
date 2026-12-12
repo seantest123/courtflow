@@ -253,3 +253,7 @@ Owner tested credit and deduction in development preview 30852e6. Balance 1006 �
 
 ### Task 2.8 — customer balance browser verification
 Owner confirmed authenticated customer view shows restored PHP 1006 balance and both recent +10/-10 administrator adjustments in transaction history. Customer balance synchronization and history QA passed by owner report. Independent concurrent financial transaction testing remains outstanding; do not certify concurrency or full task closure. No additional financial adjustments or production promotion.
+
+
+### 2026-12-12 — Approved transition 2.8 → 2.9
+Owner approved deferring independent simultaneous financial transaction testing to mandatory Phase 5.4 (also financial QA 5.5). Task 2.8 backend milestone exit accepted: sequential financial safeguards, administrator audit/ledger and customer/admin balance UI checks passed as recorded; full acceptance remains awaiting concurrency verification. Test isolated simultaneous spending and duplicate conversion, reconcile ledger and booking outcomes before turnover. Active task 2.9 rescheduling and cancellation rules; inspect existing server enforcement of ownership, 12-hour cutoff, atomic slot movement, availability and historical amounts before changes. No production changes.
