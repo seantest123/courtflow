@@ -50,6 +50,14 @@ const COURTS = [
   { id: "court-5", name: "Court 5", tag: "Coming soon", active: false },
 ];
 
+function openingHour(time) {
+  const [h,m=0,s=0]=time.split(":").map(Number);
+  return Math.ceil(h+m/60+s/3600);
+}
+function calendarHours(court, occupied=[]) {
+  const start=openingHour(court.hours_start),end=Math.min(23,Number(court.hours_end.slice(0,2)));
+  return [...new Set([...Array.from({length:Math.max(0,end-start)},(_,i)=>start+i),...occupied.map(b=>Number(b.start_time.slice(0,2)))])].filter(h=>Number.isInteger(h)&&h>=0&&h<=23).sort((a,b)=>a-b);
+}
 function generateSlots(startHour = 6, endHour = 23) {
   const slots = [];
   for (let h = startHour; h < endHour; h++) {
@@ -1443,7 +1451,7 @@ function CustomerApp() {
 
   const canSubmitDetails = !bookingRestricted && !(payment==="balance"&&restriction?.balance_frozen) && name && email && phone && payment && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
 
-  const startHour = parseInt((courtSettings.hours_start || "06:00:00").slice(0, 2), 10);
+  const startHour = openingHour(courtSettings.hours_start || "06:00:00");
   const endHour = parseInt((courtSettings.hours_end || "23:00:00").slice(0, 2), 10);
 
   const daySlots = useMemo(() => generateSlots(startHour, endHour), [startHour, endHour]);
@@ -2913,8 +2921,7 @@ function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSetti
   if(!snapshot||failed)return <section style={card} role="status">{failed?"Live overview unavailable. Data will be retried automatically. Use Bookings or Payments to check records.":"Loading live operations..."}</section>;
   const {date,court,bookings,availability,payments,closures}=snapshot;
   const weekday=new Date(date+"T12:00:00+08:00").toLocaleDateString("en-US",{weekday:"long",timeZone:"Asia/Manila"});
-  const start=Number(court.hours_start.slice(0,2)),end=Number(court.hours_end.slice(0,2));
-  const hours=Array.from({length:Math.max(0,end-start)},(_,i)=>start+i);
+  const hours=calendarHours(court,[...bookings,...availability]);
   const slots=hours.map(h=>{
     const booking=bookings.find(b=>Number(b.start_time.slice(0,2))===h);
     const pending=payments.find(p=>p.court_id===courtId&&p.slot_date===date&&p.hours?.includes(h));
@@ -3625,7 +3632,7 @@ function AdminView({ courtId }) {
             <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Bookings &amp; calendar</h2><p style={{color:COLORS.muted,margin:0}}>Manage hourly reservations by date · Philippine time</p></div><button className="cf-btn" style={{background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8}} onClick={()=>{setWalkInDate(bookingDate);setWalkInOpen(true);}}>+ Walk-in booking</button></div>
             <section style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,margin:"20px 0"}}>
               <div className="berry-hub-heading"><h3 style={{margin:0}}>Daily calendar</h3><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,-1))}>Previous</button><input aria-label="Booking date" type="date" className="cf-input" style={{width:155}} value={bookingDate} onChange={e=>{if(e.target.value)setBookingDate(e.target.value);}}/><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,1))}>Next</button><button className="cf-btn" onClick={()=>setBookingRefresh(v=>v+1)}>Refresh</button></div></div>
-              {bookingLoad==="ready"&&bookingAvailability&&bookingCourt?<><div className="berry-hub-slots">{Array.from({length:Math.max(0,Number(bookingCourt.hours_end.slice(0,2))-Math.ceil(Number(bookingCourt.hours_start.slice(0,2))+Number(bookingCourt.hours_start.slice(3,5))/60))},(_,i)=>i+Math.ceil(Number(bookingCourt.hours_start.slice(0,2))+Number(bookingCourt.hours_start.slice(3,5))/60)).map(h=>{const booked=allBookings.some(b=>b.slot_date===bookingDate&&b.status==="booked"&&Number(b.start_time.slice(0,2))===h);const held=bookingAvailability.some(b=>Number(b.start_time.slice(0,2))===h);const time=String(h).padStart(2,"0")+":00:00",next=String(h+1).padStart(2,"0")+":00:00";const weekday=new Date(bookingDate+"T12:00:00+08:00").toLocaleDateString("en-US",{weekday:"long",timeZone:"Asia/Manila"});const closed=bookingCourt.status!=="active"||bookingClosures.some(c=>c.type==="recurring_weekly"?c.day_of_week===weekday:c.start_date<=bookingDate&&(c.end_date||c.start_date)>=bookingDate&&(c.type!=="partial_time"||!c.start_time||!c.end_time||c.start_time<next&&c.end_time>time));const elapsed=new Date(bookingDate+"T"+time+"+08:00")<=new Date();const status=booked?"Booked":held?"Reserved":closed?"Closed":elapsed?"Elapsed":"Available";return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:({Booked:"#477a63",Reserved:"#e8c68d",Closed:"#a0a8af",Elapsed:"#e5e7eb",Available:"#cce8d5"})[status],color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{status}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Availability is a snapshot. Refresh before booking; final validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
+              {bookingLoad==="ready"&&bookingAvailability&&bookingCourt?<><div className="berry-hub-slots">{calendarHours(bookingCourt,[...bookingAvailability,...allBookings.filter(b=>b.slot_date===bookingDate&&b.status==="booked")]).map(h=>{const booked=allBookings.some(b=>b.slot_date===bookingDate&&b.status==="booked"&&Number(b.start_time.slice(0,2))===h);const held=bookingAvailability.some(b=>Number(b.start_time.slice(0,2))===h);const time=String(h).padStart(2,"0")+":00:00",next=String(h+1).padStart(2,"0")+":00:00";const weekday=new Date(bookingDate+"T12:00:00+08:00").toLocaleDateString("en-US",{weekday:"long",timeZone:"Asia/Manila"});const closed=bookingCourt.status!=="active"||h<openingHour(bookingCourt.hours_start)||h>=Number(bookingCourt.hours_end.slice(0,2))||bookingClosures.some(c=>c.type==="recurring_weekly"?c.day_of_week===weekday:c.start_date<=bookingDate&&(c.end_date||c.start_date)>=bookingDate&&(c.type!=="partial_time"||!c.start_time||!c.end_time||c.start_time<next&&c.end_time>time));const elapsed=new Date(bookingDate+"T"+time+"+08:00")<=new Date();const status=booked?"Booked":held?"Reserved":closed?"Closed":elapsed?"Elapsed":"Available";return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:({Booked:"#477a63",Reserved:"#e8c68d",Closed:"#a0a8af",Elapsed:"#e5e7eb",Available:"#cce8d5"})[status],color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{status}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Availability is a snapshot. Refresh before booking; final validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
             </section>
             <div className="berry-hub-heading" style={{marginBottom:16}}><h3 style={{margin:0}}>Hourly reservations</h3><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input className="cf-input" style={{width:240,maxWidth:"100%"}} placeholder="Search name or email" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Reservation status" className="cf-input" style={{width:155}} value={bookingFilter} onChange={e=>setBookingFilter(e.target.value)}><option value="all">All statuses</option><option value="booked">Booked</option><option value="cancelled">Cancelled</option><option value="converted">Converted</option></select></div></div>
             {bookingLoad==="ready"&&<div style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,overflowX:"auto"}}>{filteredBookings.length===0?<p>No matching reservations for this date.</p>:
