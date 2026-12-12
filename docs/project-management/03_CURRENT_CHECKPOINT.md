@@ -194,3 +194,7 @@ Owner explicitly approved four staged database updates with rate locked. Applied
 
 ### Task 2.6 — balance endpoint activation
 Legacy and current validators returned 900 for three nonconsecutive slots after migration. Owner approved shared pay-with-balance replacement. Preflight deployed v21 entrypoint matched recovery source and helper matched staged helper. Deployed v22 ACTIVE, source and helper readback exact, verify_jwt false unchanged (function authenticates bearer token). No frontend promotion or rate unlock. Runtime HTTP/authenticated booking QA outstanding; Vercel quota remains blocker. Next verify endpoint runtime and development build, then assess 2.6 exit with rate unlock deferred to approved production rollout.
+
+
+### Task 2.6 — post-activation authorization and runtime review
+Live RPC ACL audit: quoted balance anon/authenticated denied, service_role allowed; quoted walk-in anon denied, authenticated allowed with internal admin check. Rollback test ordinary authenticated customer invoking quoted walk-in rejected insufficient_privilege. Runtime log query for pay-with-balance returned no matching events; not evidence of successful HTTP execution. Authenticated endpoint and browser QA still required. Recommend owner-approved transition to 2.7 with explicit outstanding 2.6 QA gates; retain rate lock until compatible production rollout. No persistent database changes.
