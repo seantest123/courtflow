@@ -156,3 +156,7 @@ Owner approved deferral of remaining 2.2 browser authentication tests to Phase 5
 
 ### 2026-12-12 — approved transition to 2.4
 Owner approved moving remaining 2.3 browser login/logout/revocation, live endpoint and signed URL tests to mandatory Phase 5 QA (5.2/5.8). Task 2.3 backend audit passed tested scope, not fully complete. Active task 2.4 court availability and booking engine. Preserve approved booking and manual GCash rules.
+
+
+### 2026-12-12 — booking overload correction activated
+Owner explicitly approved shared Supabase migration booking_overload_defaults. Preflight matched five original definitions and ACLs to staged recovery and migration scripts; apply returned success. Postcheck all ten signatures have zero defaults, anon/authenticated execute denied; service_role retained for recreated signatures, shorter submit_request remains denied. Both validator signatures returned 900 for three nonconsecutive hours (explicit false on longer). Rollback-only negative tests rejected duplicate, outside-hours, invalid hour, four slots and past dates. No frontend deployment or booking data changes. Task 2.4 remains active; next verify closures, advance limit, active holds and actual booking RPC workflows, including Admin View true; recovery script retained.
