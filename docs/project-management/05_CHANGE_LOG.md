@@ -189,3 +189,7 @@ Main frontend already sends amount: basePrice. Staged pay-with-balance endpoint 
 
 ### Task 2.6 — Vercel deployment quota blocker
 Explicit preview deployment of f98c562d3336fd03f9f6b347f475b0dd39c517b5 to courtflow project prj_EWrIo2JFBUuZnIiP7yb2UrhgF758 in iseany rejected HTTP 402 api-deployments-free-per-day (more than 100), retryAfter 86400 seconds. No deployment created or production change. Retry after quota reset; batch commits/deployments where practical. Continue backend verification without activating rate changes until compatible preview verified.
+
+
+### Task 2.6 — operating hours verification
+Staged hours constraint cb89ee04f9d4ce042f8c262badd01ca35fd24b and rollback 4ed2392d7724eca4139c44af5b5e737a424d31d8 verified. Rollback tests rejected reversed, sub-hour and midnight closing settings; valid 09–18 accepted. Initial schedule/payment test failed correctly on proof-required constraint. Corrected rollback test created manual quote, changed opening 10→11, verified hold and rejected new outside-hours quote, inserted temporary receipt metadata (not actual uploaded file), invoked real proof and review RPCs, verified booked slot, changed opening to 12 and verified calendar RPC still returned booked slot. Passed; no persistent changes. Browser visibility of outside-hours reservations and fractional-hour alignment remain unverified. Next address schedule UI alignment and rate activation gate; Vercel quota remains blocker.
