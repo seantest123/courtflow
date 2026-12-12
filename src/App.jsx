@@ -124,6 +124,9 @@ function todayStr() {
 function slotIsFuture(dateStr,hour,now=Date.now()) {
   return Number.isInteger(hour)&&hour>=0&&hour<=22&&Date.parse(dateStr+"T"+String(hour).padStart(2,"0")+":00:00+08:00")>now;
 }
+function bookingCanChange(booking,now=Date.now()) {
+  return !!booking&&booking.status==="booked"&&booking.paymentStatus==="paid"&&Number.isFinite(booking.startAt)&&booking.startAt-now>=12*60*60*1000;
+}
 function calendarClosure(rows,courtId,dateStr) {
   const dayName=dayOfWeekName(dateStr).toLowerCase();
   const matching=rows.filter(r=>(!r.court_id||r.court_id===courtId)&&(
@@ -833,7 +836,7 @@ function CustomerApp() {
       const previousId=sessionIdentity.current.id;
       sessionIdentity.current = { id, generation: sessionIdentity.current.generation + 1 };
       setProfile({ name: "", email: "", phone: "", balance: 0, avatar_url: null, created_at:null });
-      setBookings([]);
+      setBookings([]);setBookingHistoryState("loading");
       setRestriction(null);
       setRescheduleId(null);
       setMyTab("upcoming");
@@ -918,6 +921,7 @@ function CustomerApp() {
   const [phone, setPhone] = useState("");
 
   const [bookings, setBookings] = useState([]);
+  const [bookingHistoryState,setBookingHistoryState]=useState("loading");
   const [myTab, setMyTab] = useState("upcoming");
   const [rescheduleId, setRescheduleId] = useState(null);
 
@@ -1019,6 +1023,10 @@ function CustomerApp() {
       return;
     }
     loadMyBookings();
+    const refresh=()=>{if(document.visibilityState==="visible")loadMyBookings();};
+    const timer=setInterval(refresh,30000);
+    window.addEventListener("focus",refresh);
+    return()=>{clearInterval(timer);window.removeEventListener("focus",refresh);};
   }, [currentUserId]);
 
   async function loadMyBookings() {
@@ -1026,15 +1034,17 @@ function CustomerApp() {
     if (!currentUserId || identity.id !== currentUserId) return;
     const { data, error } = await supabase
       .from("booking_slots")
-      .select("id, slot_date, start_time, end_time, price, status, bookings!inner(user_id)")
+      .select("id, slot_date, start_time, end_time, price, status, bookings!inner(user_id,payment_status)")
       .eq("bookings.user_id", currentUserId)
+      .neq("bookings.payment_status","test_void")
       .in("status", ["booked", "cancelled", "converted"])
       .order("slot_date", { ascending: true })
       .order("start_time", { ascending: true })
       .order("id", { ascending: true });
 
-    if (error) {
-      console.error("Could not load bookings:", error.message);
+    if (sessionIdentity.current !== identity) return;
+    if (error || !Array.isArray(data)) {
+      setBookingHistoryState("error");
       return;
     }
 
@@ -1045,6 +1055,7 @@ function CustomerApp() {
       return {
         id: row.id,
         status: row.status,
+        paymentStatus: row.bookings?.payment_status,
         startAt: start.getTime(),
         dateLabel: start.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" }),
         timeLabel: `${formatHourLabel(Number(row.start_time.slice(0, 2)))} – ${formatHourLabel(Number(row.end_time.slice(0, 2)))}`,
@@ -1052,7 +1063,7 @@ function CustomerApp() {
         hoursUntil,
       };
     });
-    if (sessionIdentity.current === identity) setBookings(mapped);
+    if (sessionIdentity.current === identity) {setBookings(mapped);setBookingHistoryState("ready");}
   }
 
   useEffect(() => {
@@ -2187,6 +2198,8 @@ function CustomerApp() {
           myTab={myTab}
           setMyTab={setMyTab}
           bookings={bookings}
+          bookingHistoryState={bookingHistoryState}
+          maxBookingDate={maxBookingDate}
           rescheduleId={rescheduleId}
           setRescheduleId={setRescheduleId}
           loadMyBookings={loadMyBookings}
@@ -2757,18 +2770,24 @@ function NotificationPreferences({userId,emailVerified=false,onVerify}) {
  return <section className="berry-notification-compact"><div><h3>Email notifications</h3><p>{emailVerified?"Booking reminder · about 1 hour before":"Verify email to unlock reminders"}</p></div><label className="berry-notification-toggle"><input type="checkbox" checked={emailVerified&&enabled===true} disabled={!emailVerified||busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}}/><span>{enabled?"On":"Off"}</span></label>{!emailVerified&&<button className="cf-btn berry-verify-small" onClick={onVerify}>Verify</button>}{emailVerified&&enabled!==saved&&<button className="cf-btn" disabled={busy||enabled===null} onClick={save}>{busy?"Saving…":"Save"}</button>}{notice&&<small role="status">{notice}</small>}</section>;
 }
 
-function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false }) {
+function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, bookingHistoryState, maxBookingDate, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false }) {
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
-  const [rescheduleBookedHours, setRescheduleBookedHours] = useState([]);
-  const [rescheduleReady,setRescheduleReady]=useState(false);
+  const [moveAvailability,setMoveAvailability]=useState({key:"",status:"loading",hours:[],closure:null});
+  const moveKey=JSON.stringify([rescheduleId,rescheduleDate,courtId,userId]);
+  const rescheduleReady=moveAvailability.key===moveKey&&moveAvailability.status==="ready";
+  const [clock,setClock]=useState(Date.now());
+  const [actionBusy,setActionBusy]=useState(false);
+  const [actionNotice,setActionNotice]=useState("");
+  const [actionUncertain,setActionUncertain]=useState(false);
   const actionLock=useRef(false);
+  useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[]);
   const [balanceHistory, setBalanceHistory] = useState([]);
   const [activityHistory, setActivityHistory] = useState([]);
   const [emailVerified,setEmailVerified]=useState(false),[verifyBusy,setVerifyBusy]=useState(false),[verifyNotice,setVerifyNotice]=useState("");
   const [editingName,setEditingName]=useState(false),[displayName,setDisplayName]=useState(profile.name||"");
   const [accountSection,setAccountSection]=useState("bookings"),[notificationsOpen,setNotificationsOpen]=useState(false);
-  const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > Date.now());
-  const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= Date.now()).reverse();
+  const upcomingBookings = bookings.filter((b) => b.status === "booked" && b.startAt > clock);
+  const pastBookings = bookings.filter((b) => b.status === "booked" && b.startAt <= clock).reverse();
   const cancelledBookings = bookings.filter((b) => b.status === "cancelled" || b.status === "converted").reverse();
 
   useEffect(() => {
@@ -2821,70 +2840,78 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
     return()=>{active=false;};
   },[userId]);
 
-  useEffect(() => {
-    if (!rescheduleId || !courtId) return;
-    setRescheduleDate(selectedDate);
-  }, [rescheduleId]);
-
-  useEffect(() => {
-    if (!rescheduleId || !courtId) return;
-    let active=true;
-    setRescheduleReady(false);
-    supabase.rpc("berry_calendar_availability",{p_court:courtId,p_date:rescheduleDate})
-      .then(({data,error})=>{
-        if(!active||error||!Array.isArray(data))return;
-        setRescheduleBookedHours(data.map(r=>parseInt(r.start_time.slice(0,2),10)));
-        setRescheduleReady(true);
-      });
-    return()=>{active=false;};
-  }, [rescheduleId, rescheduleDate, courtId]);
-
-  async function convertToBalance(booking) {
-    if(actionLock.current)return;
-    if (!confirm(`Convert your booking on ${booking.dateLabel} · ${booking.timeLabel} to account balance? You'll be credited what you paid, usable on a future booking.`)) return;
-
-    actionLock.current=true;
-    try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
-
-    let result;
-    try {
-      const res = await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/convert-to-balance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{}) },
-        body: JSON.stringify({ slotId: booking.id }),
-      });
-      result = await res.json();
-    } catch (err) {
-      alert("Could not reach the server. Please try again.");
-      return;
-    }
-    if (result?.success!==true) {
-      alert(result?.error||"Conversion not confirmed. Check your balance and bookings before retrying.");
-      return;
-    }
-    await loadMyBookings();
-    await loadAvailability(selectedDate);
-    await reloadProfile();
-    await loadBalanceHistory();
-    } finally {actionLock.current=false;}
+  function beginReschedule(booking){
+    if(actionBusy||actionUncertain||bookingActionsDisabled||bookingHistoryState!=="ready"||!bookingCanChange(booking))return;
+    setRescheduleDate(todayStr());setMoveAvailability({key:"",status:"loading",hours:[],closure:null});
+    setRescheduleId(booking.id);
   }
-
-  async function rescheduleBooking(id, newStart, newEnd, newLabel) {
-    if(actionLock.current||!rescheduleReady)return;
-    if (!confirm(`Move this booking to ${formatDateLabel(rescheduleDate)} · ${newLabel}? Your current slot will be given up.`)) return;
-    actionLock.current=true;
-    try {
-    const {data:sessionData}=await supabase.auth.getSession(); const token=sessionData.session?.access_token; const response=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/reschedule-booking",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`,...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{})},body:JSON.stringify({slotId:id,slotDate:rescheduleDate,startTime:newStart,endTime:newEnd})}); const result=await response.json(); const data=response.ok&&result?.success?{id:result.id}:null; const error=response.ok?null:{message:result?.error||"Reservation could not be moved"};
-    if (error||!data) {
-      alert(error?.message||"Reservation could not be moved. Refresh your bookings.");
-      return;
+  useEffect(()=>{
+    if(!rescheduleId||!courtId||!userId)return;
+    let active=true,running=false;
+    async function refresh(){
+      if(running)return;running=true;
+      try{
+        const [slots,closures]=await Promise.all([
+          supabase.rpc("berry_calendar_availability",{p_court:courtId,p_date:rescheduleDate}),
+          supabase.from("closures").select("court_id,type,start_date,end_date,day_of_week,start_time,end_time,reason")
+            .or(`type.eq.recurring_weekly,and(start_date.lte.${rescheduleDate},end_date.gte.${rescheduleDate}),and(start_date.eq.${rescheduleDate},end_date.is.null)`)
+        ]);
+        if(slots.error||closures.error||!Array.isArray(slots.data)||!Array.isArray(closures.data))throw Error("Availability unavailable");
+        if(active)setMoveAvailability({key:moveKey,status:"ready",hours:slots.data.map(r=>Number(r.start_time.slice(0,2))),closure:calendarClosure(closures.data,courtId,rescheduleDate)});
+      }catch{if(active)setMoveAvailability({key:moveKey,status:"error",hours:[],closure:null});}
+      finally{running=false;}
     }
-    await loadMyBookings();
-    await loadAvailability(selectedDate);
-    setRescheduleId(null);
-    } finally {actionLock.current=false;}
+    refresh();const timer=setInterval(refresh,10000);
+    return()=>{active=false;clearInterval(timer);};
+  },[rescheduleId,rescheduleDate,courtId,userId]);
+
+  function targetAvailable(hour,now=Date.now()){
+    return rescheduleReady&&!!maxBookingDate&&rescheduleDate>=todayStr()&&rescheduleDate<=maxBookingDate&&
+      daySlots.some(s=>s.hour===hour)&&slotIsFuture(rescheduleDate,hour,now)&&
+      !moveAvailability.hours.includes(hour)&&!moveAvailability.closure?.fullDay&&!moveAvailability.closure?.partialHours?.has(hour);
+  }
+  function actionAllowed(booking){
+    return !actionLock.current&&!actionUncertain&&!bookingActionsDisabled&&bookingHistoryState==="ready"&&bookingCanChange(booking);
+  }
+  async function refreshAfterAction(){
+    await Promise.all([loadMyBookings(),loadAvailability(selectedDate),reloadProfile(),loadBalanceHistory()]);
+    const {data,error}=await supabase.rpc("berry_my_activity_history");
+    if(!error&&Array.isArray(data))setActivityHistory(data);
+  }
+  async function performBookingAction(endpoint,body){
+    actionLock.current=true;setActionBusy(true);setActionNotice("");
+    try{
+      const {data:sessionData}=await supabase.auth.getSession();
+      if(sessionData.session?.user.id!==userId||!sessionData.session?.access_token){setActionNotice("Your session has changed. Sign in again.");return false;}
+      const response=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/"+endpoint,{
+        method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${sessionData.session.access_token}`,...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{})},
+        body:JSON.stringify(body)
+      });
+      const result=await response.json();
+      if(!response.ok||result?.success!==true)throw Error("Action not confirmed");
+      setActionNotice(endpoint==="convert-to-balance"?"Booking converted to account balance.":"Booking rescheduled.");
+      setRescheduleId(null);
+      try{await refreshAfterAction();}catch{setActionNotice("Change confirmed by the server. Refresh your account to see the updated records.");}
+      return true;
+    }catch{
+      setActionUncertain(true);setRescheduleId(null);
+      setActionNotice("The change could not be confirmed. Reload the page and check your bookings and balance before trying again.");
+      return false;
+    }finally{actionLock.current=false;setActionBusy(false);}
+  }
+  async function convertToBalance(booking){
+    if(!actionAllowed(booking))return;
+    if(!confirm(`Convert your booking on ${booking.dateLabel} · ${booking.timeLabel} to account balance? This releases the slot and credits its allocated paid amount for future bookings.`))return;
+    if(!actionAllowed(booking))return;
+    await performBookingAction("convert-to-balance",{slotId:booking.id});
+  }
+  async function rescheduleBooking(id,newStart,newEnd,newLabel){
+    const booking=bookings.find(b=>b.id===id);
+    const hour=Number(newStart.slice(0,2));
+    if(id!==rescheduleId||!actionAllowed(booking)||!targetAvailable(hour))return;
+    if(!confirm(`Move this booking to ${formatDateLabel(rescheduleDate)} · ${newLabel}? Your current slot will be given up.`))return;
+    if(!actionAllowed(booking)||!targetAvailable(hour))return;
+    await performBookingAction("reschedule-booking",{slotId:id,slotDate:rescheduleDate,startTime:newStart,endTime:newEnd});
   }
 
   if (!loggedIn) {
@@ -2934,8 +2961,10 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
       </nav>
 
       {accountSection==="bookings"&&<section className="berry-account-detail berry-bookings-panel"><div className="berry-section-title"><div><Calendar size={18}/><h2>Bookings</h2></div></div><div className="berry-booking-tabs">{[["upcoming","Upcoming"],["pending","Pending payment"],["past","Past"],["cancelled","Cancelled"]].map(([key,label])=><button key={key} className={"cf-btn cf-tab "+(myTab===key?"active":"")} onClick={()=>setMyTab(key)}>{label}</button>)}</div>
-        {myTab==="pending"&&<ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>loadAvailability(selectedDate)}/>}
-        {myTab==="upcoming"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:<div className="berry-bookings-scroll">{upcomingBookings.map(b=>{const locked=b.hoursUntil<12;return <div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price} · Paid</small></div>{!locked&&!bookingActionsDisabled&&<div><button className="cf-btn" onClick={()=>setRescheduleId(b.id)}>Reschedule</button><button className="cf-btn" onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>})}</div>)}
+        {actionNotice&&<p role="status">{actionNotice}</p>}
+        {myTab!=="pending"&&bookingHistoryState!=="ready"&&<p role="status">{bookingHistoryState==="error"?"Unable to refresh bookings. Retrying automatically.":"Loading booking history…"}</p>}
+        {myTab==="pending"&&<><ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>{loadAvailability(selectedDate);loadMyBookings();}}/><ManualPaymentHistory/></>}
+        {myTab==="upcoming"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:<div className="berry-bookings-scroll">{upcomingBookings.map(b=>{const locked=!bookingCanChange(b,clock);return <div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price} · {b.paymentStatus==="paid"?"Paid":"Payment not confirmed"}</small></div>{!locked&&!bookingActionsDisabled&&bookingHistoryState==="ready"&&<div><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>beginReschedule(b)}>Reschedule</button><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>})}</div>)}
         {(myTab==="past"||myTab==="cancelled")&&(()=>{const history=myTab==="past"?pastBookings:cancelledBookings;return history.length===0?<p className="berry-empty-small">No {myTab} bookings yet.</p>:<div className="berry-bookings-scroll">{history.map(b=><div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price}</small></div><span className={"berry-booking-status "+(b.status==="converted"?"converted":b.status==="cancelled"?"cancelled":"completed")}>{b.status==="converted"?"Converted to balance":b.status==="cancelled"?"Cancelled":"Completed"}</span></div>)}</div>})()}
         <p className="berry-account-policy">Rescheduling or converting to account balance is available up to 12 hours before your booking.</p>
       </section>}
@@ -2953,24 +2982,24 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
             <p style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx, marginBottom: 12 }}>Choose a new time</p>
 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-              <button className="cf-btn" onClick={() => setRescheduleDate(addDays(rescheduleDate, -1))} style={{ background: "none", padding: 4 }} aria-label="Previous day">
+              <button className="cf-btn" disabled={actionBusy||rescheduleDate<=todayStr()} onClick={() => setRescheduleDate(addDays(rescheduleDate, -1))} style={{ background: "none", padding: 4 }} aria-label="Previous day">
                 <ChevronLeft size={16} color={COLORS.onyx} />
               </button>
               <span style={{ fontSize: 13, fontWeight: 500, color: COLORS.onyx }}>{formatDateLabel(rescheduleDate)}</span>
-              <button className="cf-btn" onClick={() => setRescheduleDate(addDays(rescheduleDate, 1))} style={{ background: "none", padding: 4 }} aria-label="Next day">
+              <button className="cf-btn" disabled={actionBusy||!maxBookingDate||rescheduleDate>=maxBookingDate} onClick={() => setRescheduleDate(addDays(rescheduleDate, 1))} style={{ background: "none", padding: 4 }} aria-label="Next day">
                 <ChevronRight size={16} color={COLORS.onyx} />
               </button>
             </div>
 
+            {!rescheduleReady&&<p role="status">{moveAvailability.key===moveKey&&moveAvailability.status==="error"?"Unable to confirm availability. Retrying…":"Checking available times…"}</p>}
             {daySlots.map((slot) => {
-              const isBooked = rescheduleBookedHours.includes(slot.hour);
-              const isPast = rescheduleDate === todayStr() && slot.hour <= new Date().getHours();
-              const disabled = isBooked || isPast;
+              const disabled = actionBusy||actionUncertain||bookingActionsDisabled||bookingHistoryState!=="ready"||!bookingCanChange(bookings.find(b=>b.id===rescheduleId),clock)||!targetAvailable(slot.hour,clock);
               return (
-                <div
+                <button type="button"
                   key={slot.id}
-                  className="cf-slot-row"
-                  style={disabled ? { opacity: 0.45, cursor: "not-allowed" } : {}}
+                  className="cf-btn cf-slot-row"
+                  disabled={disabled}
+                  style={{width:"100%",...(disabled?{opacity:0.45,cursor:"not-allowed"}:{})}}
                   onClick={() => {
                     if (disabled) return;
                     rescheduleBooking(
@@ -2983,11 +3012,11 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
                 >
                   <span style={{ fontSize: 14 }}>{slot.label}</span>
                   <span style={{ fontSize: 12, color: COLORS.muted }}>{disabled ? "Unavailable" : "Available"}</span>
-                </div>
+                </button>
               );
             })}
 
-            <button className="cf-btn" onClick={() => setRescheduleId(null)} style={{ marginTop: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
+            <button className="cf-btn" disabled={actionBusy} onClick={() => setRescheduleId(null)} style={{ marginTop: 8, background: "none", fontSize: 13, color: COLORS.muted }}>
               Cancel
             </button>
           </div>
