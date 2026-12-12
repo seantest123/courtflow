@@ -41,3 +41,7 @@ Main App.jsx lines 712 and 2224 query booking_slots directly for availability; d
 
 ### 2026-12-12 — Task 2.1 Issue 2 financial constraints
 User approved shared database activation. Migration financial_value_constraints from commit b1b7ba8d99fd5dd5cb35dd8ade08ed2ea75a7276 applied successfully; all six CHECK constraints verified validated. Rollback-only tests rejected invalid values and accepted unchanged valid values. Existing manual amount/fee checks retained; signed ledger amounts preserved. No frontend deployment or pricing change. Full workflow testing remains for 2.7/2.8 and phase 5. User clarified original PHP300 was their chosen standard hourly rate; investigate configurable replacement in 2.6. Issue 2 constraint remediation complete; next Issue 3 overlapping booking protection. Issue 1 remains deferred to phase 6 compatibility gate.
+
+
+### 2026-12-12 — Task 2.1 Issue 3 remediation
+User approved activation with full concurrency verification deferred to mandatory tasks 2.5 and 5.4. Preflight found zero invalid slots, invalid holds or active conflicts. Migration hourly_booking_and_reciprocal_hold_guard applied successfully from commits 32274e6fa04b08813140db2479bc3a49daaccb42 and 4f0f49ac6877b9a6527f64fa877b124b0c256fa1. Both hourly constraints validated; both reciprocal triggers enabled. No frontend deployment. Prior rollback tests passed; full concurrent and end-to-end balance/reschedule verification remain outstanding. Issue 3 remediation applied; next Issue 4 status constraints audit. Issue 1 production compatibility gate unchanged.
