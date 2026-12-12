@@ -221,3 +221,7 @@ Live RPC ACL audit: quoted balance anon/authenticated denied, service_role allow
 
 ### Approved transition 2.6 → 2.7
 Owner approved advancing to 2.7 semi-automated GCash verification. Task 2.6 backend implementation verified within tested scope; final acceptance remains open. Mandatory Phase 5 QA: authenticated balance endpoint, stale quotes, walk-in and customer calendar browser tests, build verification. Rate stays locked at 300 until approved compatible production rollout. Active task 2.7: audit manual payment state transitions, proof ownership, amount matching, expiry and duplicate confirmation before changes.
+
+
+### Task 2.7 — manual payment integrity audit
+Seven existing manual records: two confirmed, two expired, three cancelled; zero confirmed amount/link mismatches, missing proof in awaiting verification, or duplicate booking links. Unique hold group, booking ID and normalized channel/reference partial index present. Only GCash enabled; Maya and bank transfer disabled. Cross-channel duplicate protection revisit before enabling additional channels. Rollback test using actual proof and review RPCs with temporary receipt metadata rejected ordinary customer approval and incorrect received amount; correct approval succeeded, repeat returned same booking ID and exactly one slot. No persistent changes. Next test duplicate reference reuse, expiry and rejection/release, proof ownership. HTTP/browser QA remains pending.
