@@ -3047,6 +3047,19 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
   );
 }
 
+function adminScheduleMetrics(court,bookings,availability,payments,closures,courtId,date,now=Date.now()){
+  const confirmed=bookings.filter(b=>b.bookings?.payment_status!=="test_void");
+  const closure=calendarClosure(closures,courtId,date);
+  const scheduled=calendarHours(court).filter(h=>court.status==="active"&&!closure?.fullDay&&!closure?.partialHours?.has(h));
+  const slots=calendarHours(court,[...confirmed,...availability]).map(h=>{
+    const booking=confirmed.find(b=>Number(b.start_time.slice(0,2))===h);
+    const held=availability.some(a=>Number(a.start_time.slice(0,2))===h);
+    const pending=held&&payments.find(p=>p.status==="awaiting_verification"&&p.court_id===courtId&&p.slot_date===date&&p.hours?.includes(h));
+    return {h,booking,pending,status:booking?"Booked":pending?"Pending review":held?"Reserved":!scheduled.includes(h)?"Closed":!slotIsFuture(date,h,now)?"Elapsed":"Available"};
+  });
+  const occupied=scheduled.filter(h=>confirmed.some(b=>Number(b.start_time.slice(0,2))===h)).length;
+  return {slots,bookings:confirmed,utilization:scheduled.length?Math.round(occupied/scheduled.length*100):null};
+}
 function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSettings,onReports}) {
   const [snapshot,setSnapshot]=useState(null);
   const [failed,setFailed]=useState(false);
@@ -3060,12 +3073,12 @@ function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSetti
         const date=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
         const [court,bookings,availability,payments,closures]=await Promise.all([
           supabaseAdmin.from("courts").select("hours_start,hours_end,status").eq("id",courtId).single(),
-          supabaseAdmin.from("booking_slots").select("id,start_time,end_time,price,bookings(guest_name,users(name))").eq("court_id",courtId).eq("slot_date",date).eq("status","booked"),
+          supabaseAdmin.from("booking_slots").select("id,start_time,end_time,price,bookings(payment_status,guest_name,users(name))").eq("court_id",courtId).eq("slot_date",date).eq("status","booked"),
           supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:date}),
           supabaseAdmin.functions.invoke("berry-review-manual-payment",{body:{action:"list"}}),
-          supabaseAdmin.from("closures").select("*").eq("court_id",courtId)
+          supabaseAdmin.from("closures").select("*").or(`court_id.eq.${courtId},court_id.is.null`)
         ]);
-        if([court,bookings,availability,payments,closures].some(r=>r.error)||payments.data?.success!==true)throw Error("Unavailable");
+        if([court,bookings,availability,payments,closures].some(r=>r.error)||!court.data||!Array.isArray(bookings.data)||!Array.isArray(availability.data)||!Array.isArray(closures.data)||payments.data?.success!==true||!Array.isArray(payments.data.payments))throw Error("Unavailable");
         if(active){setSnapshot({date,court:court.data,bookings:bookings.data||[],availability:availability.data||[],payments:payments.data.payments||[],closures:closures.data||[]});setFailed(false);}
       }catch{if(active)setFailed(true);}finally{running=false;}
     }
@@ -3076,23 +3089,14 @@ function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSetti
   const card={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,minWidth:0};
   const action={background:COLORS.pine,color:"#fff",borderRadius:8,padding:"10px 14px",fontWeight:600};
   if(!snapshot||failed)return <section style={card} role="status">{failed?"Live overview unavailable. Data will be retried automatically. Use Bookings or Payments to check records.":"Loading live operations..."}</section>;
-  const {date,court,bookings,availability,payments,closures}=snapshot;
-  const weekday=new Date(date+"T12:00:00+08:00").toLocaleDateString("en-US",{weekday:"long",timeZone:"Asia/Manila"});
-  const hours=calendarHours(court,[...bookings,...availability]);
-  const slots=hours.map(h=>{
-    const booking=bookings.find(b=>Number(b.start_time.slice(0,2))===h);
-    const pending=payments.find(p=>p.court_id===courtId&&p.slot_date===date&&p.hours?.includes(h));
-    const time=String(h).padStart(2,"0")+":00:00",next=String(h+1).padStart(2,"0")+":00:00";
-    const closed=court.status!=="active"||time<court.hours_start||next>court.hours_end||closures.some(c=>c.type==="recurring_weekly"?c.day_of_week===weekday:c.start_date<=date&&(c.end_date||c.start_date)>=date&&(c.type!=="partial_time"||!c.start_time||!c.end_time||c.start_time<next&&c.end_time>time));
-    const held=availability.some(a=>Number(a.start_time.slice(0,2))===h);
-    return {h,booking,pending,status:booking?"Booked":pending?"Pending review":held?"Reserved":closed?"Closed":new Date(date+"T"+time+"+08:00")<=new Date()?"Elapsed":"Available"};
-  });
+  const {date,court,availability,payments,closures}=snapshot;
+  const {slots,bookings,utilization}=adminScheduleMetrics(court,snapshot.bookings,availability,payments,closures,courtId,date);
   const colors={"Booked":"#477a63","Pending review":"#e8c68d","Reserved":"#d8b978","Closed":"#a0a8af","Elapsed":"#e5e7eb","Available":"#cce8d5"};
   const selected=slots.find(s=>s.h===selectedHour);
   const name=p=>customers.find(c=>c.id===p.user_id)?.name||"Customer";
   return <div style={{display:"grid",gap:16,marginBottom:24}}>
     <div className="berry-hub-heading"><div><h2 style={{margin:0,fontSize:26}}>Operations overview</h2><p style={{color:COLORS.muted,margin:"6px 0"}}>{formatDateLabel(date)} · Court 1 · Refreshes every 15 seconds</p></div><button className="cf-btn" style={action} onClick={onWalkIn}>+ Walk-in booking</button></div>
-    <div className="berry-hub-metrics">{[["Reserved court value",money(bookings.reduce((s,b)=>s+Number(b.price),0)),"Rental value, not cash received",onReports,CreditCard],["Hours reserved",bookings.length,"View today's reservations",onBookings,Calendar],["Court utilization",hours.length?Math.round(bookings.length/hours.length*100)+"%":"—","Reserved / scheduled operating hours",onBookings,Clock],["Payments to review",payments.length+(payments.length===100?"+":""),"Open verification queue",onPayments,ListChecks]].map(([label,value,description,go,Icon],i)=><button key={label} type="button" className="cf-btn berry-overview-card" onClick={()=>go(date)} style={{...card,background:i===3&&payments.length>0?"#f5e7ce":"#fff",textAlign:"left",color:COLORS.onyx,display:"grid",gap:10,cursor:"pointer"}}><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}><span style={{background:COLORS.pineLight,color:COLORS.pine,borderRadius:10,padding:10,display:"inline-flex"}}><Icon size={20}/></span><ChevronRight size={17} color={COLORS.muted}/></div><span style={{color:COLORS.muted,fontSize:13}}>{label}</span><strong style={{fontSize:28}}>{value}</strong><span style={{fontSize:12,color:COLORS.muted}}>{description}</span></button>)}</div>
+    <div className="berry-hub-metrics">{[["Reserved court value",money(bookings.reduce((s,b)=>s+Number(b.price),0)),"Rental value, not cash received",onReports,CreditCard],["Hours reserved",bookings.length,"View today's reservations",onBookings,Calendar],["Court utilization",utilization===null?"—":utilization+"%","Booked / open operating hours",onBookings,Clock],["Payments to review",payments.length+(payments.length===100?"+":""),"Open verification queue",onPayments,ListChecks]].map(([label,value,description,go,Icon],i)=><button key={label} type="button" className="cf-btn berry-overview-card" onClick={()=>go(date)} style={{...card,background:i===3&&payments.length>0?"#f5e7ce":"#fff",textAlign:"left",color:COLORS.onyx,display:"grid",gap:10,cursor:"pointer"}}><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}><span style={{background:COLORS.pineLight,color:COLORS.pine,borderRadius:10,padding:10,display:"inline-flex"}}><Icon size={20}/></span><ChevronRight size={17} color={COLORS.muted}/></div><span style={{color:COLORS.muted,fontSize:13}}>{label}</span><strong style={{fontSize:28}}>{value}</strong><span style={{fontSize:12,color:COLORS.muted}}>{description}</span></button>)}</div>
     {payments.length>0&&<div className="berry-hub-heading" style={{...card,background:"#f5e7ce"}}><div><strong>{payments.length}{payments.length===100?"+":""} payments need verification</strong><p style={{margin:"5px 0",fontSize:13}}>{money(payments.reduce((s,p)=>s+Number(p.amount),0))} in displayed queue</p></div><button className="cf-btn" style={action} onClick={onPayments}>Review payments</button></div>}
     <section style={card}><div className="berry-hub-heading"><h3 style={{margin:0}}>Live court schedule</h3><button className="cf-btn" style={action} onClick={onBookings}>View bookings</button></div><div className="berry-hub-slots">{slots.map(s=><button key={s.h} type="button" aria-pressed={selectedHour===s.h} className="cf-btn" style={{background:colors[s.status],color:s.status==="Booked"?"#fff":"#243d32",padding:"14px 6px",borderRadius:6,outline:selectedHour===s.h?"2px solid #24483d":"none"}} onClick={()=>setSelectedHour(s.h)}>{formatHourLabel(s.h)}<br/><small>{s.status}</small></button>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:12,fontSize:11}}>{Object.entries(colors).map(([label,color])=><span key={label}><span style={{display:"inline-block",width:10,height:10,background:color,marginRight:4}}/>{label}</span>)}</div>{selected&&<p role="status" style={{marginBottom:0}}>{formatHourLabel(selected.h)} – {formatHourLabel(selected.h+1)} · {selected.status}{selected.booking?" · "+(selected.booking.bookings?.guest_name||selected.booking.bookings?.users?.name||"Customer"):""}{selected.pending?" · "+name(selected.pending):""}</p>}</section>
     <div className="berry-hub-columns"><section style={card}><h3 style={{marginTop:0}}>Payment verification queue</h3>{payments.length===0?<p className="berry-help">No payments awaiting verification.</p>:payments.slice(0,5).map(p=><div key={p.id} className="berry-hub-heading" style={{padding:"12px 0",borderBottom:"1px solid "+COLORS.border}}><div><strong>{name(p)}</strong><div style={{fontSize:12,color:COLORS.muted}}>{p.payment_details?.label||"Manual payment"} · {p.slot_date}</div></div><strong>{money(p.amount)}</strong></div>)}<button className="cf-btn" style={{...action,marginTop:12}} onClick={onPayments}>Open payment queue</button></section><section style={card}><h3 style={{marginTop:0}}>Upcoming today</h3>{bookings.filter(b=>new Date(date+"T"+b.start_time+"+08:00")>new Date()).sort((a,b)=>a.start_time.localeCompare(b.start_time)).slice(0,5).map(b=><p key={b.id}>{formatHourLabel(Number(b.start_time.slice(0,2)))} · {b.bookings?.guest_name||b.bookings?.users?.name||"Customer"}</p>)}{!bookings.some(b=>new Date(date+"T"+b.start_time+"+08:00")>new Date())&&<p className="berry-help">No upcoming bookings today.</p>}</section></div>
@@ -3359,19 +3363,21 @@ function AdminView({ courtId }) {
   const [bookingFilter,setBookingFilter]=useState("all");
   const [bookingLoad,setBookingLoad]=useState("loading");
   const [bookingRefresh,setBookingRefresh]=useState(0);
+  const [bookingSnapshotDate,setBookingSnapshotDate]=useState(null);
+  const bookingSnapshotReady=bookingLoad==="ready"&&bookingSnapshotDate===bookingDate;
   const [bookingAvailability,setBookingAvailability]=useState(null);
   const [bookingCourt,setBookingCourt]=useState(null);
   const [bookingClosures,setBookingClosures]=useState([]);
   useEffect(()=>{
     if(adminTab!=="bookings"||!courtId)return;
     let active=true;
-    setBookingLoad("loading");setBookingAvailability(null);
+    setBookingLoad("loading");setBookingAvailability(null);setBookingSnapshotDate(null);
     Promise.all([
       supabaseAdmin.from("booking_slots").select("id, slot_date, start_time, end_time, price, status, bookings(payment_status, payment_method, guest_name, guest_phone, users(name, email))").eq("court_id",courtId).eq("slot_date",bookingDate).order("start_time").order("id"),
       supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:bookingDate}),
       supabaseAdmin.from("courts").select("hours_start,hours_end,status").eq("id",courtId).single(),
-      supabaseAdmin.from("closures").select("*").eq("court_id",courtId)
-    ]).then(([b,v,ct,cl])=>{if(!active)return;if(b.error||v.error||ct.error||cl.error||!ct.data){setBookingLoad("error");return;}setAllBookings(b.data||[]);setBookingAvailability(v.data||[]);setBookingCourt(ct.data);setBookingClosures(cl.data||[]);setBookingLoad("ready");}).catch(()=>{if(active)setBookingLoad("error");});
+      supabaseAdmin.from("closures").select("*").or(`court_id.eq.${courtId},court_id.is.null`)
+    ]).then(([b,v,ct,cl])=>{if(!active)return;if(b.error||v.error||ct.error||cl.error||!ct.data){setBookingLoad("error");return;}setAllBookings(b.data||[]);setBookingAvailability(v.data||[]);setBookingCourt(ct.data);setBookingClosures(cl.data||[]);setBookingSnapshotDate(bookingDate);setBookingLoad("ready");}).catch(()=>{if(active)setBookingLoad("error");});
     return()=>{active=false;};
   },[adminTab,courtId,bookingDate,bookingRefresh]);
   const [closures, setClosures] = useState([]);
@@ -3779,10 +3785,10 @@ function AdminView({ courtId }) {
             <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Bookings &amp; calendar</h2><p style={{color:COLORS.muted,margin:0}}>Manage hourly reservations by date · Philippine time</p></div><button className="cf-btn" style={{background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8}} onClick={()=>{setWalkInDate(bookingDate);setWalkInOpen(true);}}>+ Walk-in booking</button></div>
             <section style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,margin:"20px 0"}}>
               <div className="berry-hub-heading"><h3 style={{margin:0}}>Daily calendar</h3><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,-1))}>Previous</button><input aria-label="Booking date" type="date" className="cf-input" style={{width:155}} value={bookingDate} onChange={e=>{if(e.target.value)setBookingDate(e.target.value);}}/><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,1))}>Next</button><button className="cf-btn" onClick={()=>setBookingRefresh(v=>v+1)}>Refresh</button></div></div>
-              {bookingLoad==="ready"&&bookingAvailability&&bookingCourt?<><div className="berry-hub-slots">{calendarHours(bookingCourt,[...bookingAvailability,...allBookings.filter(b=>b.slot_date===bookingDate&&b.status==="booked")]).map(h=>{const booked=allBookings.some(b=>b.slot_date===bookingDate&&b.status==="booked"&&Number(b.start_time.slice(0,2))===h);const held=bookingAvailability.some(b=>Number(b.start_time.slice(0,2))===h);const time=String(h).padStart(2,"0")+":00:00",next=String(h+1).padStart(2,"0")+":00:00";const weekday=new Date(bookingDate+"T12:00:00+08:00").toLocaleDateString("en-US",{weekday:"long",timeZone:"Asia/Manila"});const closed=bookingCourt.status!=="active"||h<openingHour(bookingCourt.hours_start)||h>=Number(bookingCourt.hours_end.slice(0,2))||bookingClosures.some(c=>c.type==="recurring_weekly"?c.day_of_week===weekday:c.start_date<=bookingDate&&(c.end_date||c.start_date)>=bookingDate&&(c.type!=="partial_time"||!c.start_time||!c.end_time||c.start_time<next&&c.end_time>time));const elapsed=new Date(bookingDate+"T"+time+"+08:00")<=new Date();const status=booked?"Booked":held?"Reserved":closed?"Closed":elapsed?"Elapsed":"Available";return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:({Booked:"#477a63",Reserved:"#e8c68d",Closed:"#a0a8af",Elapsed:"#e5e7eb",Available:"#cce8d5"})[status],color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{status}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Availability is a snapshot. Refresh before booking; final validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
+              {bookingSnapshotReady&&bookingAvailability&&bookingCourt?<><div className="berry-hub-slots">{adminScheduleMetrics(bookingCourt,allBookings.filter(b=>b.slot_date===bookingDate&&b.status==="booked"),bookingAvailability,[],bookingClosures,courtId,bookingDate).slots.map(({h,status})=>{const booked=status==="Booked";return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:({Booked:"#477a63",Reserved:"#e8c68d",Closed:"#a0a8af",Elapsed:"#e5e7eb",Available:"#cce8d5"})[status],color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{status}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Availability is a snapshot. Refresh before booking; final validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
             </section>
             <div className="berry-hub-heading" style={{marginBottom:16}}><h3 style={{margin:0}}>Hourly reservations</h3><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input className="cf-input" style={{width:240,maxWidth:"100%"}} placeholder="Search name or email" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Reservation status" className="cf-input" style={{width:155}} value={bookingFilter} onChange={e=>setBookingFilter(e.target.value)}><option value="all">All statuses</option><option value="booked">Booked</option><option value="cancelled">Cancelled</option><option value="converted">Converted</option></select></div></div>
-            {bookingLoad==="ready"&&<div style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,overflowX:"auto"}}>{filteredBookings.length===0?<p>No matching reservations for this date.</p>:
+            {bookingSnapshotReady&&<div style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,overflowX:"auto"}}>{filteredBookings.length===0?<p>No matching reservations for this date.</p>:
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr style={{ textAlign: "left", color: COLORS.muted, borderBottom: `1px solid ${COLORS.border}` }}>
@@ -4009,7 +4015,10 @@ function AdminView({ courtId }) {
 
 function AdminApp() {
   const [checking, setChecking] = useState(true);
-  const [authorized, setAuthorized] = useState(false);
+  const [authorized, setAuthorized] = useState(null);
+  const adminSession=useRef({id:null,generation:0});
+  const adminActionLock=useRef(false);
+  const adminCheckRequest=useRef(0);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -4019,7 +4028,7 @@ function AdminApp() {
   async function checkAdmin() {
     const { data: authData, error: authError } = await supabaseAdmin.auth.getUser();
     const userId = authData?.user?.id;
-    if (authError || !userId) return false;
+    if (authError || !userId || authData.user.is_anonymous) return null;
 
     const { data, error: profileError } = await supabaseAdmin
       .from("users")
@@ -4027,75 +4036,72 @@ function AdminApp() {
       .eq("id", userId)
       .single();
 
-    return !profileError && data?.is_admin === true;
+    return !profileError && data?.is_admin === true ? userId : null;
   }
 
   useEffect(() => {
     supabase
       .from("courts")
       .select("id")
-      .limit(1)
+      .eq("name","Court 1")
       .single()
       .then(({ data }) => {
         if (data) setCourtId(data.id);
       });
   }, []);
 
-  useEffect(() => {
-    let active = true;
-
-    let generation = 0;
-    async function refreshAdmin() {
-      const request = ++generation;
-      try {
-        const isAdmin = await checkAdmin();
-        if (active && request === generation) setAuthorized(isAdmin);
-      } catch {
-        if (active && request === generation) setAuthorized(false);
-      } finally {
-        if (active && request === generation) setChecking(false);
-      }
-    }
-    const { data: listener } = supabaseAdmin.auth.onAuthStateChange((_event, session) => {
-      if (!session) {
-        generation++;
-        if (active) { setAuthorized(false); setChecking(false); }
-      }
-    });
-    refreshAdmin();
-    window.addEventListener("focus", refreshAdmin);
-    const timer = setInterval(refreshAdmin, 30000);
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-      window.removeEventListener("focus", refreshAdmin);
-      clearInterval(timer);
-    };
-  }, []);
-
-  async function handleAdminLogin(e) {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    const { data, error: signInError } = await supabaseAdmin.auth.signInWithPassword({ email, password });
-    if (signInError) {
-      setLoading(false);
-      setError(signInError.message);
-      return;
-    }
-    const isAdmin = await checkAdmin();
-    setLoading(false);
-    if (!isAdmin) {
-      await supabaseAdmin.auth.signOut();
-      setError("This account does not have admin access.");
-      return;
-    }
-    setAuthorized(true);
+  async function refreshAdmin(){
+    const request=++adminCheckRequest.current;
+    const identity=adminSession.current;
+    try{
+      const id=await checkAdmin();
+      if(request!==adminCheckRequest.current||adminSession.current!==identity)return;
+      setAuthorized(id&&id===identity.id?id:null);
+    }catch{if(request===adminCheckRequest.current&&adminSession.current===identity)setAuthorized(null);}
+    finally{if(request===adminCheckRequest.current&&adminSession.current===identity)setChecking(false);}
   }
-
-  async function handleAdminLogout() {
-    await supabaseAdmin.auth.signOut();
-    setAuthorized(false);
+  useEffect(()=>{
+    let active=true,timer;
+    const {data:listener}=supabaseAdmin.auth.onAuthStateChange((_event,session)=>{
+      if(!active)return;
+      const id=session?.user.id??null;
+      if(adminSession.current.id!==id){
+        adminSession.current={id,generation:adminSession.current.generation+1};
+        ++adminCheckRequest.current;setAuthorized(null);setChecking(!!id);
+      }
+      if(!id){setChecking(false);return;}
+      clearTimeout(timer);timer=setTimeout(()=>{if(active)refreshAdmin();},0);
+    });
+    const poll=setInterval(refreshAdmin,30000);
+    window.addEventListener("focus",refreshAdmin);
+    return()=>{active=false;++adminCheckRequest.current;clearTimeout(timer);clearInterval(poll);listener.subscription.unsubscribe();window.removeEventListener("focus",refreshAdmin);};
+  },[]);
+  async function handleAdminLogin(e){
+    e.preventDefault();if(adminActionLock.current)return;
+    adminActionLock.current=true;setError("");setLoading(true);
+    try{
+      const {data,error:signInError}=await supabaseAdmin.auth.signInWithPassword({email:email.trim(),password});
+      if(signInError||!data?.session)throw Error("Unable to sign in. Check your credentials.");
+      const identity=adminSession.current;
+      const id=await checkAdmin();
+      if(adminSession.current!==identity||identity.id!==data.user?.id)return;
+      if(id!==identity.id){
+        await supabaseAdmin.auth.signOut({scope:"local"});
+        setError("This account does not have admin access.");return;
+      }
+      setPassword("");setAuthorized(id);
+    }catch(e){setError(e.message||"Unable to sign in.");}
+    finally{adminActionLock.current=false;setLoading(false);setChecking(false);}
+  }
+  async function handleAdminLogout(){
+    if(adminActionLock.current)return;
+    adminActionLock.current=true;setLoading(true);setError("");
+    try{
+      const {error}=await supabaseAdmin.auth.signOut({scope:"local"});
+      if(error)throw error;
+      ++adminCheckRequest.current;setAuthorized(null);setPassword("");
+    }catch{setError("Unable to log out. Please try again.");}
+    finally{adminActionLock.current=false;setLoading(false);}
   }
 
   if (checking) {
@@ -4146,8 +4152,8 @@ function AdminApp() {
       `}</style>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "18px 32px", background:"#ffffff", borderBottom: `1px solid ${COLORS.border}` }}>
         <div style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, letterSpacing: 0.5 }}>The Berry Smash admin</div>
-        <button className="cf-btn" onClick={handleAdminLogout} style={{ background: "none", fontSize: 13, color: COLORS.muted }}>
-          Log out
+        <button className="cf-btn" disabled={loading} onClick={handleAdminLogout} style={{ background: "none", fontSize: 13, color: COLORS.muted }}>
+          {loading?"Logging out…":"Log out"}
         </button>
       </div>
       <style>{`
@@ -4185,7 +4191,7 @@ dialog::backdrop{background:#102b3599}
 .berry-hub-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:16px 0}
 @media(max-width:760px){.berry-hub-columns{grid-template-columns:1fr}}
 @media(max-width:760px){.berry-admin-shell{grid-template-columns:minmax(0,1fr)}.berry-admin-nav{display:flex;overflow-x:auto;gap:4px;padding:8px;border-right:0;border-bottom:1px solid ${COLORS.border}}.berry-admin-nav-label{display:none}.berry-admin-nav button{width:auto;flex-shrink:0}.berry-admin-main{padding:16px}.berry-admin-main table{min-width:620px}}
-`}</style><AdminView courtId={courtId} />
+`}</style>{error&&<p role="alert" style={{padding:"0 24px",color:COLORS.danger}}>{error}</p>}<AdminView key={authorized} courtId={courtId} />
     </div>
   );
 }
