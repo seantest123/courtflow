@@ -90,3 +90,7 @@ Owner approved deferral of remaining 2.2 browser authentication tests to Phase 5
 
 ### Task 2.3 — initial admin authorization audit
 Rollback tests ordinary authenticated customer denied four admin RPCs (customer action/history, walkin/multi). Manual payment review and six settings/request RPCs deny anon/authenticated execute; internal admin checks verified. Deployed edge source inspected for manual payment review, reservation review, booking mode, payment settings, QR management and feedback reply: actor derived from authenticated user and admin authorization at edge or database. No runtime HTTP tests yet. Next audit direct admin table/storage policies and frontend admin session handling; no changes applied.
+
+
+### Task 2.3 — direct access and admin session review
+Six settings table update attempts under customer role affected zero rows or were denied, rollback-only. First test had incorrect test-account column, corrected and rerun successfully. Storage buckets private except avatars; signed URL endpoint checks pending. Commit e40b9f281676fd6a3f39cbc4cce47bbddb7f099c adds admin revalidation on focus and every 30 seconds, clears access on session loss, guards stale polling responses. Source readback verified; runtime session tests pending. Next verify build and inspect signed URL authorization. No database changes or production promotion.
