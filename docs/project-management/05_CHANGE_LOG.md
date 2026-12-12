@@ -157,3 +157,7 @@ Rollback test maintenance_booking status rejects ordinary validator and permits 
 
 ### Task 2.5 exit / 2.6 entry
 Owner approved retaining simultaneous booking test as mandatory 5.4 QA; existing unique indexes and reciprocal triggers verified active, zero current booked/hold conflicts. Concurrency not certified. Active task 2.6 pricing and operating hours; owner-approved customizable hourly rate, initial 300, historical amounts preserved. Audit before changes.
+
+
+### Task 2.6 — pricing draft staged
+Audit found hardcoded 300 in both validators, both balance functions, multi walk-in, deferred test payment confirmation and customer/admin UI. Manual confirmation uses stored rental_amount. Draft per-court hourly_rate positive finite two decimals default 300, validator and balance/multi walk-in slot pricing changes staged at supabase/pending/court_hourly_rate.sql adb24d2d05c30aabe9547258b19faf03799d01a4; recovery script 453f2600c6aa93f9922a969c44dc1b1b0b8de4b3 (do not drop configured rate without backup/approval). Both verified readback. Rollback test default 900 and changed 350.50 rate total 1051.50 passed. Draft not activation-ready: verify legacy automated fee rounding compatibility, quote snapshots, rate-change authorization, all active paths and old frontend compatibility; keep rate 300 until compatible frontend production rollout. No persistent database changes. Next refine migration and test walk-in/balance/manual quote and historical amounts, then compatible UI.
