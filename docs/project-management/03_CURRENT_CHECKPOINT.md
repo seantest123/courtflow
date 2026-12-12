@@ -62,3 +62,7 @@ Verified 33 validated foreign keys, 38 recorded migrations (including four recen
 
 ### Task 2.2 — authentication frontend corrections
 Commit 744a745ab876c08895587abed475b9bbd2386211 modifies src/App.jsx: both signup paths require session and user before logged-in UI; email_verify success URL requires server RPC confirmation. Readback verified. Deployed berry-verify-email v8 inspected: hashed random token, 30min expiry, JWT validation, per-user resend delay. No backend changes. Preview deployment dpl_Gq6w69LaFpozLZ6z3oWyzmrYufSk initially BUILDING; runtime verification pending. Auth configuration and password reset/session lifecycle testing remain. Next verify preview and authentication settings; no production promotion.
+
+
+### Task 2.2 — session data guard
+Commit 2dffc22c6c24c11c1919d1d63b1d579a5c8cd65d adds session identity guard for profile and booking history requests and clears these on identity changes. Readback verified. Auth aggregate: seven accounts confirmed in Auth, all have password credentials; separate custom email verification unchanged. Auth configuration not exposed by connector. Runtime logout/account-switch and password recovery tests pending. No database change or production promotion.
