@@ -808,7 +808,7 @@ function CustomerApp() {
   useEffect(()=>{if(restrictionReady&&restriction.balance_frozen)setPayment(p=>p==="balance"?null:p);},[restrictionReady,restriction?.balance_frozen]);
   const bookingRestricted=loggedIn&&(!restrictionReady||restriction.banned||new Date(restriction.suspended_until)>new Date());
   const restrictionMessage=!restrictionReady?"Checking booking access. If this persists, refresh the page.":restriction.banned?"Your account is not permitted to make new reservations. Please contact the court for assistance.":"Your booking access is temporarily suspended until "+new Date(restriction.suspended_until).toLocaleString("en-PH",{timeZone:"Asia/Manila"})+". Please contact the court for assistance.";
-  const [profile, setProfile] = useState({ name: "", email: "", phone: "", balance: 0 });
+  const [profile, setProfile] = useState({ name: "", email: "", phone: "", balance: 0, avatar_url: null, created_at: null });
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [headerNotificationsOpen, setHeaderNotificationsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -900,14 +900,7 @@ function CustomerApp() {
   const holdActive = selected.length > 0 && step !== "confirm";
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      syncSessionIdentity(data.session?.user.id ?? null);
-      if (data.session) {
-        setLoggedIn(true);
-        setCurrentUserId(data.session.user.id);
-      }
-    });
-
+    // INITIAL_SESSION and subsequent auth events are the single identity source.
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       syncSessionIdentity(session?.user.id ?? null);
       if (session) {
@@ -927,7 +920,7 @@ function CustomerApp() {
     if (!currentUserId || identity.id !== currentUserId) return;
     const { data, error } = await supabase
       .from("users")
-      .select("name, email, phone, balance, avatar_url")
+      .select("name, email, phone, balance, avatar_url, created_at")
       .eq("id", currentUserId)
       .single();
     if (sessionIdentity.current !== identity) return;
@@ -1117,15 +1110,14 @@ function CustomerApp() {
     e.preventDefault();
     setForgotError("");
     setForgotLoading(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    setForgotLoading(false);
-    if (error) {
-      setForgotError(error.message);
-      return;
-    }
-    setForgotSent(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) { setForgotError("Unable to request a reset link. Please try again."); return; }
+      setForgotSent(true);
+    } catch { setForgotError("Unable to request a reset link. Please try again."); }
+    finally { setForgotLoading(false); }
   }
 
   async function approvedTestEmail(email) {
@@ -1149,7 +1141,8 @@ function CustomerApp() {
     e.preventDefault();
     setAuthError("");
     setAuthLoading(true);
-    if(!(await approvedTestEmail(authEmail))){setAuthLoading(false);setAuthError("This customer account is not approved for Admin View.");return;}
+    try {
+    if(!(await approvedTestEmail(authEmail))){setAuthError("This customer account is not approved for Admin View.");return;}
     if (authMode === "login") {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: authEmail,
@@ -1163,15 +1156,23 @@ function CustomerApp() {
       if(courtSettings.status==="maintenance_booking"&&(!data.user?.email_confirmed_at||!(await approvedTestEmail(data.user.email)))){
         await supabase.auth.signOut({scope:"local"});setAuthLoading(false);setAuthError("This customer account is not approved for Admin View.");return;
       }
-      const { data: profileData } = await supabase
+      const identity = sessionIdentity.current;
+      if (!data.session || !data.user || identity.id !== data.user.id) {
+        setAuthError("Sign-in session could not be confirmed. Please try again.");
+        return;
+      }
+      const { data: profileData, error: profileError } = await supabase
         .from("users")
-        .select("name, email, phone, balance")
+        .select("name, email, phone, balance, avatar_url, created_at")
         .eq("id", data.user.id)
         .single();
-      setAuthLoading(false);
-      setLoggedIn(true);
-      setCurrentUserId(data.user.id);
+      if (sessionIdentity.current !== identity) return;
       setShowLogin(false);
+      setAuthPassword("");
+      if (profileError || !profileData) {
+        setBookingError("Your profile could not be loaded. Refresh before booking.");
+        return;
+      }
       if (profileData) {
         setProfile(profileData);
         setName(profileData.name || "");
@@ -1202,10 +1203,9 @@ function CustomerApp() {
         setAuthError("Check your email for any required confirmation, then sign in.");
         return;
       }
-      setLoggedIn(true);
-      setCurrentUserId(data.user.id);
+      if (sessionIdentity.current.id !== data.user.id) return;
       setShowLogin(false);
-      setProfile({ name: authName, email: authEmail, phone: "" });
+      setAuthPassword("");
       setName(authName);
       setEmail(authEmail);
       setPhone("");
@@ -1214,6 +1214,9 @@ function CustomerApp() {
         setPanelOpen(true);
       }
     }
+    } catch {
+      setAuthError("Unable to complete authentication. Please try again.");
+    } finally { setAuthLoading(false); }
   }
 
   const PAYMONGO_TYPE = { qrph: "qrph", gcash: "gcash", maya: "paymaya" };
@@ -1253,8 +1256,9 @@ function CustomerApp() {
       return;
     }
 
-    if(!(await approvedTestEmail(memberEmail))){setMemberError("This email is not approved for Admin View.");return;}
     setMemberLoading(true);
+    try {
+    if(!(await approvedTestEmail(memberEmail))){setMemberError("This email is not approved for Admin View.");return;}
     const fullName = `${memberFirstName} ${memberLastName}`.trim();
     const { data, error } = await supabase.auth.signUp({
       email: memberEmail,
@@ -1278,13 +1282,16 @@ function CustomerApp() {
       setMemberError("Check your email for any required confirmation, then sign in.");
       return;
     }
-    setLoggedIn(true);
-    setCurrentUserId(data.user.id);
-    setProfile({ name: memberPreferredName || fullName, email: memberEmail, phone: "", avatar_url: null });
+    if (sessionIdentity.current.id !== data.user.id) return;
+    setMemberPassword("");
+    setMemberConfirmPassword("");
     setName(fullName);
     setEmail(memberEmail);
     setPhone("");
     setMemberSuccess(true);
+    } catch {
+      setMemberError("Unable to complete registration. Please try again.");
+    } finally { setMemberLoading(false); }
   }
 
   async function callFinalize(intentId) {
@@ -2078,6 +2085,7 @@ function CustomerApp() {
       {effectiveView === "account" && (
         <div className="cf-view-page">
         <AccountView
+          key={currentUserId || "guest"}
           restriction={restrictionReady?restriction:null}
           loggedIn={loggedIn}
           myTab={myTab}
@@ -2669,10 +2677,18 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   const cancelledBookings = bookings.filter((b) => b.status === "cancelled" || b.status === "converted").reverse();
 
   useEffect(() => {
+    if (!userId) return;
+    let active=true;
     loadBalanceHistory();
-    supabase.rpc("berry_my_activity_history").then(({data,error})=>{if(!error)setActivityHistory(data||[]);});
-    supabase.rpc("berry_my_email_verified").then(({data,error})=>{if(!error)setEmailVerified(data===true);});
-  }, []);
+    supabase.rpc("berry_my_activity_history").then(({data,error})=>{if(active&&!error)setActivityHistory(data||[]);}).catch(()=>{});
+    async function refreshVerification(){
+      try { const {data,error}=await supabase.rpc("berry_my_email_verified"); if(active)setEmailVerified(!error&&data===true); }
+      catch { if(active)setEmailVerified(false); }
+    }
+    refreshVerification();
+    window.addEventListener("focus",refreshVerification);
+    return()=>{active=false;window.removeEventListener("focus",refreshVerification);};
+  }, [userId]);
 
   async function loadBalanceHistory() {
     const { data, error } = await supabase
@@ -2687,7 +2703,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
   }
 
   async function sendVerification(){if(verifyBusy)return;setVerifyBusy(true);setVerifyNotice("");try{const {data:sessionData}=await supabase.auth.getSession();const token=sessionData.session?.access_token;const res=await fetch("https://uxmhsigqahdsgianqlof.supabase.co/functions/v1/berry-verify-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`}});const data=await res.json();if(!res.ok)throw Error(data?.error||"Could not send verification email.");if(data?.verified){setEmailVerified(true);setVerifyNotice("Email already verified.");}else setVerifyNotice("Verification email sent. Check your inbox.");}catch(e){setVerifyNotice(e.message||"Could not send verification email.");}finally{setVerifyBusy(false);}}
-  async function saveDisplayName(){const value=displayName.trim();if(!emailVerified||value.length<2)return;const {error}=await supabase.from("users").update({name:value}).eq("id",userId);if(error){setVerifyNotice(error.message);return;}setEditingName(false);await reloadProfile();}
+  async function saveDisplayName(){const value=displayName.trim();if(!emailVerified||value.length<2)return;const {data,error}=await supabase.from("users").update({name:value}).eq("id",userId).select("id").maybeSingle();if(error||!data){setVerifyNotice("Display name could not be saved. Check verification and try again.");return;}setEditingName(false);await reloadProfile();}
   useEffect(()=>{const p=new URLSearchParams(window.location.search);if(p.get("email_verify")==="success"){supabase.rpc("berry_my_email_verified").then(({data,error})=>{const verified=!error&&data===true;setEmailVerified(verified);setVerifyNotice(verified?"Email verified. Account features are now unlocked.":"Email verification could not be confirmed for this account. Please sign in to the correct account and try again.");});p.delete("email_verify");history.replaceState(null,"",window.location.pathname+(p.toString()?"?"+p.toString():"")+window.location.hash);}else if(p.has("email_verify")){setVerifyNotice("That verification link is invalid or expired. Request a new one.");}},[]);
 
   useEffect(() => {
@@ -2788,7 +2804,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, resched
         <div className="berry-account-profile">
           {restriction?.banned?<Avatar name={profile.name} avatarUrl={profile.avatar_url} size={76}/>:<AvatarUploader name={profile.name} avatarUrl={profile.avatar_url} userId={userId} onUploaded={reloadProfile} emailVerified={emailVerified}/>}
           <div className="berry-account-identity">
-            <div className="berry-account-name-row">{editingName ? (<div className="berry-name-edit"><input className="cf-input" value={displayName} maxLength={60} onChange={e=>setDisplayName(e.target.value)}/><button className="cf-btn" onClick={saveDisplayName}>Save</button><button className="cf-btn" onClick={()=>{setDisplayName(profile.name||"");setEditingName(false)}}>Cancel</button></div>) : (<div className="berry-account-name-display"><h1>{profile.name||"My account"}</h1>{emailVerified&&<button className="cf-btn berry-edit-name" onClick={()=>setEditingName(true)}>Edit</button>}</div>)}<ProfileRestrictionStatus restriction={restriction}/></div>
+            <div className="berry-account-name-row">{editingName ? (<div className="berry-name-edit"><input className="cf-input" value={displayName} maxLength={60} onChange={e=>setDisplayName(e.target.value)}/><button className="cf-btn" onClick={saveDisplayName}>Save</button><button className="cf-btn" onClick={()=>{setDisplayName(profile.name||"");setEditingName(false)}}>Cancel</button></div>) : (<div className="berry-account-name-display"><h1>{profile.name||"My account"}</h1>{emailVerified&&<button className="cf-btn berry-edit-name" onClick={()=>{setDisplayName(profile.name||"");setEditingName(true);}}>Edit</button>}</div>)}<ProfileRestrictionStatus restriction={restriction}/></div>
             <div className="berry-email-line"><span>✉ {profile.email}</span>{emailVerified?<strong className="berry-verified-badge">✓ Verified Email</strong>:<button className="cf-btn berry-verify-link" disabled={verifyBusy} onClick={sendVerification}>{verifyBusy?"Sending…":"Verify email"}</button>}</div>
             {verifyNotice&&<small className="berry-verify-notice">{verifyNotice}</small>}<div className="berry-member-since">👤 Member since {profile.created_at?formatJoinDate(profile.created_at):"—"}</div>
           </div>
