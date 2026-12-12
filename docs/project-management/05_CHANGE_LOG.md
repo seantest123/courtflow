@@ -33,3 +33,7 @@ Approved public availability and pricing; private booking slots own-only for cus
 
 ### 2026-12-12 — Booking privacy deployment dependency
 Main App.jsx lines 712 and 2224 query booking_slots directly for availability; development uses berry_calendar_availability. User approved deferring activation until compatible production frontend is deployed. Migration 1bdb4aeaac3f5d530225f2a9fdc71263acaf4403 remains unapplied. Mandatory phase 6 deployment gate: verify compatible frontend, apply policy, verify public availability, customer own-only and admin access, rescheduling and walk-ins; record results before turnover. Task 2.1 continues with Issue 2 financial integrity constraints; Issue 1 remains open pending deployment. No production changes.
+
+
+### 2026-12-12 — Pricing dependency (2.6 / 3.9)
+Verified both berry_validate_booking overloads calculate base as 300 times selected hours; both berry_pay_balance overloads persist 300 per slot. No dedicated hourly rate column found in public catalog. Historical rationale and other payment paths unverified. Owner confirms admin-configurable hourly pricing is core scope. Acceptance: authorized admin rate changes, server-authoritative consistent GCash/balance/walk-in pricing, historical confirmed amounts preserved, accurate revenue records, unauthorized edits blocked. Audit existing controls and all consumers in 2.6; admin UX in 3.9. No pricing changes now; active task remains 2.1 Issue 2 financial constraints.
