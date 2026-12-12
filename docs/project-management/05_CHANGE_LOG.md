@@ -277,3 +277,7 @@ Installed function source confirms booking restrictions in manual checkout, bala
 
 ### Task 2.10 backend exit / 2.11 entry
 Owner authorized independent verification and advancement. Rollback-only actual quoted checkout RPC tests passed: banned GCash and balance denied, suspended GCash denied, frozen balance denied, expired suspension with frozen balance ordinary booking eligibility allowed. Prior 2.8 restriction/admin audit tests and 2.10 ACL/source audit credited. Full positive GCash checkout with freeze, restricted reschedule/conversion runtime and authenticated browser tests remain mandatory Phase 5. Backend milestone exit within tested scope; active 2.11 maintenance modes and Admin View authorization, investigate reschedule trigger mismatch. No persistent database changes or production promotion.
+
+
+### Task 2.10 remaining database acceptance tests
+Rollback-only tests passed: frozen balance permits actual quoted GCash checkout creating awaiting_payment; banned conversion RPC rejects at restriction guard before slot validation; banned authenticated customer UPDATE of temporary paid booking slot rejects with Customer booking access restricted. No persistent changes or money transfer. Remaining gate: authenticated browser workflow testing; 2.10 remains active per owner direction.
