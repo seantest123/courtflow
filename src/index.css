@@ -568,3 +568,21 @@ button:disabled { cursor: not-allowed; }
   }
 }
 @keyframes berry-stack-depth{from{scale:1}to{scale:.91}}
+
+/* Approved booking simplification and sport-themed motion. */
+.berry-booking-panel .berry-availability-notice{margin:12px 0;font-size:13px}
+.berry-booking-panel .berry-matrix-scroll{margin-top:16px}
+.berry-court-intro{position:relative;isolation:isolate;padding:22px 18px;text-align:center;overflow:hidden}
+.berry-court-intro-copy{position:relative;display:inline-block;background:var(--brand-cream);padding:8px 20px;max-width:100%}
+.berry-intro-lines{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--brand-accent);stroke-width:1.3;opacity:.38;pointer-events:none}
+.berry-intro-lines path{vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:0}
+.berry-scroll-court{display:none;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .berry-lines-ready:not(.berry-lines-drawn) .berry-intro-lines path{stroke-dashoffset:1}
+ .berry-lines-ready.berry-lines-drawn .berry-intro-lines path{animation:berry-court-draw 1.8s ease-out both}
+ .berry-lines-ready.berry-lines-drawn .berry-intro-lines path+path{animation-delay:.2s}
+ .berry-home-stack #rentals .berry-editorial-art img{transform:translateY(var(--berry-art-shift,0px)) rotate(var(--berry-art-tilt,0deg)) scale(1.04);transform-origin:center}
+ @media(min-width:1440px) and (min-height:650px){.berry-scroll-court{display:block;position:fixed;top:50%;right:7px;width:26px;transform:translateY(-50%);z-index:8;opacity:.85}.berry-scroll-court svg{display:block;width:100%;height:auto}}
+}
+@keyframes berry-court-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(max-width:767px){.berry-court-intro{padding:16px 8px}.berry-court-intro-copy{padding:8px 12px}.berry-intro-lines{opacity:.25}}
