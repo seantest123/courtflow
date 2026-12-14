@@ -917,7 +917,14 @@ function HomeStack({children}) {
     const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame=0,sections=[],needsMeasure=true;
     const progressBall=root.querySelector(".berry-scroll-ball");
-    const introObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add("berry-lines-drawn");introObserver.unobserve(entry.target);}}, {threshold:.25}):null;
+    const lineTimers=new Map();
+    const finishLines=el=>{el.classList.add("berry-lines-complete");el.classList.remove("berry-lines-ready","berry-lines-drawn");const timer=lineTimers.get(el);if(timer!==undefined)clearTimeout(timer);lineTimers.delete(el);};
+    const introObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){
+      const el=entry.target;introObserver.unobserve(el);
+      if(motion.matches){finishLines(el);continue;}
+      el.classList.add("berry-lines-drawn");
+      lineTimers.set(el,setTimeout(()=>finishLines(el),2100));
+    }}, {threshold:.25}):null;
     const measure=()=>{
       frame=0;
       const height=document.documentElement.clientHeight;
@@ -931,9 +938,6 @@ function HomeStack({children}) {
       const rect=root.getBoundingClientRect();
       const progress=Math.max(0,Math.min(1,-rect.top/Math.max(1,root.offsetHeight-height)));
       if(progressBall)progressBall.setAttribute("transform","translate(0 "+(progress*128).toFixed(2)+")");
-      const anchor=root.querySelector('[data-scroll-anchor="rentals"]');
-      const artwork=root.querySelector("#rentals .berry-editorial-art img");
-      if(anchor&&artwork){const t=Math.max(0,Math.min(1,(height-anchor.getBoundingClientRect().top)/Math.max(1,height)));artwork.style.setProperty("--berry-art-shift",((1-t)*18).toFixed(2)+"px");artwork.style.setProperty("--berry-art-tilt",((1-t)*1.5).toFixed(2)+"deg");}
     };
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
     const scheduleMeasure=()=>{needsMeasure=true;schedule();};
@@ -942,7 +946,7 @@ function HomeStack({children}) {
       resize.disconnect();
       sections=Array.from(root.children).filter(el=>el.matches("section[id]"));
       sections.forEach(el=>resize.observe(el));
-      root.querySelectorAll(".berry-court-intro:not(.berry-lines-drawn)").forEach(el=>{if(introObserver){el.classList.add("berry-lines-ready");introObserver.observe(el);}});
+      root.querySelectorAll(".berry-court-intro:not(.berry-lines-drawn):not(.berry-lines-complete)").forEach(el=>{if(introObserver){el.classList.add("berry-lines-ready");introObserver.observe(el);}});
       scheduleMeasure();
     };
     const mutation=new MutationObserver(records=>{if(records.some(record=>record.target===root||Array.from(record.addedNodes).some(node=>node.nodeType===1&&(node.matches(".berry-court-intro")||node.querySelector(".berry-court-intro")))))sync();});
@@ -953,6 +957,7 @@ function HomeStack({children}) {
     sync();
     return()=>{
       mutation.disconnect();resize.disconnect();introObserver?.disconnect();
+      lineTimers.forEach(timer=>clearTimeout(timer));lineTimers.clear();
       window.removeEventListener("resize",scheduleMeasure);
       window.removeEventListener("scroll",schedule);
       motion.removeEventListener?.("change",scheduleMeasure);
