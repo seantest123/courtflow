@@ -1466,7 +1466,7 @@ function CustomerApp() {
     window.scrollTo(0, 0);
   }
   function scrollToMountedSection(id){
-    const el=document.getElementById(id);
+    const el=(id==="rentals"?document.querySelector('[data-scroll-anchor="rentals"]'):null)||document.getElementById(id);
     if(!el)return false;
     const navH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h"))||76;
     const targetTop=id==="home-top"?0:el.getBoundingClientRect().top+window.scrollY-navH;
@@ -2238,7 +2238,7 @@ function CustomerApp() {
       {effectiveView === "rentals" && <PaddleRentalsPage onBook={()=>scrollToSection("booking")} userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} onAccount={()=>goToView("account")} adminViewAuthorized={adminViewAuthorized} />}
 
       {effectiveView === "home" && (
-        <>
+        <div className="berry-home-stack">
           <section id="home-top" className="cf-hero">
             <div className="cf-hero-court" aria-hidden="true">
               <div className="cf-court-boundary" />
@@ -2362,6 +2362,7 @@ function CustomerApp() {
             )}
           </section>
 
+          <div className="berry-stack-anchor" data-scroll-anchor="rentals" aria-hidden="true"/>
           <PaddleRentalsPage embedded onBook={()=>scrollToSection("booking")} userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} onAccount={()=>goToView("account")} adminViewAuthorized={adminViewAuthorized} />
 
           <section id="blog" className="cf-scroll-section" style={{ paddingLeft: 32, paddingRight: 32, paddingTop: 56, paddingBottom: 56 }}>
@@ -2374,7 +2375,7 @@ function CustomerApp() {
           <footer style={{ textAlign: "center", padding: "20px 32px", fontSize: 12.5, color: COLORS.muted }}>
             © 2026 The Berry Smash • All rights reserved.
           </footer>
-        </>
+        </div>
       )}
 
       {effectiveView === "account" && (
