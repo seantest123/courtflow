@@ -3299,13 +3299,22 @@ function adminScheduleMetrics(court,bookings,availability,payments,closures,cour
   return {slots,bookings:confirmed,utilization:scheduled.length?Math.round(occupied/scheduled.length*100):null};
 }
 // Validate the full dashboard inputs before using them in metrics or calendars.
+function validateAdminAvailability(rows){
+  if(!Array.isArray(rows)||rows.some(row=>!row||typeof row.start_time!=="string"||!/^(0[0-9]|1[0-9]|2[0-2]):00(?::00)?$/.test(row.start_time)||typeof row.is_mine!=="boolean")||new Set(rows.map(row=>row.start_time.slice(0,2))).size!==rows.length)throw Error("Invalid availability response");
+  return rows;
+}
+function validateWalkInSnapshot(courtId,date,ct,slots,closures,settings){
+  const court=ct.data,months=settings.data?.advance_booking_months;
+  if(ct.error||slots.error||settings.error||!court||!validMaintenanceMode(court.status)||!validCourtHours(court.hours_start?.slice(0,5),court.hours_end?.slice(0,5))||!validWalletAmount(court.hourly_rate)||Number(court.hourly_rate)<=0||!Number.isInteger(months)||months<1||months>12)throw Error("Availability unavailable");
+  return {courtId,date,court,availability:validateAdminAvailability(slots.data),closures:completeFinancialRows(closures,false),months};
+}
 function validateAdminCalendar(court,bookingRows,availabilityRows,closureRows){
   if(!court||!validMaintenanceMode(court.status)||!validCourtHours(court.hours_start?.slice(0,5),court.hours_end?.slice(0,5)))throw Error("Invalid court schedule");
   const bookings=completeFinancialRows(bookingRows);
   const closures=completeFinancialRows(closureRows,false);
   const validTime=value=>typeof value==="string"&&/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value);
-  if(!Array.isArray(availabilityRows)||availabilityRows.some(row=>!validTime(row.start_time))||
-    bookings.some(row=>!validTime(row.start_time)||!validTime(row.end_time)||row.end_time<=row.start_time||!["booked","cancelled","converted"].includes(row.status)||!validWalletAmount(row.price)))throw Error("Invalid booking snapshot");
+  validateAdminAvailability(availabilityRows);
+  if(bookings.some(row=>!validTime(row.start_time)||!validTime(row.end_time)||row.end_time<=row.start_time||!["booked","cancelled","converted"].includes(row.status)||!validWalletAmount(row.price)))throw Error("Invalid booking snapshot");
   return {bookings,availability:availabilityRows,closures};
 }
 function validateAdminQueue(result){
@@ -3865,11 +3874,11 @@ function AdminView({ courtId }) {
         const [ct,slots,closures,settings]=await Promise.all([
           supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate").eq("id",courtId).single(),
           supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:walkInDate}),
-          supabaseAdmin.from("closures").select("*").or(`court_id.eq.${courtId},court_id.is.null`),
+          supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${courtId},court_id.is.null`),
           supabaseAdmin.from("berry_booking_settings").select("advance_booking_months").eq("id",1).single()
         ]);
-        if([ct,slots,closures,settings].some(r=>r.error)||!ct.data||!Number.isFinite(Number(ct.data.hourly_rate))||Number(ct.data.hourly_rate)<=0||!Array.isArray(slots.data)||!Array.isArray(closures.data)||!Number.isInteger(settings.data?.advance_booking_months))throw Error("Availability unavailable");
-        if(active){setWalkSnapshot({courtId,date:walkInDate,court:ct.data,availability:slots.data,closures:closures.data,months:settings.data.advance_booking_months});setWalkLoad("ready");setWalkClock(Date.now());}
+        const snapshot=validateWalkInSnapshot(courtId,walkInDate,ct,slots,closures,settings);
+        if(active){setWalkSnapshot(snapshot);setWalkLoad("ready");setWalkClock(Date.now());}
       }catch{if(active){setWalkLoad("error");setWalkCashReceived(false);}}
       finally{running=false;}
     }
