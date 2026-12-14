@@ -537,3 +537,7 @@ Owner selected Option 4 and authorized implementation. App.jsx commit bdbe83d454
 
 ### 2026-12-15 — Option 4 notification width refinement
 Owner screenshot showed excessive sage strip width. CSS-only commit 8cf6995359eb04187db4d81e8e83ba8bd168c8d9 caps strip at 560px while retaining responsive 100% width below cap. Source readback verified; visual acceptance pending. No other layout, functionality, DB or production changes.
+
+
+### 2026-12-15 — Customer hero title refinement
+Owner approved source-only title change to Paddles. Commit 365caae450ff625a2819717a5651a05d81739d88 changes both customer hero heading variants only; readback verified. Navigation, notification width, artwork and behavior retained. Preview visual acceptance pending; no database or production changes.
