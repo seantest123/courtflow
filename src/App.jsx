@@ -915,17 +915,19 @@ function HomeStack({children}) {
     const root=stackRef.current;
     if(!root||typeof ResizeObserver==="undefined")return;
     const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame=0,sections=[];
+    let frame=0,sections=[],needsMeasure=true;
     const progressBall=root.querySelector(".berry-scroll-ball");
     const introObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add("berry-lines-drawn");introObserver.unobserve(entry.target);}}, {threshold:.25}):null;
     const measure=()=>{
       frame=0;
-      const nav=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h"))||76;
       const height=document.documentElement.clientHeight;
-      for(const section of sections){
-        const top=Math.min(nav,height-section.offsetHeight);
-        section.style.setProperty("--berry-stack-top",top+"px");
+      if(needsMeasure){
+        needsMeasure=false;
+        const nav=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h"))||76;
+        const offsets=sections.map(section=>Math.min(nav,height-section.offsetHeight));
+        sections.forEach((section,i)=>section.style.setProperty("--berry-stack-top",offsets[i]+"px"));
       }
+      if(motion.matches)return;
       const rect=root.getBoundingClientRect();
       const progress=Math.max(0,Math.min(1,-rect.top/Math.max(1,root.offsetHeight-height)));
       if(progressBall)progressBall.setAttribute("transform","translate(0 "+(progress*128).toFixed(2)+")");
@@ -934,25 +936,26 @@ function HomeStack({children}) {
       if(anchor&&artwork){const t=Math.max(0,Math.min(1,(height-anchor.getBoundingClientRect().top)/Math.max(1,height)));artwork.style.setProperty("--berry-art-shift",((1-t)*18).toFixed(2)+"px");artwork.style.setProperty("--berry-art-tilt",((1-t)*1.5).toFixed(2)+"deg");}
     };
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
-    const resize=new ResizeObserver(schedule);
+    const scheduleMeasure=()=>{needsMeasure=true;schedule();};
+    const resize=new ResizeObserver(scheduleMeasure);
     const sync=()=>{
       resize.disconnect();
       sections=Array.from(root.children).filter(el=>el.matches("section[id]"));
       sections.forEach(el=>resize.observe(el));
       root.querySelectorAll(".berry-court-intro:not(.berry-lines-drawn)").forEach(el=>{if(introObserver){el.classList.add("berry-lines-ready");introObserver.observe(el);}});
-      schedule();
+      scheduleMeasure();
     };
-    const mutation=new MutationObserver(sync);
+    const mutation=new MutationObserver(records=>{if(records.some(record=>record.target===root||Array.from(record.addedNodes).some(node=>node.nodeType===1&&(node.matches(".berry-court-intro")||node.querySelector(".berry-court-intro")))))sync();});
     mutation.observe(root,{childList:true,subtree:true});
-    window.addEventListener("resize",schedule);
+    window.addEventListener("resize",scheduleMeasure);
     window.addEventListener("scroll",schedule,{passive:true});
-    motion.addEventListener?.("change",schedule);
+    motion.addEventListener?.("change",scheduleMeasure);
     sync();
     return()=>{
       mutation.disconnect();resize.disconnect();introObserver?.disconnect();
-      window.removeEventListener("resize",schedule);
+      window.removeEventListener("resize",scheduleMeasure);
       window.removeEventListener("scroll",schedule);
-      motion.removeEventListener?.("change",schedule);
+      motion.removeEventListener?.("change",scheduleMeasure);
       if(frame)cancelAnimationFrame(frame);
       sections.forEach(el=>el.style.removeProperty("--berry-stack-top"));
     };
