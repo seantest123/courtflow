@@ -897,7 +897,7 @@ function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized,
   const [paddles,setPaddles]=useState([]);
   useEffect(()=>{let active=true;(async()=>{const {data:s}=await supabase.from("berry_paddle_rental_settings").select("*").eq("id",1).single();if(!active)return;setSettings(s||{public_enabled:false});if(s?.public_enabled){const {data}=await supabase.from("berry_paddles").select("*").eq("active",true).order("sort_order").order("name");if(active)setPaddles(data||[]);}})();return()=>{active=false};},[]);
   const Container=embedded?"section":"main";
-  if(!settings||!settings.public_enabled)return <Container className="berry-rental-editorial">
+  if(!settings||!settings.public_enabled)return <Container id={embedded?"rentals":undefined} className="berry-rental-editorial">
     <section className="berry-editorial-copy">
       <span className="berry-editorial-kicker" style={{background:"transparent",padding:0,display:"inline-flex",alignItems:"center",gap:"clamp(14px,2vw,32px)"}}><span>THE BERRY SMASH</span><span aria-hidden="true" style={{fontSize:"20px",lineHeight:1}}>•</span><span>EQUIPMENTS</span></span>
       <h1>Paddle Rentals</h1>
@@ -906,7 +906,7 @@ function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized,
     </section>
     <figure className="berry-editorial-art"><img src="/paddle-rentals-editorial-hd.webp" alt="Sage and cream pickleball paddles with a pickleball"/></figure>
   </Container>;
-  return <Container className="berry-rentals-live"><header><span className="berry-rentals-kicker">THE BERRY SMASH · EQUIPMENT</span><h1>Paddle Rentals</h1><p>Choose a game-ready paddle and add it to an eligible court booking.</p></header><div className="berry-rental-live-grid"><section><div className="berry-rental-filter"><strong>Available paddles</strong><span>{paddles.length} prepared</span></div><div className="berry-paddle-grid">{paddles.map(p=><article key={p.id} className="berry-paddle-card">{p.image_url?<img src={p.image_url} alt={p.name}/>:<div className="berry-paddle-placeholder">Add product photo</div>}<div className="berry-paddle-card-body"><small>{p.brand||"The Berry Smash"}</small><h2>{p.name}</h2><p>{p.description||"Game-ready rental paddle."}</p><div className="berry-paddle-tags">{(p.play_style||[]).map(t=><span key={t}>{t}</span>)}</div><strong>₱{Number(p.price).toFixed(0)} / {p.pricing_unit}</strong><div className="berry-paddle-stock">{p.quantity} available</div><button className="cf-btn" disabled>+ Add to Booking</button></div></article>)}</div></section><aside className="berry-rental-summary"><h2>Rental summary</h2><p>Select your court schedule first. Paddle checkout will appear here when rental add-ons are enabled.</p><button className="cf-btn" onClick={onBook}>Book a Court</button></aside></div></Container>;
+  return <Container id={embedded?"rentals":undefined} className="berry-rentals-live"><header><span className="berry-rentals-kicker">THE BERRY SMASH · EQUIPMENT</span><h1>Paddle Rentals</h1><p>Choose a game-ready paddle and add it to an eligible court booking.</p></header><div className="berry-rental-live-grid"><section><div className="berry-rental-filter"><strong>Available paddles</strong><span>{paddles.length} prepared</span></div><div className="berry-paddle-grid">{paddles.map(p=><article key={p.id} className="berry-paddle-card">{p.image_url?<img src={p.image_url} alt={p.name}/>:<div className="berry-paddle-placeholder">Add product photo</div>}<div className="berry-paddle-card-body"><small>{p.brand||"The Berry Smash"}</small><h2>{p.name}</h2><p>{p.description||"Game-ready rental paddle."}</p><div className="berry-paddle-tags">{(p.play_style||[]).map(t=><span key={t}>{t}</span>)}</div><strong>₱{Number(p.price).toFixed(0)} / {p.pricing_unit}</strong><div className="berry-paddle-stock">{p.quantity} available</div><button className="cf-btn" disabled>+ Add to Booking</button></div></article>)}</div></section><aside className="berry-rental-summary"><h2>Rental summary</h2><p>Select your court schedule first. Paddle checkout will appear here when rental add-ons are enabled.</p><button className="cf-btn" onClick={onBook}>Book a Court</button></aside></div></Container>;
 }
 
 function CustomerApp() {
@@ -2154,7 +2154,7 @@ function CustomerApp() {
           {!bookingLocked && <button className="cf-btn berry-mobile-book" onClick={()=>{setMobileNavOpen(false);scrollToSection("booking");}}>Book now</button>}
           <button className="cf-btn berry-mobile-toggle" ref={mobileMenuToggle} aria-label={mobileNavOpen?"Close menu":"Open menu"} aria-expanded={mobileNavOpen} aria-controls="berry-mobile-menu" onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">{mobileNavOpen?<path d="M6 6l12 12M18 6L6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
           {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu">
-            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddles","rentals"],["Blog","blog"],...(!loggedIn?[["Membership","membership"]]:[])].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);id==="rentals"?goToView("rentals"):scrollToSection(id);}}>{label}</button>)}</>}
+            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddles","rentals"],["Blog","blog"],...(!loggedIn?[["Membership","membership"]]:[])].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);scrollToSection(id);}}>{label}</button>)}</>}
             <div className="berry-mobile-account">
             {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" disabled={logoutBusy} onClick={handleCustomerLogout}>{logoutBusy?"Logging out…":"Log out"}</button><div>Balance: {walletBalanceLabel(profile.balance,balanceReady)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
             {logoutError&&<p role="alert" style={{fontSize:12,color:COLORS.danger}}>{logoutError}</p>}
@@ -2173,7 +2173,7 @@ function CustomerApp() {
                   Court booking
                 </button>
               )}
-              <button className="cf-btn cf-nav-link" onClick={() => goToView("rentals")} style={{ color: effectiveView==="rentals"?COLORS.onyx:COLORS.muted }}>
+              <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("rentals")} style={{ color: effectiveView==="rentals"?COLORS.onyx:COLORS.muted }}>
                 Paddles
               </button>
               <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("blog")} style={{ color: COLORS.muted }}>
