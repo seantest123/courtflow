@@ -485,3 +485,33 @@ button:disabled { cursor: not-allowed; }
 .berry-rental-workspace .berry-rental-catalog-only{grid-template-columns:minmax(0,1fr)}
 .berry-rental-email-settings .berry-rental-email-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;min-width:0}
 @media(max-width:1050px){.berry-rental-email-settings .berry-rental-email-grid{grid-template-columns:minmax(0,1fr)}}
+/* Approved Sample #2 — admin product gallery; preserve existing shell and modal. */
+.berry-rental-admin .berry-rental-about{border:1px solid #e9dedc;background:#fff8f7;border-radius:12px;box-shadow:0 2px 7px #43382c08;overflow:hidden}
+.berry-rental-admin .berry-rental-about summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;cursor:pointer;font-weight:650;color:var(--brand-ink);font-size:13px}
+.berry-rental-admin .berry-rental-about summary::-webkit-details-marker{display:none}
+.berry-rental-about-label{display:flex;align-items:center;gap:9px}.berry-rental-about-label>span{font-size:19px;color:var(--palette-berry)}.berry-rental-about[open] summary>svg{transform:rotate(180deg)}
+.berry-rental-about>div{padding:0 18px 12px}.berry-rental-about p{font-size:12px;color:var(--brand-muted);margin:0;line-height:1.5}
+.berry-rental-admin .berry-rental-gallery-section{background:#fffafa;border:1px solid #e9dedc;padding:22px}
+.berry-rental-admin .berry-rental-gallery-section .berry-rental-catalog-head{align-items:center;margin-bottom:18px}
+.berry-rental-gallery-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.berry-rental-gallery-filters,.berry-rental-gallery-publish{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.berry-rental-gallery-filters{flex:1;min-width:0}.berry-rental-search{display:flex;align-items:center;gap:8px;border:1px solid #ddd4d4;border-radius:9px;padding:0 12px;background:var(--brand-surface);width: min(100%,300px);box-sizing:border-box;color:var(--brand-muted)}
+.berry-rental-search svg{flex:none}.berry-rental-search input.cf-input{border:0!important;box-shadow:none!important;outline:0;background:transparent;min-width:0;width:100%;height:42px;padding:0;font-size:13px}.berry-rental-search:focus-within{outline:2px solid var(--palette-berry);outline-offset:2px}
+.berry-rental-gallery-filters select.cf-input{width:auto;min-width:130px;min-height:42px;border-radius:9px;background:var(--brand-surface)}
+.berry-admin-main .berry-rental-admin button.berry-rental-icon-action.cf-btn{width:42px;min-height:42px;padding:0!important;border-radius:9px}
+.berry-rental-gallery-publish .berry-rental-state{font-weight:600}
+.berry-rental-admin .berry-rental-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.berry-rental-admin .berry-rental-gallery-card{min-width:0;display:flex;flex-direction:column;border:1px solid #eadfdd;background:#fffdfc;border-radius:16px;padding:4px;box-shadow:0 3px 8px #43382c0b;overflow:hidden}
+.berry-rental-gallery-photo{position:relative;isolation:isolate;aspect-ratio:2.15/1;border-radius:12px;overflow:hidden;background:#f2e9e3}
+.berry-rental-gallery-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.berry-rental-gallery-placeholder{display:grid;place-items:center;width:100%;height:100%;font-size:13px;color:var(--brand-muted);background:linear-gradient(125deg,#f1ece5,#f8eeeb)}
+.berry-rental-gallery-photo .berry-rental-state{position:absolute;top:10px;left:10px;background:#fffdf8;font-weight:600;color:var(--brand-muted);box-shadow:0 1px 3px #0000000a}
+.berry-rental-gallery-photo .berry-rental-state.is-active{color:#34603d;background:#f4f7e9}
+.berry-rental-gallery-body{display:flex;flex-direction:column;flex:1;gap:7px;padding:14px 14px 10px;min-width:0;overflow-wrap:anywhere}
+.berry-admin-main .berry-rental-gallery-card h4{font-family:var(--font-display);font-size:21px;font-weight:650;line-height:1.15;color:var(--brand-ink);margin:0}
+.berry-rental-gallery-body>p{font-size:13px;line-height:1.45;color:var(--brand-text);margin:0}.berry-rental-gallery-body>small{font-size:11px;color:var(--brand-muted);margin-bottom:9px}
+.berry-rental-gallery-bottom{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin-top:auto;padding-top:9px}
+.berry-rental-gallery-price{color:var(--palette-berry);font-size:18px}.berry-rental-gallery-price small{font-size:12px;font-weight:600}
+.berry-admin-main .berry-rental-admin button.berry-rental-gallery-edit.cf-btn{background:#fae7eb!important;color:var(--palette-berry)!important;border:1px solid #f0d5db!important;padding:8px 11px!important;border-radius:9px;min-height:36px;gap:6px}
+@media(max-width:1250px){.berry-rental-admin .berry-rental-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.berry-rental-admin .berry-rental-gallery{grid-template-columns:minmax(0,1fr)}.berry-rental-admin .berry-rental-gallery-section{padding:14px}.berry-rental-gallery-filters,.berry-rental-gallery-publish{width:100%}.berry-rental-search{flex:1;min-width:140px}.berry-rental-gallery-photo{aspect-ratio:1.9/1}}

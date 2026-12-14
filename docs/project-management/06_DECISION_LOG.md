@@ -291,3 +291,6 @@ Owner selected Option 4 for Paddle Rentals admin, keep current sidebar. Adapt on
 
 ### 2026-12-14 — Interim email announcement location
 Move existing paddle subscribers and launch announcement to Settings, not a new sidebar tab yet. Keep Paddle Rentals exclusively rental management. BL-008 full Email Campaigns remains future scope. Engineering adaptation: rental-only real total/active/hidden counts replace email metrics; full-width table. Preserve one-time launch gate and existing data; no email sent.
+
+### 2026-12-14 — Product gallery approval
+Owner preferred Sample #2 and requested modal edit. Preserve current sidebar, actual catalog and existing modal; compact informational controls. No new delete action or list-mode switch. Do not import illustrative sample products/prices or modify email campaign scope.

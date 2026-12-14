@@ -489,3 +489,6 @@ Fix shared CSS class collision and restore reference layout/typography/berry acc
 
 ### 2026-12-14 — Separate rentals from email controls
 Owner-authorized UI relocation to Settings > Email announcements. Rentals dedicated to catalog; real rental counts only, full-width table. Existing launch readback refresh and fail-closed gating preserved. Source scope checked, build and visual acceptance pending. No database or production changes.
+
+### 2026-12-14 — Owner-approved rental gallery Sample #2
+Admin-only card gallery, local search/status filter, compact publication controls, collapsed rental explanation; existing edit/add popup preserved byte-for-byte. No delete/other write features. Build and visual verification pending.
