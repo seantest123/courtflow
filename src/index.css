@@ -515,3 +515,11 @@ button:disabled { cursor: not-allowed; }
 .berry-admin-main .berry-rental-admin button.berry-rental-gallery-edit.cf-btn{background:#fae7eb!important;color:var(--palette-berry)!important;border:1px solid #f0d5db!important;padding:8px 11px!important;border-radius:9px;min-height:36px;gap:6px}
 @media(max-width:1250px){.berry-rental-admin .berry-rental-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.berry-rental-admin .berry-rental-gallery{grid-template-columns:minmax(0,1fr)}.berry-rental-admin .berry-rental-gallery-section{padding:14px}.berry-rental-gallery-filters,.berry-rental-gallery-publish{width:100%}.berry-rental-search{flex:1;min-width:140px}.berry-rental-gallery-photo{aspect-ratio:1.9/1}}
+/* Owner-approved card visibility switch, alongside the existing Edit action. */
+.berry-rental-gallery-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.berry-rental-admin button.berry-rental-visibility{display:inline-flex;align-items:center;gap:6px;padding:5px 0;border:0;background:none;color:var(--brand-ink);font:600 12px var(--font-body);min-height:36px;cursor:pointer}
+.berry-rental-visibility-track{display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;width:38px;height:22px;border-radius:999px;padding:3px;background:#b9b9b9;transition:background .15s}
+.berry-rental-visibility-track>span{width:16px;height:16px;background:#fff;border-radius:50%;box-shadow:0 1px 2px #0002}
+.berry-rental-visibility[aria-checked="true"] .berry-rental-visibility-track{background:var(--palette-deep-sage);justify-content:flex-end}
+.berry-rental-visibility:focus-visible{outline:2px solid var(--palette-berry);outline-offset:3px;border-radius:6px}
+.berry-rental-visibility:disabled{cursor:not-allowed;opacity:.5}

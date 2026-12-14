@@ -294,3 +294,6 @@ Move existing paddle subscribers and launch announcement to Settings, not a new 
 
 ### 2026-12-14 — Product gallery approval
 Owner preferred Sample #2 and requested modal edit. Preserve current sidebar, actual catalog and existing modal; compact informational controls. No new delete action or list-mode switch. Do not import illustrative sample products/prices or modify email campaign scope.
+
+### 2026-12-15 — Direct per-item visibility toggle approved
+Owner approved Active/Hidden switch next to Edit. Independent of global catalog publication; no checkout enablement, deletion or added scope. Use existing RLS and fail-closed response handling.

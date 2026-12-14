@@ -492,3 +492,6 @@ Owner-authorized UI relocation to Settings > Email announcements. Rentals dedica
 
 ### 2026-12-14 — Owner-approved rental gallery Sample #2
 Admin-only card gallery, local search/status filter, compact publication controls, collapsed rental explanation; existing edit/add popup preserved byte-for-byte. No delete/other write features. Build and visual verification pending.
+
+### 2026-12-15 — Direct rental visibility switch
+Scoped PaddleRentalAdmin card control and styling, conditional single-row active update and confirmed readback. Existing Edit popup retained. No unrelated changes, DB migration or production release.
