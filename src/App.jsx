@@ -916,6 +916,8 @@ function HomeStack({children}) {
     if(!root||typeof ResizeObserver==="undefined")return;
     const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame=0,sections=[];
+    const progressBall=root.querySelector(".berry-scroll-ball");
+    const introObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add("berry-lines-drawn");introObserver.unobserve(entry.target);}}, {threshold:.25}):null;
     const measure=()=>{
       frame=0;
       const nav=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h"))||76;
@@ -924,6 +926,12 @@ function HomeStack({children}) {
         const top=Math.min(nav,height-section.offsetHeight);
         section.style.setProperty("--berry-stack-top",top+"px");
       }
+      const rect=root.getBoundingClientRect();
+      const progress=Math.max(0,Math.min(1,-rect.top/Math.max(1,root.offsetHeight-height)));
+      if(progressBall)progressBall.setAttribute("transform","translate(0 "+(progress*128).toFixed(2)+")");
+      const anchor=root.querySelector('[data-scroll-anchor="rentals"]');
+      const artwork=root.querySelector("#rentals .berry-editorial-art img");
+      if(anchor&&artwork){const t=Math.max(0,Math.min(1,(height-anchor.getBoundingClientRect().top)/Math.max(1,height)));artwork.style.setProperty("--berry-art-shift",((1-t)*18).toFixed(2)+"px");artwork.style.setProperty("--berry-art-tilt",((1-t)*1.5).toFixed(2)+"deg");}
     };
     const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
     const resize=new ResizeObserver(schedule);
@@ -931,22 +939,25 @@ function HomeStack({children}) {
       resize.disconnect();
       sections=Array.from(root.children).filter(el=>el.matches("section[id]"));
       sections.forEach(el=>resize.observe(el));
+      root.querySelectorAll(".berry-court-intro:not(.berry-lines-drawn)").forEach(el=>{if(introObserver){el.classList.add("berry-lines-ready");introObserver.observe(el);}});
       schedule();
     };
     const mutation=new MutationObserver(sync);
-    mutation.observe(root,{childList:true});
+    mutation.observe(root,{childList:true,subtree:true});
     window.addEventListener("resize",schedule);
+    window.addEventListener("scroll",schedule,{passive:true});
     motion.addEventListener?.("change",schedule);
     sync();
     return()=>{
-      mutation.disconnect();resize.disconnect();
+      mutation.disconnect();resize.disconnect();introObserver?.disconnect();
       window.removeEventListener("resize",schedule);
+      window.removeEventListener("scroll",schedule);
       motion.removeEventListener?.("change",schedule);
       if(frame)cancelAnimationFrame(frame);
       sections.forEach(el=>el.style.removeProperty("--berry-stack-top"));
     };
   },[]);
-  return <div className="berry-home-stack" ref={stackRef}>{children}</div>;
+  return <div className="berry-home-stack" ref={stackRef}>{children}<div className="berry-scroll-court" aria-hidden="true"><svg viewBox="0 0 32 160" focusable="false"><rect x="3" y="3" width="26" height="154" rx="3" fill="var(--brand-secondary)" stroke="var(--brand-accent)"/><path d="M3 80H29M3 54H29M3 106H29M16 3V54M16 106V157" fill="none" stroke="var(--brand-accent)" strokeWidth=".8"/><g className="berry-scroll-ball"><circle cx="16" cy="16" r="5" fill="var(--brand-primary)"/><path d="M14 14h.1M18 16h.1M15 18h.1" stroke="white" strokeWidth="1.2" strokeLinecap="round"/></g></svg></div></div>;
 }
 
 function CustomerApp() {
@@ -2875,7 +2886,7 @@ function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selec
   return (
     <div>
     <section className="berry-booking">
-    <header className="berry-booking-heading"><span>THE BERRY SMASH / RESERVATIONS</span><h2>Make time for play.</h2><p>Choose your date and reserve up to three hourly slots.</p></header>
+    <header className="berry-booking-heading berry-court-intro"><svg className="berry-intro-lines" viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M8 8H592V152H8Z"/><path pathLength="1" d="M300 8V152M210 8V152M390 8V152M8 80H210M390 80H592"/></svg><div className="berry-court-intro-copy"><span className="berry-kicker">THE BERRY SMASH / RESERVATIONS</span><h2>Make time for play.</h2><p>Choose your date and reserve up to three hourly slots.</p></div></header>
     <div className="berry-booking-layout"><div className="berry-booking-panel">
     <h3>Choose your date</h3>
       <div className="cf-card berry-date-control" style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#fff", border: `1px solid ${COLORS.border}`, padding: "10px 14px", marginBottom: 4 }}>
@@ -2947,8 +2958,7 @@ function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selec
         )}
       </div>
 
-      <p style={{fontSize:12,color:COLORS.muted,marginBottom:8}}>{maxBookingDate?`Book up to ${formatJoinDate(maxBookingDate+"T00:00:00")}`:"Booking window unavailable. Please refresh."}</p>
-      <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 12 }}>{formatHourLabel(startHour)} – {formatHourLabel(endHour)} | ₱{Number(courtSettings.hourly_rate ?? 300).toFixed(2)}/hour</p>
+      {!maxBookingDate&&<p role="status" style={{fontSize:12,color:COLORS.muted,marginBottom:8}}>Booking window unavailable. Please refresh.</p>}
 
       {dayClosure?.fullDay ? <div role="status" style={{padding:"70px 20px",textAlign:"center"}}><Calendar size={36} color={COLORS.muted}/><h2 style={{fontFamily:"var(--font-display)",fontSize:26,color:COLORS.onyx,margin:"18px 0 10px"}}>{closureTitle}</h2><p style={{color:COLORS.muted}}>Court 1 is unavailable on this date. Please choose another date.</p><button className="cf-btn" style={{background:COLORS.onyx,color:"#fff",padding:"12px 20px",borderRadius:8,marginTop:20}} onClick={()=>{setCalendarViewDate(selectedDate);setShowMonth(true);}}>Choose another date</button></div> : <>
       {dayClosure && <div role="status" style={{padding:16,background:"#f0f3f2",borderRadius:10,marginBottom:16}}><strong>Scheduled court activity</strong><p style={{color:COLORS.muted,margin:"6px 0 0"}}>{dayClosure.reason} · Other available hours can still be booked.</p></div>}
@@ -2958,7 +2968,7 @@ function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selec
         </div>
       )}
 
-      <div className="berry-court-heading"><div><h3>Court availability</h3>{!bookingRestricted&&<p>{availabilityReady?"Select an available hourly slot.":availabilityFailed?"Unable to confirm availability. Retrying automatically.":"Checking availability…"}</p>}</div></div>
+      {!bookingRestricted&&!availabilityReady&&<p role="status" className="berry-availability-notice">{availabilityFailed?"Unable to confirm availability. Retrying automatically.":"Checking availability…"}</p>}
       {bookingRestricted&&<div role="status" style={{display:"flex",alignItems:"center",justifyContent:"center",gap:12,padding:"20px 16px",margin:"16px 0 20px",borderRadius:10,background:"#f0f3f2",color:COLORS.onyx,textAlign:"center"}}><Lock size={17}/><div><strong style={{fontSize:14}}>{restrictionLabel}</strong><div style={{fontSize:12,marginTop:6,color:COLORS.muted}}>View your account for details.</div></div></div>}
       <div className="berry-matrix-scroll" style={bookingRestricted?{filter:"grayscale(1)",opacity:0.55}:undefined} tabIndex={0} aria-label="Court availability timetable">
         <table className="berry-matrix">
