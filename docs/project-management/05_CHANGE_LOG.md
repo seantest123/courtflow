@@ -495,3 +495,7 @@ Admin-only card gallery, local search/status filter, compact publication control
 
 ### 2026-12-15 — Direct rental visibility switch
 Scoped PaddleRentalAdmin card control and styling, conditional single-row active update and confirmed readback. Existing Edit popup retained. No unrelated changes, DB migration or production release.
+
+
+### 2026-12-15 — Homepage Paddle Rentals placement (BL-005 / 4.2)
+Owner approved placement after court booking and before Blog, with no duplicate Coming Soon label outside existing design. Reused existing PaddleRentalsPage with semantic embedded section, preserving standalone page, artwork, internal heading, subscription and catalog logic. Source commit a5eadd94f7b7bce04d36b1d17589451e4e5d056f; readback verified. Preview build and visual/mobile acceptance pending; no database changes or production promotion. Next verify preview and owner acceptance before remaining visual items.
