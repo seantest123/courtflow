@@ -878,13 +878,17 @@ function PaddleLaunchSubscription({userId,onLogin,onAccount}) {
       if(mounted.current&&actual&&actual.subscribed!==desired)setState(prev=>({...prev,error:"Subscription change could not be confirmed. Review your current status before retrying."}));
     }finally{lock.current=false;if(mounted.current)setBusy(false);}
   }
-  return <div className="berry-launch-subscription" aria-live="polite"><div className="berry-editorial-notify-heading"><Bell size={22} aria-hidden="true"/><strong>Get notified when we launch!</strong></div><div className="berry-editorial-notify-actions">
-    {!userId?<><p>Get an email when paddle rentals launch.</p><button type="button" className="cf-btn" onClick={onLogin}>Log in to get notified</button></>:
-      state.owner!==userId||!state.ready?<><p>{state.owner===userId&&state.error?state.error:"Checking notification status…"}</p>{state.error&&<button type="button" className="cf-btn" disabled={busy} onClick={refreshSubscription}>Refresh notification status</button>}</>:
-      state.subscribed?<><p>You're on the list!</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>Unsubscribe</button></>:
-      !state.verified?<><p>Verify your email to get launch updates.</p><button type="button" className="cf-btn" onClick={onAccount}>Verify email</button></>:
-      <><p>Get a one-time email when paddle rentals launch.</p><button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>{busy?"Saving…":"Notify me"}</button></>}
-    {userId&&state.ready&&state.error&&<p role="alert">{state.error}</p>}</div>
+  const pending=state.owner!==userId||!state.ready;
+  return <div className="berry-launch-subscription" aria-live="polite">
+    <div className="berry-editorial-notify-strip"><Bell size={22} aria-hidden="true"/><div className="berry-editorial-notify-copy"><strong>Get notified when we launch!</strong><p>{!userId?"Get an email when paddles launch.":pending?(state.owner===userId&&state.error?state.error:"Checking notification status…"):state.subscribed?"You're on the list!":!state.verified?"Verify your email to get launch updates.":"Get a one-time email when paddles launch."}</p></div></div>
+    <div className="berry-editorial-notify-actions">
+      {!userId?<button type="button" className="cf-btn" onClick={onLogin}>Log in to get notified <span aria-hidden="true">→</span></button>:
+        pending?(state.error&&<button type="button" className="cf-btn" disabled={busy} onClick={refreshSubscription}>Refresh notification status</button>):
+        state.subscribed?<button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>Unsubscribe</button>:
+        !state.verified?<button type="button" className="cf-btn" onClick={onAccount}>Verify email</button>:
+        <button type="button" className="cf-btn" disabled={busy} onClick={changeSubscription}>{busy?"Saving…":"Notify me"}</button>}
+      {userId&&state.ready&&state.error&&<p role="alert">{state.error}</p>}
+    </div>
   </div>;
 }
 
@@ -896,7 +900,7 @@ function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized,
   if(!settings||!settings.public_enabled)return <Container className="berry-rental-editorial">
     <section className="berry-editorial-copy">
       <span className="berry-editorial-kicker" style={{background:"transparent",padding:0,display:"inline-flex",alignItems:"center",gap:"clamp(14px,2vw,32px)"}}><span>THE BERRY SMASH</span><span aria-hidden="true" style={{fontSize:"20px",lineHeight:1}}>•</span><span>EQUIPMENTS</span></span>
-      <h1>Paddle Rentals<br/><em>Coming Soon</em></h1>
+      <h1>Paddles <em>Coming Soon</em></h1>
       <p className="berry-editorial-intro">{settings?.coming_soon_message||"You’ll soon be able to add paddles to your court booking, making it easier to gear up and play without bringing your own."}</p>
       {!adminViewAuthorized&&<PaddleLaunchSubscription key={userId||"guest"} userId={userId} onLogin={onLogin} onAccount={onAccount}/>}
     </section>
