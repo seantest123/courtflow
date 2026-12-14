@@ -7,7 +7,7 @@ Feature freeze active. Record new ideas here without implementation. Review afte
 | BL-003 | Additional payment methods (card and Maya) | Deferred |
 
 | BL-004 | Automated payment verification and booking confirmation (live PayMongo/QR Ph) | Deferred |
-| BL-005 | Owner observation: Paddle Rentals placement on customer homepage (existing standalone Coming Soon page retained) | Clarify desired approved layout at Phase 4 acceptance; no implementation authorized |
+| BL-005 | Owner observation: Paddle Rentals placement on customer homepage (existing standalone Coming Soon page retained) | Implemented on homepage; owner ended visual iterations 2026-12-15; targeted browser regression pending |
 | BL-006 | Owner observation: customer-facing Events page (existing admin event management retained) | Clarify original delivery scope and approved design before scheduling; no implementation authorized |
 | BL-007 | Owner-reported Paddle Rentals administrator page confusing spacing, structure and information density | Owner-approved Sample #2 gallery and direct visibility switch accepted visually 2026-12-15; explicit browser toggle round-trip not separately confirmed |
 
