@@ -507,3 +507,7 @@ Owner selected Option 4 and authorized implementation. App.jsx commit bdbe83d454
 
 ### 2026-12-15 — Customer hero title refinement
 Owner approved source-only title change to Paddles. Commit 365caae450ff625a2819717a5651a05d81739d88 changes both customer hero heading variants only; readback verified. Navigation, notification width, artwork and behavior retained. Preview visual acceptance pending; no database or production changes.
+
+
+### 2026-12-15 — Customer navigation label clarification
+Owner clarified menu label should be Paddles, hero heading Paddle Rentals. Commit a01a39a84f7eee55fc6a73ace65976f516deb166 changes desktop/mobile customer navigation and both customer hero heading variants only; exact source readback verified. Admin labels, routing, artwork, subscription behavior and layout unchanged. Preview visual acceptance pending; no database changes or production promotion.
