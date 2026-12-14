@@ -3319,8 +3319,14 @@ function validateAdminCalendar(court,bookingRows,availabilityRows,closureRows){
 }
 function validateAdminQueue(result){
   const rows=result?.data?.payments;
-  if(result?.error||result?.data?.success!==true||!Array.isArray(rows)||rows.length>100||new Set(rows.map(row=>row.id)).size!==rows.length||rows.some(row=>!row.id||row.status!=="awaiting_verification"||!validWalletAmount(row.amount)||!Array.isArray(row.hours)||row.hours.some(h=>!Number.isInteger(h)||h<0||h>23)))throw Error("Invalid payment queue");
+  if(result?.error||result?.data?.success!==true||!Array.isArray(rows)||rows.length>100||rows.some(row=>!row||typeof row.id!=="string"||!row.id||row.status!=="awaiting_verification"||!validWalletAmount(row.amount)||Number(row.amount)<=0||!Array.isArray(row.hours)||row.hours.length<1||row.hours.length>3||new Set(row.hours).size!==row.hours.length||row.hours.some(h=>!Number.isInteger(h)||h<0||h>22)||typeof row.slot_date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(row.slot_date)||!Number.isFinite(Date.parse(row.slot_date))||new Date(row.slot_date).toISOString().slice(0,10)!==row.slot_date||!row.user_id||!row.court_id||!Number.isFinite(Date.parse(row.submitted_at))||row.booking_id!=null)||new Set(rows.map(row=>row.id)).size!==rows.length)throw Error("Invalid payment queue");
   return rows;
+}
+function validateAdminReviewResult(data,confirm){
+  if(data?.success!==true||data.status!==(confirm?"confirmed":"rejected")||(confirm&&(typeof data.bookingId!=="string"||!data.bookingId.trim())))throw Error("Review outcome unconfirmed");
+}
+function validAdminReceipt(url){
+  return typeof url==="string"&&/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?\/[^\s\\]+$/i.test(url);
 }
 function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSettings,onReports}) {
   const [snapshot,setSnapshot]=useState(null);
@@ -4948,6 +4954,7 @@ function PaymentVerification({customers,courtId}) {
   const [reason,setReason]=useState("");
   const lock=useRef(false);
   const [reviewUncertain,setReviewUncertain]=useState(false);
+  const queueReady=useRef(false),queueRequest=useRef(0);
   const [receiptUntil,setReceiptUntil]=useState(0);
   const [clock,setClock]=useState(Date.now());
   useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[]);
@@ -4957,27 +4964,29 @@ function PaymentVerification({customers,courtId}) {
     return data;
   }
   async function load(){
+    const request=++queueRequest.current;queueReady.current=false;
     setLoading(true);setError("");setSelected(null);setReceipt("");setVerified(false);setAmount("");setReason("");
-    try{const data=await api({action:"list"});if(!Array.isArray(data.payments))throw Error("Queue unavailable");setRows(data.payments);setReviewUncertain(false);}
-    catch{setRows([]);setError("Unable to load payments. Please refresh.");}
-    finally{setLoading(false);}
+    try{const data=await api({action:"list"});const payments=validateAdminQueue({data});if(request!==queueRequest.current)return false;setRows(payments);setReviewUncertain(false);queueReady.current=true;return true;}
+    catch{if(request===queueRequest.current){setRows([]);setError("Unable to load payments. Please refresh.");}return false;}
+    finally{if(request===queueRequest.current)setLoading(false);}
   }
-  useEffect(()=>{load();},[]);
+  useEffect(()=>{load();return()=>{++queueRequest.current;queueReady.current=false;};},[]);
   async function open(row){
-    if(lock.current||reviewUncertain||loading)return;lock.current=true;setBusy(true);setError("");setNotice("");setSelected(row.id);setReceipt("");setAmount("");setVerified(false);setReason("");
-    try{const requestedAt=Date.now();const data=await api({action:"receipt",paymentId:row.id});if(typeof data.receiptUrl!=="string"||!data.receiptUrl)throw Error("Receipt unavailable");setReceipt(data.receiptUrl);setReceiptUntil(requestedAt+295000);setClock(Date.now());}
+    if(lock.current||!queueReady.current||reviewUncertain||loading||!rows.includes(row))return;lock.current=true;setBusy(true);setError("");setNotice("");setSelected(row.id);setReceipt("");setAmount("");setVerified(false);setReason("");
+    try{const requestedAt=Date.now();const data=await api({action:"receipt",paymentId:row.id});if(!validAdminReceipt(data.receiptUrl))throw Error("Receipt unavailable");setReceipt(data.receiptUrl);setReceiptUntil(requestedAt+295000);setClock(Date.now());}
     catch{setError("Unable to display receipt. Reopen the payment to retry.");}
     finally{lock.current=false;setBusy(false);}
   }
   async function review(row,confirm){
-    if(lock.current||reviewUncertain||loading||row.id!==selected||row.status!=="awaiting_verification")return;
-    if(confirm&&(!verified||!amount||Number(amount)!==Number(row.amount)||!receipt||Date.now()>=receiptUntil))return;
-    if(!confirm&&(reason.trim().length<3||!window.confirm("Reject this payment and release the reserved slots? Only proceed if funds were not received.")))return;
+    if(lock.current||!queueReady.current||reviewUncertain||loading||!rows.includes(row)||row.id!==selected||row.status!=="awaiting_verification")return;
+    if(confirm&&(!verified||!amount||!validWalletAmount(amount)||Number(amount)<=0||Number(amount)!==Number(row.amount)||!validAdminReceipt(receipt)||Date.now()>=receiptUntil))return;
+    if(!confirm&&(reason.trim().length<3||reason.trim().length>1000||!window.confirm("Reject this payment and release the reserved slots? Only proceed if funds were not received.")))return;
     lock.current=true;setBusy(true);setError("");setNotice("");
     try{
-      await api(confirm?{action:"confirm",paymentId:row.id,receivedAmount:Number(amount),fundsVerified:true}:{action:"reject",paymentId:row.id,reason:reason.trim()});
+      const result=await api(confirm?{action:"confirm",paymentId:row.id,receivedAmount:Number(amount),fundsVerified:true}:{action:"reject",paymentId:row.id,reason:reason.trim()});
+      validateAdminReviewResult(result,confirm);
       await load();setNotice(confirm?"Payment verified and booking confirmed.":"Payment rejected and reserved slots released.");
-    }catch{setReviewUncertain(true);setError("Review could not be confirmed. Close this review and refresh the queue before retrying.");setVerified(false);setReceipt("");}
+    }catch{queueReady.current=false;setReviewUncertain(true);setError("Review could not be confirmed. Close this review and refresh the queue before retrying.");setVerified(false);setReceipt("");}
     finally{lock.current=false;setBusy(false);}
   }
   const money=n=>Number(n).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
@@ -4989,7 +4998,7 @@ function PaymentVerification({customers,courtId}) {
   const primary={background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8,fontWeight:600};
   const canConfirm=!!row&&!busy&&!loading&&!reviewUncertain&&!!receipt&&clock<receiptUntil&&verified&&!!amount&&Number(amount)===Number(row.amount);
   return <section style={{minWidth:0,color:COLORS.text}}>
-    <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 8px"}}>Payment verification</h2><p style={{fontSize:13,color:COLORS.muted,margin:0}}>Verify actual funds received before confirming a booking.</p></div><button className="cf-btn" style={primary} disabled={busy||loading} onClick={()=>{setNotice("");load();}}>Refresh queue</button></div>
+    <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 8px"}}>Payment verification</h2><p style={{fontSize:13,color:COLORS.muted,margin:0}}>Verify actual funds received before confirming a booking.</p></div><button className="cf-btn" style={primary} disabled={busy||loading} onClick={()=>{if(lock.current)return;setNotice("");load();}}>Refresh queue</button></div>
     <div style={{...panel,background:rows.length?"#f5e7ce":"#fff",margin:"18px 0"}}><strong>{loading?"Loading queue…":error&&!rows.length?"Queue unavailable":rows.length+(rows.length===100?"+":"")+" awaiting verification"}</strong></div>
     {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
     {notice&&<p role="status">{notice}</p>}
