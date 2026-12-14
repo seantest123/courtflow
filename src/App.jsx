@@ -3695,6 +3695,13 @@ function validMaintenanceMode(mode){return typeof mode==="string"&&Object.protot
 function validCourtHours(start,end){
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(start)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(end)&&start<end&&end<="23:00"&&openingHour(start)<Number(end.slice(0,2));
 }
+function validClosureDate(date){
+  return typeof date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
+}
+function validHourlyRate(value){
+  if(!validWalletAmount(value))return false;
+  try{return financialCents(value)>0;}catch{return false;}
+}
 function closureDraft(courtId,type,date,start,end,weekday,reason,today){
   if(!courtId||!reason.trim())throw Error("Select a public closure reason.");
   const row={court_id:courtId,type,reason:reason.trim()};
@@ -3702,7 +3709,7 @@ function closureDraft(courtId,type,date,start,end,weekday,reason,today){
     if(!["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"].includes(weekday))throw Error("Select a valid weekday.");
     return {...row,day_of_week:weekday};
   }
-  if(!["single_date","partial_time"].includes(type)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<today)throw Error("Choose today or a future closure date.");
+  if(!["single_date","partial_time"].includes(type)||!validClosureDate(date)||date<today)throw Error("Choose today or a future closure date.");
   row.start_date=date;
   if(type==="partial_time"){
     if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end)||start>=end)throw Error("Closure end time must be after its start time.");
@@ -3887,7 +3894,7 @@ function AdminView({ courtId }) {
     try{
       const {data,error}=await supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,rate_editing_enabled").eq("id",courtId).single();
       if(request!==courtRequest.current)return false;
-      if(error||!data||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start.slice(0,5),data.hours_end.slice(0,5))||!validWalletAmount(data.hourly_rate)||Number(data.hourly_rate)<=0)throw Error("Court settings unavailable");
+      if(error||!data||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start.slice(0,5),data.hours_end.slice(0,5))||!validHourlyRate(data.hourly_rate)||typeof data.rate_editing_enabled!=="boolean")throw Error("Court settings unavailable");
       setCourtHoursStart(data.hours_start.slice(0,5));setCourtHoursEnd(data.hours_end.slice(0,5));setCourtStatus(data.status);setDraftMaintenance(data.status);
       setSavedHourlyRate(Number(data.hourly_rate));setDraftHourlyRate(String(data.hourly_rate));setRateSupported(data.rate_editing_enabled===true);
       setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);setCourtReady(true);return true;
@@ -3933,22 +3940,22 @@ function AdminView({ courtId }) {
   useEffect(()=>{setWalkCashReceived(false);},[walkInDate,walkInHour,walkInDuration,walkRate,walkInName,walkInPhone]);
 
   async function saveHourlyRate() {
-    if (!courtReady || !rateSupported || courtWriteLock.current) return;
+    if (!courtId || !courtReady || !rateSupported || courtWriteLock.current) return;
     const rate=Number(draftHourlyRate);
-    if (!/^\d+(\.\d{1,2})?$/.test(draftHourlyRate.trim()) || !Number.isFinite(rate) || rate<=0) {setRateMessage("Enter a positive rate with up to two decimal places.");return;}
+    if (!/^\d+(\.\d{1,2})?$/.test(draftHourlyRate.trim()) || !validHourlyRate(rate)) {setRateMessage("Enter a positive rate with up to two decimal places.");return;}
     if(rate===savedHourlyRate)return;
     if(!window.confirm("Change the hourly rate for new bookings to ₱"+rate.toFixed(2)+"? Existing payment quotations and bookings retain their recorded amounts."))return;
     courtWriteLock.current=true;setRateSaving(true);setRateMessage("");
     try {
       const {data,error}=await supabaseAdmin.from("courts").update({hourly_rate:rate}).eq("id",courtId).eq("hourly_rate",savedHourlyRate).eq("rate_editing_enabled",true).select("hourly_rate").single();
-      if(error||Number(data?.hourly_rate)!==rate){setRateMessage("Rate change could not be confirmed. Check refreshed settings.");await loadCourtSettings();return;}
-      setSavedHourlyRate(rate);setDraftHourlyRate(String(rate));setRateMessage("Hourly rate saved.");
-    } catch {setRateMessage("Rate change could not be confirmed. Check refreshed settings.");await loadCourtSettings();}
+      if(error||Number(data?.hourly_rate)!==rate){setRateMessage("Rate change could not be confirmed. Check refreshed settings.");setWalkRefresh(v=>v+1);await loadCourtSettings();return;}
+      setSavedHourlyRate(rate);setDraftHourlyRate(String(rate));setWalkRefresh(v=>v+1);setRateMessage("Hourly rate saved.");
+    } catch {setRateMessage("Rate change could not be confirmed. Check refreshed settings.");setWalkRefresh(v=>v+1);await loadCourtSettings();}
     finally {courtWriteLock.current=false;setRateSaving(false);}
   }
 
   async function saveCourtHours(){
-    if(!courtReady||courtWriteLock.current||!savedHours)return;
+    if(!courtId||!courtReady||courtWriteLock.current||!savedHours)return;
     if(!validCourtHours(courtHoursStart,courtHoursEnd)){setHoursNotice("Operating hours must include at least one full hourly slot and end by 11 PM.");return;}
     if(courtHoursStart===savedHours[0]&&courtHoursEnd===savedHours[1])return;
     if(!confirm("Change operating hours? Existing bookings and pending reservations are not cancelled. Check affected reservations before changing the schedule."))return;
@@ -3956,8 +3963,8 @@ function AdminView({ courtId }) {
     try{
       const {data,error}=await supabaseAdmin.from("courts").update({hours_start:courtHoursStart,hours_end:courtHoursEnd}).eq("id",courtId).eq("hours_start",savedHours[0]+":00").eq("hours_end",savedHours[1]+":00").select("hours_start,hours_end").single();
       if(error||data?.hours_start?.slice(0,5)!==courtHoursStart||data?.hours_end?.slice(0,5)!==courtHoursEnd)throw Error("Change uncertain");
-      setSavedHours([courtHoursStart,courtHoursEnd]);setCourtSaved(true);setBookingRefresh(v=>v+1);setHoursNotice("Operating hours saved.");
-    }catch{setHoursNotice("Hours change could not be confirmed. Review refreshed settings before retrying.");await loadCourtSettings();}
+      setSavedHours([courtHoursStart,courtHoursEnd]);setCourtSaved(true);setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);setHoursNotice("Operating hours saved.");
+    }catch{setHoursNotice("Hours change could not be confirmed. Review refreshed settings before retrying.");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);await loadCourtSettings();}
     finally{courtWriteLock.current=false;setSavingCourt(false);}
   }
 
@@ -3969,18 +3976,17 @@ function AdminView({ courtId }) {
       const {data,error}=await supabaseAdmin.from("courts").update({status:mode}).eq("id",courtId).eq("status",courtStatus).select("status").maybeSingle();
       if(error||data?.status!==mode)throw Error("Mode change uncertain");
       setCourtStatus(mode);setDraftMaintenance(mode);setMaintenanceNotice("Maintenance mode saved.");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);
-    }catch{setMaintenanceNotice("Mode change could not be confirmed. Review the refreshed setting before trying again.");await loadCourtSettings();}
+    }catch{setMaintenanceNotice("Mode change could not be confirmed. Review the refreshed setting before trying again.");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);await loadCourtSettings();}
     finally{courtWriteLock.current=false;setMaintenanceSaving(false);}
   }
 
   async function loadClosures(){
-    const request=++closureRequest.current;
+    const request=++closureRequest.current;setClosureState("loading");
     if(!courtId)return false;
     try{
-      const {data,error}=await supabaseAdmin.from("closures").select("*").or(`court_id.eq.${courtId},court_id.is.null`).order("start_date",{ascending:true}).order("id");
+      const result=await supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${courtId},court_id.is.null`).order("start_date",{ascending:true}).order("id");
       if(request!==closureRequest.current)return false;
-      if(error||!Array.isArray(data))throw Error("Closures unavailable");
-      setClosures(data);setClosureState("ready");return true;
+      setClosures(completeFinancialRows(result,false));setClosureState("ready");return true;
     }catch{if(request===closureRequest.current)setClosureState("error");return false;}
   }
   async function addClosure(){
@@ -3994,8 +4000,8 @@ function AdminView({ courtId }) {
       const {data,error}=await supabaseAdmin.from("closures").insert(row).select("id").single();
       if(error||!data?.id)throw Error("Closure uncertain");
       setNewClosureDate("");setNewClosureStartTime("");setNewClosureEndTime("");setNewClosureReason("");setNewClosureOpen(false);
-      setClosureNotice("Closure saved.");setBookingRefresh(v=>v+1);await loadClosures();
-    }catch{setClosureState("error");setClosureNotice("Closure could not be confirmed. Refresh and review the list before retrying.");}
+      setClosureNotice("Closure saved.");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);await loadClosures();
+    }catch{setClosureState("error");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);setClosureNotice("Closure could not be confirmed. Refresh and review the list before retrying.");}
     finally{closureLock.current=false;setClosureBusy(false);}
   }
   async function deleteClosure(id){
@@ -4005,8 +4011,8 @@ function AdminView({ courtId }) {
     try{
       const {data,error}=await supabaseAdmin.from("closures").delete().eq("id",id).select("id").single();
       if(error||data?.id!==id)throw Error("Removal uncertain");
-      setClosureNotice("Closure removed.");setBookingRefresh(v=>v+1);await loadClosures();
-    }catch{setClosureState("error");setClosureNotice("Removal could not be confirmed. Refresh the list before retrying.");}
+      setClosureNotice("Closure removed.");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);await loadClosures();
+    }catch{setClosureState("error");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);setClosureNotice("Removal could not be confirmed. Refresh the list before retrying.");}
     finally{closureLock.current=false;setClosureBusy(false);}
   }
 
