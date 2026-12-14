@@ -3861,14 +3861,14 @@ function AdminView({ courtId }) {
   const [testAccountState,setTestAccountState]=useState("loading");
   const testAccountLock=useRef(false);
   const testAccountRequest=useRef(0);
-  async function loadTestAccounts(){
+  async function loadTestAccounts(expectedEmail,expectedPresent){
     const request=++testAccountRequest.current;
     setTestAccountState("loading");
     try{
       const {data,error,count}=await supabaseAdmin.from("berry_admin_view_test_accounts").select("email",{count:"exact"}).order("email");
       if(request!==testAccountRequest.current)return false;
-      if(error||!Array.isArray(data)||count!==data.length)throw Error("Incomplete allowlist");
-      setTestAccounts(data);setTestAccountState("ready");setTestAccountError("");return true;
+      const rows=validateTestAccountList({data,error,count});
+      setTestAccounts(rows);setTestAccountState("ready");setTestAccountError("");return typeof expectedEmail!=="string"||rows.some(r=>r.email===expectedEmail)===expectedPresent;
     }catch{
       if(request===testAccountRequest.current){setTestAccounts([]);setTestAccountState("error");setTestAccountError("Unable to load approved test accounts. Refresh before making changes.");}
       return false;
@@ -3885,7 +3885,8 @@ function AdminView({ courtId }) {
       const table=supabaseAdmin.from("berry_admin_view_test_accounts");
       const {data,error}=await (remove?table.delete().eq("email",normalized):table.insert({email:normalized})).select("email").single();
       if(error||data?.email!==normalized)throw Error("Unconfirmed change");
-      setTestEmail("");await loadTestAccounts();
+      if(!await loadTestAccounts(normalized,!remove))throw Error("Unconfirmed allowlist");
+      setTestEmail("");
     }catch{
       await loadTestAccounts();
       setTestAccountError("Change could not be confirmed. Review the refreshed list before retrying.");
@@ -4881,6 +4882,33 @@ function PaymentHelp({children}) {
   return <span style={{display:"inline-flex",position:"relative",verticalAlign:"middle",marginLeft:8}}><button type="button" aria-label="More information" aria-expanded={open} onClick={()=>setOpen(!open)} style={{border:"1px solid "+COLORS.border,borderRadius:"50%",width:22,height:22,background:"#fff",color:COLORS.muted,cursor:"pointer"}}>i</button>{open&&<span role="note" style={{position:"absolute",top:28,right:0,width:"min(250px,65vw)",zIndex:5,background:COLORS.onyx,color:"#fff",padding:12,borderRadius:8,fontSize:13,fontWeight:400,boxShadow:"0 4px 16px #0002"}}>{children}</span>}</span>;
 }
 
+function validPaymentQrPath(id,path){
+  return typeof id==="string"&&typeof path==="string"&&path.startsWith(id+"/")&&/^[0-9a-f-]{36}\.(png|jpg|webp)$/.test(path.slice(id.length+1));
+}
+function validPaymentQrFile(file){
+  return !!file&&["image/png","image/jpeg","image/webp"].includes(file.type)&&Number.isInteger(file.size)&&file.size>=12&&file.size<=5242880;
+}
+function validPaymentFee(type,value){
+  if(!validWalletAmount(value))return false;
+  try{financialCents(value);}catch{return false;}
+  const n=Number(value);
+  return (type==="none"&&n===0)||(type==="fixed"&&n<=900)||(type==="percentage"&&n<=100);
+}
+function validatePaymentSettingsSnapshot(channels,settings){
+  const rows=completeFinancialRows(channels,false);
+  if(settings.error||!Number.isInteger(settings.data?.manual_payment_minutes)||settings.data.manual_payment_minutes<5||settings.data.manual_payment_minutes>60||rows.some(r=>typeof r.id!=="string"||typeof r.kind!=="string"||typeof r.label!=="string"||!r.label.trim()||typeof r.enabled!=="boolean"||[r.account_name,r.account_number,r.instructions].some(v=>v!==null&&typeof v!=="string")||(r.qr_path!==null&&!validPaymentQrPath(r.id,r.qr_path))||!validPaymentFee(r.fee_type,r.fee_value)))throw Error("Invalid payment settings");
+  return rows;
+}
+function validatePaymentChannelReadback(row,body){
+  const clean=v=>v.trim()||null;
+  if(!row||row.id!==body.id||row.label!==body.label.trim()||row.account_name!==clean(body.accountName)||row.account_number!==clean(body.accountNumber)||row.instructions!==clean(body.instructions)||row.enabled!==body.enabled)throw Error("Channel unconfirmed");
+  return row;
+}
+function validateTestAccountList(result){
+  const {data,error,count}=result;
+  if(error||!Array.isArray(data)||!Number.isSafeInteger(count)||count!==data.length||data.some(r=>!r||typeof r.email!=="string"||r.email!==r.email.trim().toLowerCase()||r.email.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(r.email)||r.email.split("@").length!==2)||new Set(data.map(r=>r.email)).size!==data.length)throw Error("Incomplete allowlist");
+  return data;
+}
 function PaymentSettings() {
   const [channels, setChannels] = useState([]);
   const [expanded,setExpanded]=useState(null);
@@ -4895,11 +4923,10 @@ function PaymentSettings() {
     setLoading(true); setError(""); setReady(false); setNotice("");
     try {
       const [a,b] = await Promise.all([
-        supabaseAdmin.from("berry_payment_channels").select("id,label,kind,enabled,account_name,account_number,instructions,qr_path,fee_type,fee_value").order("label"),
+        supabaseAdmin.from("berry_payment_channels").select("id,label,kind,enabled,account_name,account_number,instructions,qr_path,fee_type,fee_value",{count:"exact"}).order("label"),
         supabaseAdmin.from("berry_booking_settings").select("manual_payment_minutes").eq("id",1).single()
       ]);
-      if(a.error || b.error || !b.data) throw new Error("Load failed");
-      setChannels(a.data || []); setMinutes(String(b.data.manual_payment_minutes)); setReady(true);
+      setChannels(validatePaymentSettingsSnapshot(a,b)); setMinutes(String(b.data.manual_payment_minutes)); setReady(true);
     } catch { setError("Unable to load payment settings. Please retry."); }
     finally { setLoading(false); }
   }
@@ -4922,20 +4949,26 @@ function PaymentSettings() {
         setNotice("Payment time limit saved.");
       }else if(body.action==="channel"){
         if(data.value!==body.id)throw Error("Channel unconfirmed");
+        const stored=await supabaseAdmin.from("berry_payment_channels").select("id,label,account_name,account_number,instructions,enabled").eq("id",body.id).single();
+        if(stored.error)throw Error("Channel unconfirmed");
+        const row=validatePaymentChannelReadback(stored.data,body);
+        setChannels(prev=>prev.map(c=>c.id===body.id?{...c,...row}:c));
         setNotice("Payment method saved.");
       }else throw Error("Unknown result");
     } catch { setReady(false);setExpanded(null);setError("Save could not be confirmed. Reload payment settings and review the stored values before retrying."); }
     finally { settingsLock.current=false;setBusy(""); }
   }
   async function changeQr(id,action,file) {
-    if(settingsLock.current || !ready) return false;
+    if(settingsLock.current || !ready || !channels.some(c=>c.id===id)||!["upload","remove"].includes(action)||(action==="upload"&&!validPaymentQrFile(file))) return false;
     settingsLock.current=true;setBusy("qr:"+id); setNotice(""); setError("");
     try {
       const body=new FormData();
       body.append("channelId",id); body.append("action",action);
       if(file) body.append("file",file);
       const {data,error:err}=await supabaseAdmin.functions.invoke("berry-manage-payment-qr",{body});
-      if(err || data?.success!==true) throw new Error("QR change failed");
+      if(err || data?.success!==true||(action==="remove"?data.qrPath!==null:!validPaymentQrPath(id,data.qrPath))) throw new Error("QR change failed");
+      const stored=await supabaseAdmin.from("berry_payment_channels").select("id,qr_path").eq("id",id).single();
+      if(stored.error||stored.data?.id!==id||stored.data.qr_path!==data.qrPath)throw Error("QR change unconfirmed");
       setChannels(prev=>prev.map(c=>c.id===id?{...c,qr_path:data.qrPath}:c));
       setNotice(action==="remove"?"QR code removed.":"QR code saved.");
       return true;
@@ -4996,7 +5029,7 @@ function PaymentQrControl({path,disabled,onChange}) {
   function choose(e){
     const f=e.target.files?.[0];setError("");setConfirmRemove(false);
     if(!f){clear();return;}
-    if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>5242880){clear();setError("Choose a PNG, JPEG or WebP image up to 5 MB.");return;}
+    if(!validPaymentQrFile(f)){clear();setError("Choose a PNG, JPEG or WebP image up to 5 MB.");return;}
     setFile(f);
   }
   return <section style={{borderTop:`1px solid ${COLORS.border}`,paddingTop:12,marginBottom:16}}>
