@@ -888,11 +888,12 @@ function PaddleLaunchSubscription({userId,onLogin,onAccount}) {
   </div>;
 }
 
-function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized}) {
+function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized,embedded=false}) {
   const [settings,setSettings]=useState(null);
   const [paddles,setPaddles]=useState([]);
   useEffect(()=>{let active=true;(async()=>{const {data:s}=await supabase.from("berry_paddle_rental_settings").select("*").eq("id",1).single();if(!active)return;setSettings(s||{public_enabled:false});if(s?.public_enabled){const {data}=await supabase.from("berry_paddles").select("*").eq("active",true).order("sort_order").order("name");if(active)setPaddles(data||[]);}})();return()=>{active=false};},[]);
-  if(!settings||!settings.public_enabled)return <main className="berry-rental-editorial">
+  const Container=embedded?"section":"main";
+  if(!settings||!settings.public_enabled)return <Container className="berry-rental-editorial">
     <section className="berry-editorial-copy">
       <span className="berry-editorial-kicker" style={{background:"transparent",padding:0,display:"inline-flex",alignItems:"center",gap:"clamp(14px,2vw,32px)"}}><span>THE BERRY SMASH</span><span aria-hidden="true" style={{fontSize:"20px",lineHeight:1}}>•</span><span>EQUIPMENTS</span></span>
       <h1>Paddle Rentals<br/><em>Coming Soon</em></h1>
@@ -900,8 +901,8 @@ function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized}
       {!adminViewAuthorized&&<PaddleLaunchSubscription key={userId||"guest"} userId={userId} onLogin={onLogin} onAccount={onAccount}/>}
     </section>
     <figure className="berry-editorial-art"><img src="/paddle-rentals-editorial-hd.webp" alt="Sage and cream pickleball paddles with a pickleball"/></figure>
-  </main>;
-  return <main className="berry-rentals-live"><header><span className="berry-rentals-kicker">THE BERRY SMASH · EQUIPMENT</span><h1>Paddle Rentals</h1><p>Choose a game-ready paddle and add it to an eligible court booking.</p></header><div className="berry-rental-live-grid"><section><div className="berry-rental-filter"><strong>Available paddles</strong><span>{paddles.length} prepared</span></div><div className="berry-paddle-grid">{paddles.map(p=><article key={p.id} className="berry-paddle-card">{p.image_url?<img src={p.image_url} alt={p.name}/>:<div className="berry-paddle-placeholder">Add product photo</div>}<div className="berry-paddle-card-body"><small>{p.brand||"The Berry Smash"}</small><h2>{p.name}</h2><p>{p.description||"Game-ready rental paddle."}</p><div className="berry-paddle-tags">{(p.play_style||[]).map(t=><span key={t}>{t}</span>)}</div><strong>₱{Number(p.price).toFixed(0)} / {p.pricing_unit}</strong><div className="berry-paddle-stock">{p.quantity} available</div><button className="cf-btn" disabled>+ Add to Booking</button></div></article>)}</div></section><aside className="berry-rental-summary"><h2>Rental summary</h2><p>Select your court schedule first. Paddle checkout will appear here when rental add-ons are enabled.</p><button className="cf-btn" onClick={onBook}>Book a Court</button></aside></div></main>;
+  </Container>;
+  return <Container className="berry-rentals-live"><header><span className="berry-rentals-kicker">THE BERRY SMASH · EQUIPMENT</span><h1>Paddle Rentals</h1><p>Choose a game-ready paddle and add it to an eligible court booking.</p></header><div className="berry-rental-live-grid"><section><div className="berry-rental-filter"><strong>Available paddles</strong><span>{paddles.length} prepared</span></div><div className="berry-paddle-grid">{paddles.map(p=><article key={p.id} className="berry-paddle-card">{p.image_url?<img src={p.image_url} alt={p.name}/>:<div className="berry-paddle-placeholder">Add product photo</div>}<div className="berry-paddle-card-body"><small>{p.brand||"The Berry Smash"}</small><h2>{p.name}</h2><p>{p.description||"Game-ready rental paddle."}</p><div className="berry-paddle-tags">{(p.play_style||[]).map(t=><span key={t}>{t}</span>)}</div><strong>₱{Number(p.price).toFixed(0)} / {p.pricing_unit}</strong><div className="berry-paddle-stock">{p.quantity} available</div><button className="cf-btn" disabled>+ Add to Booking</button></div></article>)}</div></section><aside className="berry-rental-summary"><h2>Rental summary</h2><p>Select your court schedule first. Paddle checkout will appear here when rental add-ons are enabled.</p><button className="cf-btn" onClick={onBook}>Book a Court</button></aside></div></Container>;
 }
 
 function CustomerApp() {
@@ -2356,6 +2357,8 @@ function CustomerApp() {
               />
             )}
           </section>
+
+          <PaddleRentalsPage embedded onBook={()=>scrollToSection("booking")} userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} onAccount={()=>goToView("account")} adminViewAuthorized={adminViewAuthorized} />
 
           <section id="blog" className="cf-scroll-section" style={{ paddingLeft: 32, paddingRight: 32, paddingTop: 56, paddingBottom: 56 }}>
             <div style={{ maxWidth: 560, margin: "0 auto", textAlign: "center" }}>
