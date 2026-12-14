@@ -929,7 +929,7 @@ function CustomerApp() {
         setPanelOpen(false);setStep("details");setSelected([]);setPayment(null);
         setAgree1(false);setAgree2(false);setHoldDeadline(null);setHoldSeconds(900);
         setCheckoutManualPaymentId(null);setQrInfo(null);setAutoOpenManual(false);
-        setBookingError("");setMemberSuccess(false);setMemberFirstName("");setMemberLastName("");
+        setBookingError("");setMemberFirstName("");setMemberLastName("");
         setMemberPreferredName("");setMemberEmail("");setMemberPassword("");setMemberConfirmPassword("");
         setAuthPassword("");setShowPw(false);setAuthError("");setAuthMode("login");
         setRecoveryVersion(v=>v+1);
@@ -1017,7 +1017,6 @@ function CustomerApp() {
   const [memberConfirmPassword, setMemberConfirmPassword] = useState("");
   const [memberLoading, setMemberLoading] = useState(false);
   const [memberError, setMemberError] = useState("");
-  const [memberSuccess, setMemberSuccess] = useState(false);
 
   const [selectedDate, setSelectedDate] = useState(todayStr());
   const selectedDateRef=useRef(selectedDate);
@@ -1471,11 +1470,13 @@ function CustomerApp() {
   }
   function scrollToSection(id) {
     closeHeaderMenus();
+    if(id==="membership"&&loggedIn){pendingSection.current=null;return;}
     if(courtSettings.status==="maintenance_login_only")return;
     if(view==="home"&&scrollToMountedSection(id)){pendingSection.current=null;return;}
     pendingSection.current=id;setView("home");
   }
   useEffect(()=>{
+    if(loggedIn&&pendingSection.current==="membership"){pendingSection.current=null;return;}
     if(view==="home"&&pendingSection.current&&scrollToMountedSection(pendingSection.current))pendingSection.current=null;
   },[view,courtSettings.status,adminViewAuthorized,loggedIn]);
   useEffect(()=>{
@@ -1550,7 +1551,6 @@ function CustomerApp() {
     setName(fullName);
     setEmail(memberEmail);
     setPhone("");
-    setMemberSuccess(true);
     } catch {
       setMemberError("Unable to complete registration. Please try again.");
     } finally { authActionLock.current=false;setMemberLoading(false); }
@@ -2149,7 +2149,7 @@ function CustomerApp() {
           {!bookingLocked && <button className="cf-btn berry-mobile-book" onClick={()=>{setMobileNavOpen(false);scrollToSection("booking");}}>Book now</button>}
           <button className="cf-btn berry-mobile-toggle" ref={mobileMenuToggle} aria-label={mobileNavOpen?"Close menu":"Open menu"} aria-expanded={mobileNavOpen} aria-controls="berry-mobile-menu" onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">{mobileNavOpen?<path d="M6 6l12 12M18 6L6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
           {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu">
-            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddle Rentals","rentals"],["Blog","blog"],["Membership","membership"]].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);id==="rentals"?goToView("rentals"):scrollToSection(id);}}>{label}</button>)}</>}
+            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddle Rentals","rentals"],["Blog","blog"],...(!loggedIn?[["Membership","membership"]]:[])].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);id==="rentals"?goToView("rentals"):scrollToSection(id);}}>{label}</button>)}</>}
             <div className="berry-mobile-account">
             {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" disabled={logoutBusy} onClick={handleCustomerLogout}>{logoutBusy?"Logging out…":"Log out"}</button><div>Balance: {walletBalanceLabel(profile.balance,balanceReady)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
             {logoutError&&<p role="alert" style={{fontSize:12,color:COLORS.danger}}>{logoutError}</p>}
@@ -2174,9 +2174,11 @@ function CustomerApp() {
               <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("blog")} style={{ color: COLORS.muted }}>
                 Blog
               </button>
-              <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("membership")} style={{ color: COLORS.muted }}>
-                Membership
-              </button>
+              {!loggedIn && (
+                <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("membership")} style={{ color: COLORS.muted }}>
+                  Membership
+                </button>
+              )}
             </>
           )}
         </div>
@@ -2259,17 +2261,20 @@ function CustomerApp() {
               <h1 className="cf-heading" style={{ fontSize: "clamp(32px, 5vw, 52px)", color: "#fff", textShadow: "0 2px 10px rgba(0,0,0,0.35)", lineHeight: 1.1, marginBottom: 4 }}>
                 <AnimatedHeadline text="Book Your Court in Seconds" startDelay={0.5} />
               </h1>
-              <div className="cf-hero-cta-group" style={{ marginTop: 20 }}>
-                <button className="cf-btn cf-cta-pill" onMouseMove={handleCtaGlowMove} onClick={() => scrollToSection("membership")}>
-                  Join The Berry Smash Community
-                </button>
-              </div>
+              {!loggedIn && (
+                <div className="cf-hero-cta-group" style={{ marginTop: 20 }}>
+                  <button className="cf-btn cf-cta-pill" onMouseMove={handleCtaGlowMove} onClick={() => scrollToSection("membership")}>
+                    Join The Berry Smash Community
+                  </button>
+                </div>
+              )}
             </div>
             <div className="cf-hero-scroll-indicator" style={{ position: "absolute", left: "50%", bottom: 28, transform: "translateX(-50%)", zIndex: 4, color: "rgba(255,255,255,0.85)" }} aria-hidden="true">
               <ChevronDown size={22} />
             </div>
           </section>
 
+          {!loggedIn && (
           <section id="membership" className="cf-scroll-section" style={{ paddingLeft: 32, paddingRight: 32, paddingTop: 56, paddingBottom: 56 }}>
             <div style={{ maxWidth: 480, margin: "0 auto" }}>
               <h2 className="cf-heading" style={{ fontSize: 30, color: COLORS.onyx, textAlign: "center", marginBottom: 8 }}>
@@ -2279,15 +2284,6 @@ function CustomerApp() {
                 Create your account to book faster, track your bookings, and manage your balance.
               </p>
 
-              {loggedIn ? (
-                <div className="cf-card" style={{ background: "#fff", border: `1px solid ${COLORS.border}`, padding: 24, textAlign: "center" }}>
-                  <p style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx, marginBottom: 6 }}>{memberSuccess?"Welcome to The Berry Smash!":"You're already a member"}</p>
-                  <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>{memberSuccess?"Your account has been created.":"Manage your existing account or book a court."}</p>
-                  <button className="cf-btn" onClick={() => scrollToSection("booking")} style={{ height: 40, padding: "0 18px", borderRadius: 999, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, fontWeight: 500 }}>
-                    Start booking
-                  </button>
-                </div>
-              ) : (
                 <form onSubmit={handleMembershipSubmit} className="cf-card" style={{ background: "#fff", border: `1px solid ${COLORS.border}`, padding: 24 }}>
                   {memberError && (
                     <div style={{ background: COLORS.dangerBg, color: COLORS.danger, fontSize: 12, borderRadius: 8, padding: "8px 12px", marginBottom: 14 }}>
@@ -2321,9 +2317,9 @@ function CustomerApp() {
                     {memberLoading ? "Please wait..." : "Register now"}
                   </button>
                 </form>
-              )}
             </div>
           </section>
+          )}
 
           <section id="booking" className="cf-scroll-section">
             {bookingLocked ? (
