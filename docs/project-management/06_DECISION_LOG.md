@@ -301,3 +301,7 @@ Owner approved Active/Hidden switch next to Edit. Independent of global catalog 
 
 ### 2026-12-15 — Homepage Paddle Rentals placement (BL-005 / 4.2)
 Owner approved placement after court booking and before Blog, with no duplicate Coming Soon label outside existing design. Reused existing PaddleRentalsPage with semantic embedded section, preserving standalone page, artwork, internal heading, subscription and catalog logic. Source commit a5eadd94f7b7bce04d36b1d17589451e4e5d056f; readback verified. Preview build and visual/mobile acceptance pending; no database changes or production promotion. Next verify preview and owner acceptance before remaining visual items.
+
+
+### 2026-12-15 — Approved customer Paddles Option 4 (BL-005 / 4.2)
+Owner selected Option 4 and authorized implementation. App.jsx commit bdbe83d4541d5afc071f3c641d0781f3aa389149 and index.css commit d7561c2c3e1cf3a575f8c05bb59aeabcf10bdf9d: Paddles Coming Soon inline heading, wider copy column, full-width sage notification strip, separate rounded berry CTA with guest arrow; responsive wrapping, existing artwork, settings and subscription handlers retained. Applies to embedded and standalone page. Source readback verified. Preview dpl_ESYgrJWUDtaRDdkYSCDwJewbMBPg https://courtflow-k0irw4fgp-iseany.vercel.app; deployment check: READY. Desktop/mobile visual and subscription browser regression pending. No database changes or production promotion. Next owner visual acceptance, then resume Session 6.
