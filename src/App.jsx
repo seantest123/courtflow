@@ -3374,7 +3374,37 @@ function OperationsHub({courtId,customers,onPayments,onBookings,onWalkIn,onSetti
   </div>;
 }
 
+function validateCustomerRestrictionState(state,userId){
+ if(!state||state.user_id!==userId||typeof state.banned!=="boolean"||typeof state.balance_frozen!=="boolean"||(state.suspended_until!==null&&(typeof state.suspended_until!=="string"||!Number.isFinite(Date.parse(state.suspended_until)))))throw Error("Invalid account state");
+ financialCents(state.balance);
+ return state;
+}
+function validateCustomerHistory(rows,userId){
+ if(!Array.isArray(rows)||rows.some(h=>!h||!h.id||h.user_id!==userId||!h.admin_id||!["suspend","ban","reinstate","freeze","unfreeze","credit","deduct"].includes(h.action)||typeof h.reason!=="string"||!Number.isFinite(Date.parse(h.created_at)))||new Set(rows.map(h=>h.id)).size!==rows.length)throw Error("History unavailable");
+ rows.forEach(h=>{validateCustomerRestrictionState(h.before_state,userId);validateCustomerRestrictionState(h.after_state,userId);});
+ return rows;
+}
+function validateCustomerActionResult(data,args){
+ validateCustomerRestrictionState(data,args.p_user);
+ if((args.p_action==="suspend"&&(data.banned||Date.parse(data.suspended_until)!==Date.parse(args.p_until)))||(args.p_action==="ban"&&(!data.banned||data.suspended_until!==null))||(args.p_action==="reinstate"&&(data.banned||data.suspended_until!==null))||(args.p_action==="freeze"&&!data.balance_frozen)||(args.p_action==="unfreeze"&&data.balance_frozen))throw Error("Result uncertain");
+}
+function mergeCustomerDirectory(users,notes,bookings){
+ const records=completeFinancialRows(users,false),orders=completeFinancialRows(bookings,false);
+ if(notes.error||!Array.isArray(notes.data)||notes.data.some(n=>!n||!n.user_id||(n.notes!==null&&typeof n.notes!=="string"))||new Set(notes.data.map(n=>n.user_id)).size!==notes.data.length)throw Error("Notes incomplete");
+ const byUser=new Map(notes.data.map(n=>[n.user_id,n.notes]));
+ if(records.some(u=>!byUser.has(u.id))||byUser.size!==records.length)throw Error("Notes incomplete");
+ orders.forEach(o=>{if(!o.user_id)throw Error("Invalid booking");financialCents(o.total_amount);});
+ return records.map(u=>{
+   financialCents(u.balance);
+   const owned=orders.filter(o=>o.user_id===u.id);
+   const total=owned.reduce((sum,o)=>sum+financialCents(o.total_amount),0);
+   if(!Number.isSafeInteger(total))throw Error("Invalid booking total");
+   return {...u,notes:byUser.get(u.id),orderCount:owned.length,totalSpent:total/100};
+ });
+}
 function customerActionArgs(customer,action,reason,until,amount,now=Date.now()){
+ if(!customer||typeof customer.id!=="string"||!customer.id)throw Error("Customer unavailable.");
+ financialCents(customer.balance);
  const clean=reason.trim();
  if(!clean||clean.length>2000)throw Error("Enter a reason of up to 2,000 characters.");
  if(!["suspend","ban","reinstate","freeze","unfreeze","credit","deduct"].includes(action))throw Error("Invalid action.");
@@ -3386,8 +3416,11 @@ function customerActionArgs(customer,action,reason,until,amount,now=Date.now()){
  }
  if(["credit","deduct"].includes(action)){
    if(!/^\d+(\.\d{1,2})?$/.test(amount.trim())||!Number.isFinite(Number(amount))||Number(amount)<=0)throw Error("Enter a positive amount with up to two decimal places.");
-   value=Number(amount);
-   if(action==="deduct"&&(!validWalletAmount(customer.balance)||value>Number(customer.balance)))throw Error("Insufficient recorded balance.");
+   const cents=financialCents(amount),balanceCents=financialCents(customer.balance);
+   if(cents<=0)throw Error("Enter a positive amount with up to two decimal places.");
+   if(action==="deduct"&&cents>balanceCents)throw Error("Insufficient recorded balance.");
+   if(action==="credit"&&!Number.isSafeInteger(balanceCents+cents))throw Error("Invalid balance adjustment.");
+   value=cents/100;
  }
  return {p_user:customer.id,p_action:action,p_reason:clean,p_until:expiry,p_amount:value};
 }
@@ -3396,7 +3429,7 @@ function CustomerRestrictions({customer,onChanged,actionLock,busy,setBusy,uncert
  const [historyState,setHistoryState]=useState("loading"),historyRequest=useRef(0);
  async function refresh(){
    const request=++historyRequest.current;
-   try{const {data,error}=await supabaseAdmin.rpc("berry_admin_customer_history",{p_user:customer.id});if(request!==historyRequest.current)return false;if(error||!Array.isArray(data))throw Error("History unavailable");setHistory(data);setHistoryState("ready");return true;}
+   try{const {data,error}=await supabaseAdmin.rpc("berry_admin_customer_history",{p_user:customer.id});if(request!==historyRequest.current)return false;if(error)throw Error("History unavailable");setHistory(validateCustomerHistory(data,customer.id));setHistoryState("ready");return true;}
    catch{if(request===historyRequest.current)setHistoryState("error");return false;}
  }
  useEffect(()=>{refresh();return()=>{++historyRequest.current;};},[customer.id]);
@@ -3411,7 +3444,8 @@ function CustomerRestrictions({customer,onChanged,actionLock,busy,setBusy,uncert
    actionLock.current=true;setBusy(true);
    try{
      const {data,error}=await supabaseAdmin.rpc("berry_admin_customer_action",args);
-     if(error||data?.user_id!==customer.id||!validWalletAmount(data.balance))throw Error("Result uncertain");
+     if(error)throw Error("Result uncertain");
+     validateCustomerActionResult(data,args);
      setReason("");setAmount("");setNotice("Change recorded.");
      setHistoryState("loading");
      const results=await Promise.allSettled([refresh(),onChanged()]);
@@ -3980,18 +4014,12 @@ function AdminView({ courtId }) {
     const request=++customerRequest.current;
     try{
       const [users,notes,bookings]=await Promise.all([
-        supabaseAdmin.from("users").select("id,name,email,phone,created_at,avatar_url,balance").eq("is_admin",false).order("created_at",{ascending:false}),
+        supabaseAdmin.from("users").select("id,name,email,phone,created_at,avatar_url,balance",{count:"exact"}).eq("is_admin",false).order("created_at",{ascending:false}),
         supabaseAdmin.rpc("berry_admin_customer_notes"),
-        supabaseAdmin.from("bookings").select("user_id,total_amount").neq("payment_status","test_void").not("user_id","is",null)
+        supabaseAdmin.from("bookings").select("id,user_id,total_amount",{count:"exact"}).neq("payment_status","test_void").not("user_id","is",null)
       ]);
       if(request!==customerRequest.current)return false;
-      if([users,notes,bookings].some(r=>r.error||!Array.isArray(r.data)))throw Error("Directory unavailable");
-      const byUser=new Map(notes.data.map(n=>[n.user_id,n.notes]));
-      if(users.data.some(u=>!byUser.has(u.id)))throw Error("Notes incomplete");
-      const merged=users.data.map(u=>{
-        const records=bookings.data.filter(b=>b.user_id===u.id);
-        return {...u,notes:byUser.get(u.id),orderCount:records.length,totalSpent:records.reduce((sum,b)=>sum+Number(b.total_amount),0)};
-      });
+      const merged=mergeCustomerDirectory(users,notes,bookings);
       setCustomers(merged);setCustomerLoadState("ready");return true;
     }catch{if(request===customerRequest.current)setCustomerLoadState("error");return false;}
   }
