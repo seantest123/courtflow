@@ -544,3 +544,31 @@ button:disabled { cursor: not-allowed; }
 .berry-editorial-notify-actions p{flex:none}
 @media(max-width:800px){.berry-rental-editorial{padding-inline:0}.berry-editorial-copy{padding:32px 24px}.berry-editorial-copy h1{font-size:clamp(32px,8.6cqi,60px)}.berry-editorial-art{left:auto}.berry-editorial-notify-strip{gap:12px}.berry-editorial-notify-copy{padding-left:12px}}
 @media(max-width:360px){.berry-editorial-copy h1 em{white-space:normal}}
+
+/* Approved stacking sections: natural document scroll, stable functional sections. */
+@media (prefers-reduced-motion:no-preference) {
+  .berry-home-stack{position:relative;isolation:isolate}
+  .berry-home-stack > #membership,.berry-home-stack > #booking,.berry-home-stack > #rentals,.berry-home-stack > #blog,.berry-home-stack > footer{position:relative;background-color:var(--brand-cream)}
+  .berry-home-stack > #membership{z-index:2}
+  .berry-home-stack > #booking{z-index:3}
+  .berry-home-stack > #rentals{z-index:4}
+  .berry-home-stack > #blog{z-index:5}
+  .berry-home-stack > footer{z-index:6}
+  .berry-stack-anchor{height:0;position:relative;pointer-events:none}
+  @media (min-height:600px){
+    .berry-home-stack > #home-top{position:sticky;top:0;z-index:1}
+    .berry-home-stack > #membership,.berry-home-stack > #booking{border-radius:24px 24px 0 0;box-shadow:0 -12px 32px rgba(52,61,56,.13)}
+    .berry-home-stack > #home-top + #membership,.berry-home-stack > #home-top + #booking{margin-top:-24px}
+  }
+  @media (min-width:1000px) and (min-height:760px){
+    .berry-home-stack > #rentals.berry-rental-editorial{position:sticky;top:0}
+    .berry-home-stack > #blog{border-radius:24px 24px 0 0;box-shadow:0 -12px 32px rgba(52,61,56,.13);margin-top:-24px}
+  }
+  /* Keyboard navigation and focused content must never be obscured by a pinned section. */
+  .berry-home-stack:has(:focus-visible) > #home-top,.berry-home-stack:has(:focus-visible) > #rentals.berry-rental-editorial{position:relative;top:auto}
+  @supports (animation-timeline: scroll()) {
+    .berry-home-stack > #home-top .cf-hero-scene,.berry-home-stack > #home-top .cf-hero-court{animation:berry-stack-depth linear both;animation-timeline:scroll(root block);animation-range:0px 100vh}
+    .berry-home-stack:has(:focus-visible) > #home-top .cf-hero-scene,.berry-home-stack:has(:focus-visible) > #home-top .cf-hero-court{animation:none}
+  }
+}
+@keyframes berry-stack-depth{from{scale:1}to{scale:.91}}
