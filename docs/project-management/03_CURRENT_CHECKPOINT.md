@@ -533,3 +533,7 @@ Owner approved placement after court booking and before Blog, with no duplicate 
 
 ### 2026-12-15 — Approved customer Paddles Option 4 (BL-005 / 4.2)
 Owner selected Option 4 and authorized implementation. App.jsx commit bdbe83d4541d5afc071f3c641d0781f3aa389149 and index.css commit d7561c2c3e1cf3a575f8c05bb59aeabcf10bdf9d: Paddles Coming Soon inline heading, wider copy column, full-width sage notification strip, separate rounded berry CTA with guest arrow; responsive wrapping, existing artwork, settings and subscription handlers retained. Applies to embedded and standalone page. Source readback verified. Preview dpl_ESYgrJWUDtaRDdkYSCDwJewbMBPg https://courtflow-k0irw4fgp-iseany.vercel.app; deployment check: READY. Desktop/mobile visual and subscription browser regression pending. No database changes or production promotion. Next owner visual acceptance, then resume Session 6.
+
+
+### 2026-12-15 — Option 4 notification width refinement
+Owner screenshot showed excessive sage strip width. CSS-only commit 8cf6995359eb04187db4d81e8e83ba8bd168c8d9 caps strip at 560px while retaining responsive 100% width below cap. Source readback verified; visual acceptance pending. No other layout, functionality, DB or production changes.
