@@ -288,3 +288,6 @@ Owner declined a separate genuine GCash payment test. Existing manual payment ar
 
 ### 2026-12-14 — Option 4 selected; email campaigns deferred
 Owner selected Option 4 for Paddle Rentals admin, keep current sidebar. Adapt only existing features and actual data; no illustrative prices/items, direct delete or generalized email actions. New Email Campaigns concept logged BL-008, subject to separate scope, consent and design approval after turnover. Future designs offered as 5–10 choices when no approved reference exists.
+
+### 2026-12-14 — Interim email announcement location
+Move existing paddle subscribers and launch announcement to Settings, not a new sidebar tab yet. Keep Paddle Rentals exclusively rental management. BL-008 full Email Campaigns remains future scope. Engineering adaptation: rental-only real total/active/hidden counts replace email metrics; full-width table. Preserve one-time launch gate and existing data; no email sent.
