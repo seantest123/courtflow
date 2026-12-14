@@ -483,3 +483,6 @@ Owner reported the requested consolidated-preview customer walkthrough worked (a
 
 ### 2026-12-14 — Approved Option 4 rental workspace
 Scoped src/App.jsx and src/index.css admin rentals presentation update; sidebar/customer UI unchanged, original handlers retained. BL-008 email campaigns deferred. Build/browser verification pending; no production promotion or DB changes.
+
+### 2026-12-14 — Option 4 reference fidelity correction
+Fix shared CSS class collision and restore reference layout/typography/berry accents within rental admin workspace only. Keep actual data and actions. Owner rejected previous render; final visual acceptance open.
