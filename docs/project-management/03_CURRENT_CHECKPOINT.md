@@ -573,3 +573,7 @@ Owner said design work is done for now and requested priority review. Stop addit
 
 ### 2026-12-15 — 5.11 regression restart
 Verified preview dpl_C5VPCB95qDoFaJnuwRiZ42mUsF5m READY at 3231c9f5bfdb4a276267d2ece00897680272deae, development target, build logs 1823 modules, JS 765.08 kB (210.92 kB gzip), CSS 68.93 kB. Chunk warning retained for 5.10 measurement, no optimization undertaken. Exact-source mocked scrollToMountedSection checks 8/8 passed: four section anchors, home, missing target, reduced motion and negative clamp. Local browser network DNS unavailable; no actual rendered or authenticated browser pass claimed. Next owner targeted preview regression: desktop/mobile menu, date dropdown, select/deselect slots without payment, signed-in membership hidden and keyboard navigation. No application, DB or production changes.
+
+
+### 2026-12-15 — Targeted browser regression acceptance
+Owner reported all five checks passed on latest preview: menu destinations, calendar dropdown/date selection, three-slot select/deselect, membership hidden after login, phone scrolling/layout. Credit owner-reported targeted regression pass (5.11/5.9), not exhaustive browser/accessibility or full regression certification. No payment initiated. End visual iteration. Next active task: 5.4 booking conflict/concurrency verification, reconcile existing rollback evidence and identify safe remaining independent transaction tests; no real payment or persistent fixture without approval. Existing release gates retained.
