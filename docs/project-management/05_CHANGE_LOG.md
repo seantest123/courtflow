@@ -511,3 +511,7 @@ Owner approved source-only title change to Paddles. Commit 365caae450ff625a28197
 
 ### 2026-12-15 — Customer navigation label clarification
 Owner clarified menu label should be Paddles, hero heading Paddle Rentals. Commit a01a39a84f7eee55fc6a73ace65976f516deb166 changes desktop/mobile customer navigation and both customer hero heading variants only; exact source readback verified. Admin labels, routing, artwork, subscription behavior and layout unchanged. Preview visual acceptance pending; no database changes or production promotion.
+
+
+### 2026-12-15 — Customer Paddles navigation consistency
+Owner reported abrupt page switch rather than homepage scroll. Root cause: desktop/mobile rental menu still invoked separate view despite embedded homepage section. Commit c50b7e564032136627572190f37205fb80a330aa routes both menus through existing scrollToSection and adds rentals anchor to both embedded render variants; existing nav offset, reduced-motion preference and cross-view handling reused. Exact source readback verified. Standalone component retained; no other animations, CSS, DB or production changes. Preview/browser verification pending. Recommended consistent subtle motion rather than random transitions; wider motion changes not implemented pending approval.
