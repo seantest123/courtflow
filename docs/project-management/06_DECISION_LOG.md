@@ -297,3 +297,7 @@ Owner preferred Sample #2 and requested modal edit. Preserve current sidebar, ac
 
 ### 2026-12-15 — Direct per-item visibility toggle approved
 Owner approved Active/Hidden switch next to Edit. Independent of global catalog publication; no checkout enablement, deletion or added scope. Use existing RLS and fail-closed response handling.
+
+
+### 2026-12-15 — Homepage Paddle Rentals placement (BL-005 / 4.2)
+Owner approved placement after court booking and before Blog, with no duplicate Coming Soon label outside existing design. Reused existing PaddleRentalsPage with semantic embedded section, preserving standalone page, artwork, internal heading, subscription and catalog logic. Source commit a5eadd94f7b7bce04d36b1d17589451e4e5d056f; readback verified. Preview build and visual/mobile acceptance pending; no database changes or production promotion. Next verify preview and owner acceptance before remaining visual items.
