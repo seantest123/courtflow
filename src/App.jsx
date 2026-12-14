@@ -3473,9 +3473,17 @@ function CustomerRestrictions({customer,onChanged,actionLock,busy,setBusy,uncert
  <div style={tile}><h4 style={{margin:"0 0 5px",fontSize:16}}>Activity history</h4><p style={{fontSize:12,color:COLORS.muted,margin:"0 0 16px"}}>Administrative changes to this account</p>{historyState!=="ready"&&<p role="status">{historyState==="error"?"History unavailable. Retry loading it.":"Loading history…"}</p>}{historyState==="error"&&<button className="cf-btn" disabled={busy} onClick={refresh}>Refresh history</button>}{historyState==="ready"&&history?.length===0&&<div style={{textAlign:"center",padding:"32px 12px",background:"#f7faf9",borderRadius:8}}><strong style={{fontSize:14}}>No account changes yet</strong><p style={{fontSize:12,color:COLORS.muted,margin:"6px 0 0"}}>Future actions will appear here.</p></div>}<div style={{maxHeight:420,overflowY:"auto"}}>{historyState==="ready"&&history?.map(h=><div key={h.id} style={{borderTop:"1px solid "+COLORS.border,padding:"14px 0",overflowWrap:"anywhere"}}><strong style={{fontSize:14}}>{labels[h.action]||h.action}</strong><div style={{fontSize:12,color:COLORS.muted,margin:"4px 0 8px"}}>{new Date(h.created_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</div><div style={{fontSize:13}}>{h.reason}</div>{["credit","deduct"].includes(h.action)&&<div style={{fontSize:13,fontWeight:600,marginTop:6}}>{money(h.before_state.balance)} → {money(h.after_state.balance)}</div>}<small style={{color:COLORS.muted,fontSize:10}}>Admin: {h.admin_id}</small></div>)}</div></div></div></section>;
 }
 
+function customerNoteArgs(customers,id,notes,previous){
+  if(typeof id!=="string"||!id||typeof notes!=="string"||typeof previous!=="string"||notes.length>10000||previous.length>10000)throw Error("Invalid note");
+  const customer=customers.find(c=>c.id===id);
+  if(!customer||(customer.notes||"")!==previous)throw Error("Note changed");
+  if(notes===previous)return null;
+  return {p_user:id,p_notes:notes,p_previous:previous};
+}
 function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId,onChanged,loadState,actionLock,actionBusy,setActionBusy,actionUncertain,setActionUncertain}){
   const [selected,setSelected]=useState(null);
   const [note,setNote]=useState("");
+  const [noteBaseline,setNoteBaseline]=useState("");
   const [sort,setSort]=useState("recent");
   const [page,setPage]=useState(0);
   const money=n=>Number(n||0).toLocaleString("en-PH",{style:"currency",currency:"PHP"});
@@ -3484,7 +3492,12 @@ function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId,onC
   const currentPage=Math.min(page,Math.max(0,Math.ceil(filtered.length/15)-1));
   const panel={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:20,minWidth:0};
   const primary={background:COLORS.pine,color:"#fff",padding:"10px 16px",borderRadius:8,fontWeight:600};
-  function choose(c){if(customer&&note!==(customer.notes||"")&&!confirm("Discard unsaved note changes?"))return;setSelected(c.id);setNote(c.notes||"");}
+  function choose(c){if(actionLock.current||savingNoteId)return;if(customer&&note!==noteBaseline&&!confirm("Discard unsaved note changes?"))return;setSelected(c.id);setNote(c.notes||"");setNoteBaseline(c.notes||"");}
+  async function submitNote(){
+    if(!customer||actionLock.current||savingNoteId)return;
+    const draft=note;
+    if(await saveNote(customer.id,draft,noteBaseline))setNoteBaseline(draft);
+  }
   return <div style={{display:"grid",gap:20}}>
     <div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Customer management</h2><p style={{margin:0,color:COLORS.muted}}>Customer directory, account balances and internal notes.</p></div>
     {actionUncertain&&<p role="alert">A customer change requires verification. Reload and review the account before making further adjustments.</p>}
@@ -3492,7 +3505,7 @@ function CustomerDirectory({customers,search,setSearch,saveNote,savingNoteId,onC
     <section style={panel}><div className="berry-hub-heading" style={{marginBottom:18}}><div><h3 style={{margin:"0 0 4px"}}>Customer directory</h3><small style={{color:COLORS.muted}}>{filtered.length} matching records</small></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input aria-label="Search customers" className="cf-input" placeholder="Search name, email or phone" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/><select aria-label="Sort customers" className="cf-input" value={sort} onChange={e=>{setSort(e.target.value);setPage(0);}}><option value="recent">Newest first</option><option value="name">Name A–Z</option><option value="bookings">Most bookings</option></select></div></div>
     {filtered.length===0?<div style={{padding:"40px 12px",textAlign:"center",color:COLORS.muted}}>No matching customer records.</div>:<div style={{overflowX:"auto"}}><table className="berry-directory-table"><thead><tr>{["Customer","Phone","Joined","Booking records","Account balance",""].map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{filtered.slice(currentPage*15,currentPage*15+15).map(c=><tr key={c.id}><td><div style={{display:"flex",alignItems:"center",gap:12}}><Avatar name={c.name} avatarUrl={c.avatar_url} size={36}/><div><strong>{c.name||"Unnamed customer"}</strong><div style={{fontSize:12,color:COLORS.muted}}>{c.email||"—"}</div></div></div></td><td>{c.phone||"—"}</td><td>{formatJoinDate(c.created_at)}</td><td>{c.orderCount}</td><td style={{fontVariantNumeric:"tabular-nums"}}>{money(c.balance)}</td><td><button className="cf-btn" style={{...primary,background:COLORS.pineLight,color:COLORS.pine}} onClick={()=>choose(c)}>View profile</button></td></tr>)}</tbody></table></div>}
     <div className="berry-hub-heading" style={{marginTop:16,fontSize:12,color:COLORS.muted}}><span>{filtered.length?currentPage*15+1:0}–{Math.min((currentPage+1)*15,filtered.length)} of {filtered.length}</span><div style={{display:"flex",gap:12}}><button className="cf-btn" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Previous</button><button className="cf-btn" disabled={(currentPage+1)*15>=filtered.length} onClick={()=>setPage(currentPage+1)}>Next</button></div></div></section>
-    {customer&&<StudioModal title="Customer profile" busy={!!savingNoteId||actionBusy} onClose={()=>{if(note===(customer.notes||"")||confirm("Discard unsaved note changes?"))setSelected(null);}}><div style={{display:"flex",alignItems:"center",gap:16,paddingBottom:20}}><Avatar name={customer.name} avatarUrl={customer.avatar_url} size={60}/><div style={{minWidth:0}}><h3 style={{margin:"0 0 4px",fontSize:21}}>{customer.name||"Customer profile"}</h3><div style={{color:COLORS.muted,overflowWrap:"anywhere",fontSize:13}}>{customer.email}</div><small style={{color:COLORS.muted}}>Member since {formatJoinDate(customer.created_at)} · {customer.phone||"No phone recorded"}</small></div></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:24}}>{[["Booking records",customer.orderCount,"Recorded reservations"],["Paddle rentals","—","Tracking not yet enabled"],["Account balance",money(customer.balance),"Recorded credit"]].map(([label,value,description])=><div key={label} style={{background:"#f5f7f8",border:"1px solid "+COLORS.border,borderRadius:10,padding:14}}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:22,margin:"8px 0"}}>{value}</strong><small style={{color:COLORS.muted}}>{description}</small></div>)}</div><section style={{border:"1px solid "+COLORS.border,borderRadius:12,padding:18}}><h3 style={{margin:"0 0 6px",fontSize:16}}>Internal customer notes</h3><p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Visible to staff only.</p><textarea aria-label="Internal customer notes" className="cf-input" style={{display:"block",width:"100%",minHeight:100,padding:12,resize:"vertical"}} value={note} disabled={!!savingNoteId} onChange={e=>setNote(e.target.value)}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" style={primary} disabled={!!savingNoteId||note===(customer.notes||"")} onClick={()=>saveNote(customer.id,note,customer.notes||"")}>{savingNoteId?"Saving…":"Save note"}</button></div></section><CustomerRestrictions key={customer.id} customer={customer} onChanged={onChanged} actionLock={actionLock} busy={actionBusy} setBusy={setActionBusy} uncertain={actionUncertain} setUncertain={setActionUncertain}/></StudioModal>}</>}
+    {customer&&<StudioModal title="Customer profile" busy={!!savingNoteId||actionBusy} onClose={()=>{if(actionLock.current||savingNoteId)return;if(note===noteBaseline||confirm("Discard unsaved note changes?"))setSelected(null);}}><div style={{display:"flex",alignItems:"center",gap:16,paddingBottom:20}}><Avatar name={customer.name} avatarUrl={customer.avatar_url} size={60}/><div style={{minWidth:0}}><h3 style={{margin:"0 0 4px",fontSize:21}}>{customer.name||"Customer profile"}</h3><div style={{color:COLORS.muted,overflowWrap:"anywhere",fontSize:13}}>{customer.email}</div><small style={{color:COLORS.muted}}>Member since {formatJoinDate(customer.created_at)} · {customer.phone||"No phone recorded"}</small></div></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:24}}>{[["Booking records",customer.orderCount,"Recorded reservations"],["Paddle rentals","—","Tracking not yet enabled"],["Account balance",money(customer.balance),"Recorded credit"]].map(([label,value,description])=><div key={label} style={{background:"#f5f7f8",border:"1px solid "+COLORS.border,borderRadius:10,padding:14}}><small style={{color:COLORS.muted}}>{label}</small><strong style={{display:"block",fontSize:22,margin:"8px 0"}}>{value}</strong><small style={{color:COLORS.muted}}>{description}</small></div>)}</div><section style={{border:"1px solid "+COLORS.border,borderRadius:12,padding:18}}><h3 style={{margin:"0 0 6px",fontSize:16}}>Internal customer notes</h3><p style={{fontSize:12,color:COLORS.muted,marginBottom:12}}>Visible to staff only.</p><textarea aria-label="Internal customer notes" className="cf-input" style={{display:"block",width:"100%",minHeight:100,padding:12,resize:"vertical"}} value={note} disabled={!!savingNoteId||actionBusy} onChange={e=>setNote(e.target.value)}/><div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button className="cf-btn" style={primary} disabled={!!savingNoteId||actionBusy||note===noteBaseline} onClick={submitNote}>{savingNoteId?"Saving…":"Save note"}</button></div></section><CustomerRestrictions key={customer.id} customer={customer} onChanged={onChanged} actionLock={actionLock} busy={actionBusy||!!savingNoteId} setBusy={setActionBusy} uncertain={actionUncertain} setUncertain={setActionUncertain}/></StudioModal>}</>}
   </div>;
 }
 
@@ -4016,7 +4029,7 @@ function AdminView({ courtId }) {
     finally{closureLock.current=false;setClosureBusy(false);}
   }
 
-  async function loadCustomers(){
+  async function loadCustomers(expectedId,expectedNote){
     const request=++customerRequest.current;
     try{
       const [users,notes,bookings]=await Promise.all([
@@ -4026,20 +4039,25 @@ function AdminView({ courtId }) {
       ]);
       if(request!==customerRequest.current)return false;
       const merged=mergeCustomerDirectory(users,notes,bookings);
-      setCustomers(merged);setCustomerLoadState("ready");return true;
+      setCustomers(merged);setCustomerLoadState("ready");
+      return typeof expectedId!=="string"||merged.some(u=>u.id===expectedId&&(u.notes||"")===expectedNote);
     }catch{if(request===customerRequest.current)setCustomerLoadState("error");return false;}
   }
 
   async function saveCustomerNote(id,notes,previous){
-    if(noteLock.current||customerActionLock.current||customerLoadState!=="ready")return;
-    if(notes.length>10000){alert("Notes must be at most 10,000 characters.");return;}
-    noteLock.current=true;setSavingNoteId(id);
+    if(noteLock.current||customerActionLock.current||customerLoadState!=="ready")return false;
+    if(typeof notes==="string"&&notes.length>10000){alert("Notes must be at most 10,000 characters.");return false;}
+    let args;
+    try{args=customerNoteArgs(customers,id,notes,previous);}catch{alert("Note change could not be confirmed. Refresh the customer record before retrying.");return false;}
+    if(!args)return false;
+    noteLock.current=true;customerActionLock.current=true;setSavingNoteId(id);
     try{
-      const {data,error}=await supabaseAdmin.rpc("berry_admin_save_customer_note",{p_user:id,p_notes:notes,p_previous:previous});
-      if(error||data!==true){alert("Note change could not be confirmed. Refresh the customer record before retrying.");await loadCustomers();return;}
-      await loadCustomers();
-    }catch{alert("Note change could not be confirmed. Refresh the customer record before retrying.");await loadCustomers();}
-    finally{noteLock.current=false;setSavingNoteId(null);}
+      const {data,error}=await supabaseAdmin.rpc("berry_admin_save_customer_note",args);
+      if(error||data!==true)throw Error("Note change uncertain");
+      if(!await loadCustomers(id,notes)){alert("Note change could not be confirmed. Refresh the customer record before retrying.");return false;}
+      return true;
+    }catch{alert("Note change could not be confirmed. Refresh the customer record before retrying.");await loadCustomers();return false;}
+    finally{noteLock.current=false;customerActionLock.current=false;setSavingNoteId(null);}
   }
 
   async function adminCancelBooking(booking) {
