@@ -532,7 +532,7 @@ button:disabled { cursor: not-allowed; }
 .berry-editorial-intro{max-width:none;margin-bottom:24px}
 .berry-editorial-art{left:57%}
 .berry-rental-editorial .berry-launch-subscription{background:transparent;border:0;border-radius:0;padding:0;max-width:none;box-shadow:none}
-.berry-editorial-notify-strip{display:flex;align-items:center;gap:18px;background:var(--brand-secondary);border-radius:18px;padding:clamp(14px,2vw,24px);width:100%;box-sizing:border-box}
+.berry-editorial-notify-strip{display:flex;align-items:center;gap:18px;background:var(--brand-secondary);border-radius:18px;padding:clamp(14px,2vw,24px);width:100%;max-width:560px;box-sizing:border-box}
 .berry-editorial-notify-strip>svg{flex:none;color:var(--brand-accent)}
 .berry-editorial-notify-copy{min-width:0;border-left:1px solid var(--brand-border);padding-left:18px}
 .berry-editorial-notify-copy strong{display:block;font-size:clamp(16px,2.7cqi,22px);line-height:1.35}
