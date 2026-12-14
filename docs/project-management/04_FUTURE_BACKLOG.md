@@ -10,3 +10,5 @@ Feature freeze active. Record new ideas here without implementation. Review afte
 | BL-005 | Owner observation: Paddle Rentals placement on customer homepage (existing standalone Coming Soon page retained) | Clarify desired approved layout at Phase 4 acceptance; no implementation authorized |
 | BL-006 | Owner observation: customer-facing Events page (existing admin event management retained) | Clarify original delivery scope and approved design before scheduling; no implementation authorized |
 | BL-007 | Owner-reported Paddle Rentals administrator page confusing spacing, structure and information density | Phase 4 acceptance/design clarification before turnover; owner-approved layout required; no redesign authorized |
+
+| BL-008 | Dedicated Email Campaigns admin workspace: compose announcements, discounts and exclusive events, eligible opt-in subscriber/customer/VIP or selected recipient segments, VIP labels, preview/test send, confirmation, delivery tracking | Post-turnover scope review; consent, opt-out/suppression, authorization, rate limits, deduplication, audit and safe delivery required; not authorized for implementation |

@@ -285,3 +285,6 @@ Owner reported the requested consolidated-preview customer walkthrough worked (a
 
 ### 2026-12-14 — No deliberate real-money QA transfer
 Owner declined a separate genuine GCash payment test. Existing manual payment architecture and business rules unchanged. Credit actual rollback approval/integrity and controlled browser rejection evidence, but preserve genuine admin approval/confirmation email as unverified until first real booking or separately authorized owner acceptance. Do not fabricate receipt/payment or mark full payment acceptance passed. No extra charge for QA. Resume approved roadmap.
+
+### 2026-12-14 — Option 4 selected; email campaigns deferred
+Owner selected Option 4 for Paddle Rentals admin, keep current sidebar. Adapt only existing features and actual data; no illustrative prices/items, direct delete or generalized email actions. New Email Campaigns concept logged BL-008, subject to separate scope, consent and design approval after turnover. Future designs offered as 5–10 choices when no approved reference exists.
