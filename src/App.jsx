@@ -4426,8 +4426,10 @@ function AdminApp() {
   }, []);
 
   async function refreshAdmin(){
+    if(adminActionLock.current)return;
     const request=++adminCheckRequest.current;
     const identity=adminSession.current;
+    if(!identity.id){setAuthorized(null);setChecking(false);return;}
     try{
       const id=await checkAdmin();
       if(request!==adminCheckRequest.current||adminSession.current!==identity)return;
@@ -4439,13 +4441,14 @@ function AdminApp() {
     let active=true,timer;
     const {data:listener}=supabaseAdmin.auth.onAuthStateChange((_event,session)=>{
       if(!active)return;
-      const id=session?.user.id??null;
+      const id=session?.user?.id??null;
       if(adminSession.current.id!==id){
         adminSession.current={id,generation:adminSession.current.generation+1};
         ++adminCheckRequest.current;setAuthorized(null);setChecking(!!id);
       }
+      clearTimeout(timer);
       if(!id){setChecking(false);return;}
-      clearTimeout(timer);timer=setTimeout(()=>{if(active)refreshAdmin();},0);
+      timer=setTimeout(()=>{if(active)refreshAdmin();},0);
     });
     const poll=setInterval(refreshAdmin,30000);
     window.addEventListener("focus",refreshAdmin);
@@ -4453,30 +4456,47 @@ function AdminApp() {
   },[]);
   async function handleAdminLogin(e){
     e.preventDefault();if(adminActionLock.current)return;
-    adminActionLock.current=true;setError("");setLoading(true);
+    adminActionLock.current=true;++adminCheckRequest.current;setError("");setLoading(true);
+    let identity=null;
     try{
       const {data,error:signInError}=await supabaseAdmin.auth.signInWithPassword({email:email.trim(),password});
-      if(signInError||!data?.session)throw Error("Unable to sign in. Check your credentials.");
-      const identity=adminSession.current;
+      if(signInError||!data?.session||!data.user?.id||data.session.user?.id!==data.user.id)throw Error("Unable to sign in. Check your credentials.");
+      identity=adminSession.current;
+      if(identity.id!==data.user.id)return;
+      const request=++adminCheckRequest.current;
       const id=await checkAdmin();
-      if(adminSession.current!==identity||identity.id!==data.user?.id)return;
+      if(adminSession.current!==identity||request!==adminCheckRequest.current)return;
       if(id!==identity.id){
-        await supabaseAdmin.auth.signOut({scope:"local"});
+        setAuthorized(null);
+        const {error:logoutError}=await supabaseAdmin.auth.signOut({scope:"local"});
+        if(logoutError)throw logoutError;
+        if(adminSession.current===identity){adminSession.current={id:null,generation:identity.generation+1};++adminCheckRequest.current;}
         setError("This account does not have admin access.");return;
       }
       setPassword("");setAuthorized(id);
     }catch{setError("Unable to sign in to the administrator account. Check your credentials and connection.");}
-    finally{adminActionLock.current=false;setLoading(false);setChecking(false);}
+    finally{
+      adminActionLock.current=false;setLoading(false);
+      if(adminSession.current.id&&adminSession.current!==identity){await refreshAdmin();}
+      else setChecking(false);
+    }
   }
   async function handleAdminLogout(){
     if(adminActionLock.current)return;
-    adminActionLock.current=true;setLoading(true);setError("");
+    adminActionLock.current=true;++adminCheckRequest.current;setLoading(true);setError("");
+    const identity=adminSession.current;
+    let failed=false;
     try{
       const {error}=await supabaseAdmin.auth.signOut({scope:"local"});
       if(error)throw error;
+      if(adminSession.current===identity){adminSession.current={id:null,generation:identity.generation+1};}
       ++adminCheckRequest.current;setAuthorized(null);setPassword("");
-    }catch{setError("Unable to log out. Please try again.");}
-    finally{adminActionLock.current=false;setLoading(false);}
+    }catch{failed=true;setError("Unable to log out. Please try again.");}
+    finally{
+      adminActionLock.current=false;setLoading(false);
+      if(adminSession.current.id&&(failed||adminSession.current!==identity))await refreshAdmin();
+      else setChecking(false);
+    }
   }
 
   if (checking) {
