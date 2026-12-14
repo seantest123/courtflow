@@ -909,6 +909,46 @@ function PaddleRentalsPage({onBook,userId,onLogin,onAccount,adminViewAuthorized,
   return <Container id={embedded?"rentals":undefined} className="berry-rentals-live"><header><span className="berry-rentals-kicker">THE BERRY SMASH · EQUIPMENT</span><h1>Paddle Rentals</h1><p>Choose a game-ready paddle and add it to an eligible court booking.</p></header><div className="berry-rental-live-grid"><section><div className="berry-rental-filter"><strong>Available paddles</strong><span>{paddles.length} prepared</span></div><div className="berry-paddle-grid">{paddles.map(p=><article key={p.id} className="berry-paddle-card">{p.image_url?<img src={p.image_url} alt={p.name}/>:<div className="berry-paddle-placeholder">Add product photo</div>}<div className="berry-paddle-card-body"><small>{p.brand||"The Berry Smash"}</small><h2>{p.name}</h2><p>{p.description||"Game-ready rental paddle."}</p><div className="berry-paddle-tags">{(p.play_style||[]).map(t=><span key={t}>{t}</span>)}</div><strong>₱{Number(p.price).toFixed(0)} / {p.pricing_unit}</strong><div className="berry-paddle-stock">{p.quantity} available</div><button className="cf-btn" disabled>+ Add to Booking</button></div></article>)}</div></section><aside className="berry-rental-summary"><h2>Rental summary</h2><p>Select your court schedule first. Paddle checkout will appear here when rental add-ons are enabled.</p><button className="cf-btn" onClick={onBook}>Book a Court</button></aside></div></Container>;
 }
 
+function HomeStack({children}) {
+  const stackRef=useRef(null);
+  useEffect(()=>{
+    const root=stackRef.current;
+    if(!root||typeof ResizeObserver==="undefined")return;
+    const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame=0,sections=[];
+    const measure=()=>{
+      frame=0;
+      const nav=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h"))||76;
+      const height=document.documentElement.clientHeight;
+      for(const section of sections){
+        const top=Math.min(nav,height-section.offsetHeight);
+        section.style.setProperty("--berry-stack-top",top+"px");
+      }
+    };
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
+    const resize=new ResizeObserver(schedule);
+    const sync=()=>{
+      resize.disconnect();
+      sections=Array.from(root.children).filter(el=>el.matches("section[id]"));
+      sections.forEach(el=>resize.observe(el));
+      schedule();
+    };
+    const mutation=new MutationObserver(sync);
+    mutation.observe(root,{childList:true});
+    window.addEventListener("resize",schedule);
+    motion.addEventListener?.("change",schedule);
+    sync();
+    return()=>{
+      mutation.disconnect();resize.disconnect();
+      window.removeEventListener("resize",schedule);
+      motion.removeEventListener?.("change",schedule);
+      if(frame)cancelAnimationFrame(frame);
+      sections.forEach(el=>el.style.removeProperty("--berry-stack-top"));
+    };
+  },[]);
+  return <div className="berry-home-stack" ref={stackRef}>{children}</div>;
+}
+
 function CustomerApp() {
   const [view, setView] = useState(() => new URLSearchParams(window.location.search).has("email_verify") ? "account" : "home");
   const [panelOpen, setPanelOpen] = useState(false);
@@ -1466,7 +1506,7 @@ function CustomerApp() {
     window.scrollTo(0, 0);
   }
   function scrollToMountedSection(id){
-    const el=(id==="rentals"?document.querySelector('[data-scroll-anchor="rentals"]'):null)||document.getElementById(id);
+    const el=Array.from(document.querySelectorAll("[data-scroll-anchor]")).find(node=>node.dataset.scrollAnchor===id)||document.getElementById(id);
     if(!el)return false;
     const navH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-h"))||76;
     const targetTop=id==="home-top"?0:el.getBoundingClientRect().top+window.scrollY-navH;
@@ -2238,7 +2278,7 @@ function CustomerApp() {
       {effectiveView === "rentals" && <PaddleRentalsPage onBook={()=>scrollToSection("booking")} userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} onAccount={()=>goToView("account")} adminViewAuthorized={adminViewAuthorized} />}
 
       {effectiveView === "home" && (
-        <div className="berry-home-stack">
+        <HomeStack>
           <section id="home-top" className="cf-hero">
             <div className="cf-hero-court" aria-hidden="true">
               <div className="cf-court-boundary" />
@@ -2280,6 +2320,8 @@ function CustomerApp() {
           </section>
 
           {!loggedIn && (
+          <>
+          <div className="berry-stack-anchor" data-scroll-anchor="membership" aria-hidden="true"/>
           <section id="membership" className="cf-scroll-section" style={{ paddingLeft: 32, paddingRight: 32, paddingTop: 56, paddingBottom: 56 }}>
             <div style={{ maxWidth: 480, margin: "0 auto" }}>
               <h2 className="cf-heading" style={{ fontSize: 30, color: COLORS.onyx, textAlign: "center", marginBottom: 8 }}>
@@ -2324,8 +2366,10 @@ function CustomerApp() {
                 </form>
             </div>
           </section>
+          </>
           )}
 
+          <div className="berry-stack-anchor" data-scroll-anchor="booking" aria-hidden="true"/>
           <section id="booking" className="cf-scroll-section">
             {bookingLocked ? (
               <div style={{ padding: "100px 32px", maxWidth: 480, margin: "0 auto", textAlign: "center" }}>
@@ -2365,6 +2409,7 @@ function CustomerApp() {
           <div className="berry-stack-anchor" data-scroll-anchor="rentals" aria-hidden="true"/>
           <PaddleRentalsPage embedded onBook={()=>scrollToSection("booking")} userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} onAccount={()=>goToView("account")} adminViewAuthorized={adminViewAuthorized} />
 
+          <div className="berry-stack-anchor" data-scroll-anchor="blog" aria-hidden="true"/>
           <section id="blog" className="cf-scroll-section" style={{ paddingLeft: 32, paddingRight: 32, paddingTop: 56, paddingBottom: 56 }}>
             <div style={{ maxWidth: 560, margin: "0 auto", textAlign: "center" }}>
               <h2 className="cf-heading" style={{ fontSize: 26, color: COLORS.onyx, marginBottom: 8 }}>Blog</h2>
@@ -2375,7 +2420,7 @@ function CustomerApp() {
           <footer style={{ textAlign: "center", padding: "20px 32px", fontSize: 12.5, color: COLORS.muted }}>
             © 2026 The Berry Smash • All rights reserved.
           </footer>
-        </div>
+        </HomeStack>
       )}
 
       {effectiveView === "account" && (
