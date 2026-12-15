@@ -3,11 +3,17 @@ import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 Deno.serve(async req => {
  const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
- if(!key || req.headers.get("Authorization") !== "Bearer "+key) return new Response("Unauthorized",{status:401});
+ if(!key) return new Response("Unavailable",{status:503});
+ if(req.method!=="POST") return new Response("Method not allowed",{status:405});
+ const candidate=req.headers.get("x-berry-worker-secret");
+ if(!candidate || !/^[a-f0-9]{64}$/.test(candidate)) return new Response("Unauthorized",{status:401});
+ const db=createClient(Deno.env.get("SUPABASE_URL")!,key,{auth:{persistSession:false}});
+ const {data:authorized,error:authError}=await db.rpc("berry_verify_confirmation_worker",{candidate});
+ if(authError || authorized!==true) return new Response("Unauthorized",{status:401});
  if(req.method!=="POST") return new Response("Method not allowed",{status:405});
  const sender=Deno.env.get("GMAIL_USER"), password=Deno.env.get("GMAIL_APP_PASSWORD");
  if(sender!=="theberrysmash@gmail.com" || !password || password.length!==16 || /\s/.test(password)) return new Response("SMTP unavailable",{status:503});
- const db=createClient(Deno.env.get("SUPABASE_URL")!,key,{auth:{persistSession:false}});
+
  const {data:jobs,error}=await db.from("berry_manual_confirmation_queue").select("payment_id,booking_id").eq("status","pending").order("created_at").limit(5);
  if(error) return new Response("Queue unavailable",{status:503});
  let accepted=0, uncertain=0;
