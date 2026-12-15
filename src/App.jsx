@@ -1056,7 +1056,8 @@ function CustomerApp() {
   const [customerCourtError,setCustomerCourtError]=useState(false);
   const [bookingError, setBookingError] = useState("");
   const [qrInfo, setQrInfo] = useState(null);
-  const [showLogin, setShowLogin] = useState(false);
+  const [showLogin, setShowLogin] = useState(()=>new URLSearchParams(window.location.search).get("login")==="1");
+  useEffect(()=>{const url=new URL(window.location.href);if(url.searchParams.get("login")==="1"){url.searchParams.delete("login");window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);}},[]);
   const [authMode, setAuthMode] = useState("login");
   const [showPw, setShowPw] = useState(false);
   const [authName, setAuthName] = useState("");
@@ -1380,7 +1381,7 @@ function CustomerApp() {
     setForgotLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(requestedEmail, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: "https://theberrysmash.com/reset-password",
       });
       if (error) { setForgotError("Unable to request a reset link. Please try again."); return; }
       setForgotSentEmail(requestedEmail);setForgotSent(true);
@@ -4815,6 +4816,17 @@ function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const resetLock=useRef(false);
+  const [signedOut,setSignedOut]=useState(false);
+  async function finishRecovery(){
+    try {
+      const {error:logoutError}=await supabase.auth.signOut({scope:"local"});
+      const {data,error:sessionError}=await supabase.auth.getSession();
+      if(sessionError||data?.session||!data)throw Error("Session not cleared");
+      setSignedOut(true);
+      if(logoutError)setError("You are signed out on this device, but server sign-out could not be confirmed.");
+    } catch {setError("Your password was updated, but sign-out could not be confirmed. Retry sign-out before continuing.");}
+  }
+  async function retrySignOut(){if(resetLock.current)return;resetLock.current=true;setLoading(true);setError("");try{await finishRecovery();}finally{resetLock.current=false;setLoading(false);}}
 
   async function handleReset(e) {
     e.preventDefault();
@@ -4834,6 +4846,7 @@ function ResetPassword() {
       if (updateErr) { setError(authFailureMessage(updateErr,"reset")); return; }
       if(!data?.user?.id){setError("Password update could not be confirmed. Request a new reset link if needed.");return;}
       setPassword("");setConfirmPassword("");setDone(true);
+      await finishRecovery();
     } catch { setError("Unable to update your password. Request a new reset link if necessary."); }
     finally { resetLock.current=false;setLoading(false); }
   }
@@ -4849,10 +4862,9 @@ function ResetPassword() {
         <p style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, marginBottom: 16 }}>Reset your password</p>
         {done ? (
           <>
-            <p style={{ fontSize: 13, color: COLORS.muted, marginBottom: 16 }}>Your password has been updated.</p>
-            <a href="/" style={{ display: "inline-block", height: 42, lineHeight: "42px", padding: "0 20px", borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, textDecoration: "none" }}>
-              Go to The Berry Smash
-            </a>
+            <p role="status" style={{ fontSize: 14, color: COLORS.muted, marginBottom: 16 }}><strong>Password successfully updated.</strong>{signedOut?" Please sign in using your new password.":loading?" Ending your recovery session…":""}</p>
+            {error&&<p role="alert" style={{fontSize:12,color:COLORS.danger,marginBottom:12}}>{error}</p>}
+            {signedOut?<a href="/?login=1" style={{ display:"block",textAlign:"center",height:42,lineHeight:"42px",borderRadius:8,background:COLORS.pine,color:"#fff",fontSize:14,fontWeight:500,textDecoration:"none" }}>Sign in</a>:<button type="button" className="cf-btn" disabled={loading} onClick={retrySignOut} style={{width:"100%",height:42,borderRadius:8,background:COLORS.pine,color:"#fff"}}>{loading?"Signing out…":"Retry sign-out"}</button>}
           </>
         ) : (
           <form onSubmit={handleReset}>
