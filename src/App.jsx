@@ -117,6 +117,8 @@ function validWalletAmount(value) {
 function walletBalanceLabel(value,ready) {
   return ready&&validWalletAmount(value)?"₱"+Number(value).toFixed(2):"—";
 }
+function configuredBasePrice(rate,hours){if(typeof rate!=="number"||!Number.isFinite(rate)||rate<=0||!Number.isSafeInteger(Math.round(rate*100))||Math.round(rate*100)/100!==rate||!Number.isInteger(hours)||hours<0||hours>3)return NaN;const cents=Math.round(rate*100)*hours;return Number.isSafeInteger(cents)?cents/100:NaN;}
+function quoteLabel(value){return Number.isFinite(value)?"₱"+value.toFixed(2):"Unavailable";}
 function computeTotal(basePrice, method) {
   if (!method || method.isBalance) return basePrice;
   if (method.fee_type) {
@@ -1061,7 +1063,7 @@ function CustomerApp() {
   const mobileMenuToggle=useRef(null);
   const [showTerms, setShowTerms] = useState(false);
   const [courtId, setCourtId] = useState(null);
-  const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: null, hourly_rate: 300 });
+  const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: null, hourly_rate: null });
   const customerCourtRequest=useRef(0);
   const [customerCourtError,setCustomerCourtError]=useState(false);
   const [bookingError, setBookingError] = useState("");
@@ -1155,7 +1157,7 @@ function CustomerApp() {
     }
     load();return()=>{active=false;};
   },[currentUserId,panelOpen]);
-  const basePrice = Math.round(selected.length * Number(courtSettings.hourly_rate ?? 300) * 100) / 100;
+  const basePrice = configuredBasePrice(courtSettings.status ? courtSettings.hourly_rate : null, selected.length);
   const selectedMethod = payment==="balance"?{id:"balance",feePct:0,isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
   const holdActive = !!holdDeadline && step === "qr";
@@ -1332,7 +1334,7 @@ function CustomerApp() {
       !bookedHours.includes(slot.hour)&&!dayClosure?.fullDay&&!dayClosure?.partialHours?.has(slot.hour);
   }
 
-  const selectionValid=selected.length>=1&&selected.length<=3&&selected.every(slotCanBeSelected);
+  const selectionValid=Number.isFinite(basePrice)&&basePrice>0&&selected.length>=1&&selected.length<=3&&selected.every(slotCanBeSelected);
   useEffect(()=>{
     if(!availabilityReady||step!=="details"||panelOpen||manualLock.current)return;
     setSelected(prev=>{const next=prev.filter(slotCanBeSelected);return next.length===prev.length?prev:next;});
@@ -1681,6 +1683,7 @@ function CustomerApp() {
     if(payment==="balance"&&!balanceReady){setBookingError("Balance unavailable. Refresh your wallet before paying.");return;}
     if(payment==="balance"&&Number(profile.balance)<basePrice){setBookingError("Insufficient account balance.");return;}
     if(bookingRestricted){setBookingError(restrictionMessage);return;}
+    if(!Number.isFinite(basePrice)||basePrice<=0||!Number.isFinite(totalPrice)||totalPrice<=0){setBookingError("Current pricing unavailable. Refresh and review your booking.");return;}
     if(!selectionValid){setBookingError("Availability changed or could not be confirmed. Check your selected hours before continuing.");return;}
     if(payment==="balance"&&restriction?.balance_frozen){setBookingError("Your account balance is currently frozen. Please contact the court.");return;}
 
@@ -1816,7 +1819,7 @@ function CustomerApp() {
 
   const paymentEligible=payment==="balance"?balanceReady&&!balanceUncertain&&restrictionReady&&!restriction?.balance_frozen&&Number(profile.balance)>=basePrice:customerMode==="manual_approval"&&manualMethods.some(m=>m.id===payment);
   const checkoutNeedsReview = !manualStarting && (!selectionValid || reservationUncertain || balanceUncertain);
-  const canSubmitDetails = selectionValid && !bookingRestricted && !balanceUncertain && !reservationUncertain && paymentEligible && name.trim() && email.trim() && phone.trim() && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
+  const canSubmitDetails = Number.isFinite(basePrice) && basePrice>0 && Number.isFinite(totalPrice) && totalPrice>0 && selectionValid && !bookingRestricted && !balanceUncertain && !reservationUncertain && paymentEligible && name.trim() && email.trim() && phone.trim() && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
   function openPendingPayments(){
     resetSelection();setCheckoutManualPaymentId(null);setMyTab("pending");setAutoOpenManual(false);setRecoveryVersion(v=>v+1);goToView("account");
   }
@@ -2529,20 +2532,20 @@ function CustomerApp() {
                   {selected.map((s) => (
                     <div key={s.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
                       <span>{s.label}</span>
-                      <span>₱{Number(courtSettings.hourly_rate ?? 300).toFixed(2)}</span>
+                      <span>{quoteLabel(courtSettings.status ? courtSettings.hourly_rate : null)}</span>
                     </div>
                   ))}
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.muted, padding: "4px 0" }}>
                     <span>Subtotal</span>
-                    <span>₱{basePrice}</span>
+                    <span>{quoteLabel(basePrice)}</span>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.muted, padding: "4px 0" }}>
                     <span>Processing fee</span>
-                    <span>{selectedMethod ? `₱${(totalPrice - basePrice).toFixed(2)}` : "Select a method"}</span>
+                    <span>{selectedMethod ? quoteLabel(totalPrice - basePrice) : "Select a method"}</span>
                   </div>
                   <div style={{ borderTop: `1px solid ${COLORS.border}`, marginTop: 8, paddingTop: 8, display: "flex", justifyContent: "space-between", fontWeight: 500, fontSize: 14 }}>
                     <span>Total</span>
-                    <span>₱{totalPrice.toFixed(2)}</span>
+                    <span>{quoteLabel(totalPrice)}</span>
                   </div>
                 </div>
 
@@ -2590,8 +2593,8 @@ function CustomerApp() {
                         </span>
                         <span style={{ fontSize: 12 }}>
                           {m.isBalance
-                            ? m.available ? `₱${methodTotal}` : balanceUncertain ? "Review previous payment" : !balanceReady ? "Balance unavailable" : !restrictionReady ? "Checking access" : restriction.balance_frozen ? "Balance frozen" : "Insufficient balance"
-                            : m.available ? `₱${methodTotal}` : ["qrph", "gcash"].includes(m.id) ? "Unavailable" : "Coming soon"}
+                            ? m.available ? quoteLabel(methodTotal) : balanceUncertain ? "Review previous payment" : !balanceReady ? "Balance unavailable" : !restrictionReady ? "Checking access" : restriction.balance_frozen ? "Balance frozen" : "Insufficient balance"
+                            : m.available ? quoteLabel(methodTotal) : ["qrph", "gcash"].includes(m.id) ? "Unavailable" : "Coming soon"}
                         </span>
                       </button>
                     );
@@ -2631,7 +2634,7 @@ function CustomerApp() {
                   onClick={handleConfirm}
                   style={{ width: "100%", height: 46, borderRadius: 8, background: canSubmitDetails ? COLORS.onyx : COLORS.border, color: canSubmitDetails ? COLORS.gold : COLORS.muted, fontSize: 14, fontWeight: 500 }}
                 >
-                  {manualStarting?"Reserving...":customerMode==="manual_approval"&&payment!=="balance"?`Reserve & pay ₱${totalPrice.toFixed(2)}`:`Pay ₱${totalPrice.toFixed(2)}`}
+                  {manualStarting?"Reserving...":!Number.isFinite(totalPrice)?"Price unavailable":customerMode==="manual_approval"&&payment!=="balance"?`Reserve & pay ${quoteLabel(totalPrice)}`:`Pay ${quoteLabel(totalPrice)}`}
                 </button>
               </div>
             )}
@@ -3021,7 +3024,7 @@ function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selec
         {selected.length ? [...selected].sort((a,b) => a.hour-b.hour).map(slot => <div key={slot.id}><Clock size={15}/><span>{slot.label}</span></div>) : <p>{bookingRestricted?"Booking is currently restricted.":"Choose your preferred time slots to get started."}</p>}
       </div>
       <p>{selected.length} / 3 hours selected</p>
-      <div className="berry-total"><span>Estimated total</span><strong>₱{basePrice}</strong></div>
+      <div className="berry-total"><span>Estimated total</span><strong>{quoteLabel(basePrice)}</strong></div>
       <button type="button" className="berry-continue" disabled={bookingRestricted||!selectionValid} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
       <small>Final amount may vary depending on payment method.</small>
     </aside>}
@@ -3947,8 +3950,8 @@ function AdminView({ courtId }) {
   const [courtLoadError,setCourtLoadError]=useState(false),[hoursNotice,setHoursNotice]=useState("");
   const courtRequest=useRef(0),courtWriteLock=useRef(false);
   const [savedHours,setSavedHours]=useState(null);
-  const [savedHourlyRate,setSavedHourlyRate]=useState(300);
-  const [draftHourlyRate,setDraftHourlyRate]=useState("300");
+  const [savedHourlyRate,setSavedHourlyRate]=useState(null);
+  const [draftHourlyRate,setDraftHourlyRate]=useState("");
   const [rateSaving,setRateSaving]=useState(false);
   const [rateMessage,setRateMessage]=useState("");
   const [rateSupported,setRateSupported]=useState(false);
