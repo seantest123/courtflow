@@ -5,6 +5,7 @@ import {
   LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare, Paperclip, Bell, WalletCards, Activity, CircleDollarSign,
 } from "lucide-react";
 import { supabase, supabaseAdmin } from "./supabaseClient";
+import { configuredBasePrice, computeTotal, quoteLabel, validConfiguredRate, validConfiguredFee, MAX_RATE_CENTS } from "./pricing.mjs";
 
 // Brand + status colors now live as CSS custom properties in index.css
 // (:root) so the palette can be themed from one place. Keys/shape unchanged
@@ -116,19 +117,6 @@ function validWalletAmount(value) {
 }
 function walletBalanceLabel(value,ready) {
   return ready&&validWalletAmount(value)?"₱"+Number(value).toFixed(2):"—";
-}
-function configuredBasePrice(rate,hours){if(typeof rate!=="number"||!Number.isFinite(rate)||rate<=0||!Number.isSafeInteger(Math.round(rate*100))||Math.round(rate*100)/100!==rate||!Number.isInteger(hours)||hours<0||hours>3)return NaN;const cents=Math.round(rate*100)*hours;return Number.isSafeInteger(cents)?cents/100:NaN;}
-function quoteLabel(value){return Number.isFinite(value)?"₱"+value.toFixed(2):"Unavailable";}
-function computeTotal(basePrice, method) {
-  if (!method || method.isBalance) return basePrice;
-  if (method.fee_type) {
-    const value=Number(method.fee_value);
-    const fee=method.fee_type==='fixed'?value:method.fee_type==='percentage'?basePrice*value/100:0;
-    return (Math.round(basePrice*100)+Math.round(fee*100))/100;
-  }
-  const withPct = basePrice * (1 + method.feePct);
-  const withFlat = withPct + (method.flatFee || 0);
-  return Math.round(withFlat);
 }
 
 const INITIAL_CLOSURES = [
@@ -1150,7 +1138,8 @@ function CustomerApp() {
         if(data.mode==="manual_approval"&&currentUserId){
           const result=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"methods"}});
           if(result.error||result.data?.success!==true)throw new Error("Methods unavailable");
-          methods=result.data.methods||[];
+          methods=result.data.methods;
+          if(!Array.isArray(methods)||methods.some(m=>!m||typeof m.id!=="string"||!validConfiguredFee(m.fee_type,m.fee_value))||new Set(methods.map(m=>m.id)).size!==methods.length)throw Error("Invalid payment methods");
         }
         if(active){setCustomerMode(data.mode);setManualMethods(methods);setPayment(null);}
       }catch{if(active)setModeError(true);}
@@ -1209,7 +1198,7 @@ function CustomerApp() {
     try{
       const {data,error}=await supabase.from("courts").select("id,hours_start,hours_end,status,hourly_rate").eq("name","Court 1").single();
       if(request!==customerCourtRequest.current)return false;
-      if(error||!data?.id||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start?.slice(0,5),data.hours_end?.slice(0,5))||!validWalletAmount(data.hourly_rate)||Number(data.hourly_rate)<=0)throw Error("Court unavailable");
+      if(error||!data?.id||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start?.slice(0,5),data.hours_end?.slice(0,5))||!validConfiguredRate(data.hourly_rate))throw Error("Court unavailable");
       setCourtId(data.id);
       setCourtSettings(previous=>previous.status===data.status&&previous.hours_start===data.hours_start&&previous.hours_end===data.hours_end&&previous.hourly_rate===Number(data.hourly_rate)?previous:{hours_start:data.hours_start,hours_end:data.hours_end,status:data.status,hourly_rate:Number(data.hourly_rate)});
       setCustomerCourtError(false);return true;
@@ -3393,7 +3382,7 @@ function validateAdminAvailability(rows){
 }
 function validateWalkInSnapshot(courtId,date,ct,slots,closures,settings){
   const court=ct.data,months=settings.data?.advance_booking_months;
-  if(ct.error||slots.error||settings.error||!court||!validMaintenanceMode(court.status)||!validCourtHours(court.hours_start?.slice(0,5),court.hours_end?.slice(0,5))||!validWalletAmount(court.hourly_rate)||Number(court.hourly_rate)<=0||!Number.isInteger(months)||months<1||months>12)throw Error("Availability unavailable");
+  if(ct.error||slots.error||settings.error||!court||!validMaintenanceMode(court.status)||!validCourtHours(court.hours_start?.slice(0,5),court.hours_end?.slice(0,5))||!validConfiguredRate(court.hourly_rate)||!Number.isInteger(months)||months<1||months>12)throw Error("Availability unavailable");
   return {courtId,date,court,availability:validateAdminAvailability(slots.data),closures:completeFinancialRows(closures,false),months};
 }
 function validateAdminCalendar(court,bookingRows,availabilityRows,closureRows){
@@ -3821,10 +3810,7 @@ function validCourtHours(start,end){
 function validClosureDate(date){
   return typeof date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date;
 }
-function validHourlyRate(value){
-  if(!validWalletAmount(value))return false;
-  try{return financialCents(value)>0;}catch{return false;}
-}
+function validHourlyRate(value){return validConfiguredRate(value);}
 function closureDraft(courtId,type,date,start,end,weekday,reason,today){
   if(!courtId||!reason.trim())throw Error("Select a public closure reason.");
   const row={court_id:courtId,type,reason:reason.trim()};
@@ -4184,7 +4170,8 @@ function AdminView({ courtId }) {
 
   async function addWalkIn(){
     if(walkInLock.current||!walkCanSave||!courtId||!walkInDurations(walkInChoices(walkSnapshot,courtId,walkInDate,todayStr()),walkInHour).includes(walkInDuration))return;
-    const expected=Math.round(walkRate*walkInDuration*100)/100;
+    const expected=configuredBasePrice(walkRate,walkInDuration);
+    if(!Number.isFinite(expected)||expected<=0){setWalkNotice("Current rate unavailable. Refresh before recording cash.");return;}
     walkInLock.current=true;setWalkInSaving(true);setWalkNotice("");
     try{
       const {data,error}=await supabaseAdmin.rpc("berry_admin_walkin_multi_quoted",{
@@ -4265,7 +4252,7 @@ function AdminView({ courtId }) {
                   {walkDurations.map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
                 </select>
                 <p role="status" style={{fontSize:13}}>{walkLoad==="error"?"Availability unavailable. Retrying automatically.":!walkReady?"Checking available hours…":!walkHours.length?"No eligible hours available on this date.":""}</p>
-                {walkReady&&walkDurations.includes(walkInDuration)&&<><p style={{fontSize:13,marginBottom:12}}>End time: {formatHourLabel(walkInHour+walkInDuration)} · Cash total: ₱{(walkRate*walkInDuration).toFixed(2)}</p><label style={{display:"flex",gap:8,marginBottom:16,fontSize:13}}><input type="checkbox" checked={walkCashReceived} disabled={walkInSaving||walkUncertain} onChange={e=>setWalkCashReceived(e.target.checked)}/>I have received the full cash amount.</label></>}
+                {walkReady&&walkDurations.includes(walkInDuration)&&<><p style={{fontSize:13,marginBottom:12}}>End time: {formatHourLabel(walkInHour+walkInDuration)} · Cash total: {quoteLabel(configuredBasePrice(walkRate,walkInDuration))}</p><label style={{display:"flex",gap:8,marginBottom:16,fontSize:13}}><input type="checkbox" checked={walkCashReceived} disabled={walkInSaving||walkUncertain} onChange={e=>setWalkCashReceived(e.target.checked)}/>I have received the full cash amount.</label></>}
                 {walkNotice&&<p role="alert">{walkNotice}</p>}
                 {walkUncertain&&<p role="alert">Reload and verify the booking before recording another cash payment.</p>}
                 <div style={{ display: "flex", gap: 8 }}>
@@ -4378,7 +4365,7 @@ function AdminView({ courtId }) {
 {settingsPage==="hours"&&<><div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 640 }}>
               <p className="cf-label">Hourly court rate</p>
               <label className="cf-label" htmlFor="court-hourly-rate">Rate per hour (PHP)</label>
-              <input id="court-hourly-rate" className="cf-input" type="number" min="0.01" step="0.01" value={draftHourlyRate} onChange={e=>{setDraftHourlyRate(e.target.value);setRateMessage("");}} disabled={!courtReady||!rateSupported||rateSaving} />
+              <input id="court-hourly-rate" className="cf-input" type="number" min="0.01" max={MAX_RATE_CENTS/100} step="0.01" value={draftHourlyRate} onChange={e=>{setDraftHourlyRate(e.target.value);setRateMessage("");}} disabled={!courtReady||!rateSupported||rateSaving} />
               <p style={{fontSize:12,color:COLORS.muted,marginTop:8}}>Current rate: {courtReady?"₱"+savedHourlyRate.toFixed(2)+" per hour":"Unavailable"}. New bookings only.</p>
               {!rateSupported&&<p style={{fontSize:12,color:COLORS.muted}}>Rate editing is locked until the compatible pricing release is approved and enabled.</p>}
               <button className="cf-btn" style={{height:36,padding:"0 14px",borderRadius:8,background:COLORS.pine,color:"#fff",marginBottom:16}} disabled={!courtReady||!rateSupported||rateSaving||Number(draftHourlyRate)===savedHourlyRate} onClick={saveHourlyRate}>{rateSaving?"Saving…":"Save hourly rate"}</button>
@@ -5010,12 +4997,7 @@ function validPaymentQrPath(id,path){
 function validPaymentQrFile(file){
   return !!file&&["image/png","image/jpeg","image/webp"].includes(file.type)&&Number.isInteger(file.size)&&file.size>=12&&file.size<=5242880;
 }
-function validPaymentFee(type,value){
-  if(!validWalletAmount(value))return false;
-  try{financialCents(value);}catch{return false;}
-  const n=Number(value);
-  return (type==="none"&&n===0)||(type==="fixed"&&n<=900)||(type==="percentage"&&n<=100);
-}
+function validPaymentFee(type,value){return validConfiguredFee(type,value);}
 function validatePaymentSettingsSnapshot(channels,settings){
   const rows=completeFinancialRows(channels,false);
   if(settings.error||!Number.isInteger(settings.data?.manual_payment_minutes)||settings.data.manual_payment_minutes<5||settings.data.manual_payment_minutes>60||rows.some(r=>typeof r.id!=="string"||typeof r.kind!=="string"||typeof r.label!=="string"||!r.label.trim()||typeof r.enabled!=="boolean"||[r.account_name,r.account_number,r.instructions].some(v=>v!==null&&typeof v!=="string")||(r.qr_path!==null&&!validPaymentQrPath(r.id,r.qr_path))||!validPaymentFee(r.fee_type,r.fee_value)))throw Error("Invalid payment settings");
