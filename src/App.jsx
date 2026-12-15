@@ -1304,7 +1304,7 @@ function CustomerApp() {
   }
 
   function chooseBookingDate(dateStr){
-    if(dateStr===selectedDateRef.current||manualLock.current)return;
+    if(dateStr===selectedDateRef.current||manualLock.current||panelOpen)return;
     if(!maxBookingDate||dateStr<todayStr()||dateStr>maxBookingDate)return;
     selectedDateRef.current=dateStr;
     ++availabilityRequest.current;
@@ -1324,9 +1324,9 @@ function CustomerApp() {
 
   const selectionValid=selected.length>=1&&selected.length<=3&&selected.every(slotCanBeSelected);
   useEffect(()=>{
-    if(!availabilityReady||step!=="details"||manualLock.current)return;
+    if(!availabilityReady||step!=="details"||panelOpen||manualLock.current)return;
     setSelected(prev=>{const next=prev.filter(slotCanBeSelected);return next.length===prev.length?prev:next;});
-  },[availabilityState,selectedDate,courtSettings.hours_start,courtSettings.hours_end,courtSettings.status,adminViewAuthorized,maxBookingDate,step]);
+  },[availabilityState,selectedDate,courtSettings.hours_start,courtSettings.hours_end,courtSettings.status,adminViewAuthorized,maxBookingDate,step,panelOpen]);
 
   useEffect(() => {
     if (!holdActive) return;
@@ -1349,7 +1349,7 @@ function CustomerApp() {
   }
 
   function toggleSlot(slot) {
-    if(bookingRestricted||!slotCanBeSelected(slot))return;
+    if(panelOpen||bookingRestricted||!slotCanBeSelected(slot))return;
     setSelected((prev) => {
       const exists = prev.find((s) => s.id === slot.id);
       if (exists) return prev.filter((s) => s.id !== slot.id);
@@ -1694,7 +1694,7 @@ function CustomerApp() {
         if(error||data?.success!==true||!data.reservation?.id)throw new Error("Reservation uncertain");
         setCheckoutManualPaymentId(data.reservation.id);setAutoOpenManual(false);setStep("manual");setPanelOpen(true);setHoldDeadline(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
-      }catch{if(stillCurrent()){setReservationUncertain(true);setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Reload and check your active reservations before retrying.");}}
+      }catch{if(stillCurrent()){setReservationUncertain(true);setRecoveryVersion(v=>v+1);setBookingError("Reservation could not be confirmed. Reload and check your active reservations before retrying.");await loadAvailability(selectedDate);}}
       finally{manualLock.current=false;setManualStarting(false);}
       return;
     }
@@ -1805,6 +1805,7 @@ function CustomerApp() {
   }
 
   const paymentEligible=payment==="balance"?balanceReady&&!balanceUncertain&&restrictionReady&&!restriction?.balance_frozen&&Number(profile.balance)>=basePrice:customerMode==="manual_approval"&&manualMethods.some(m=>m.id===payment);
+  const checkoutNeedsReview = !manualStarting && (!selectionValid || reservationUncertain || balanceUncertain);
   const canSubmitDetails = selectionValid && !bookingRestricted && !balanceUncertain && !reservationUncertain && paymentEligible && name.trim() && email.trim() && phone.trim() && agree1 && agree2 && customerMode && customerMode!=="admin_only" && !manualStarting && !modeError;
   function openPendingPayments(){
     resetSelection();setCheckoutManualPaymentId(null);setMyTab("pending");setAutoOpenManual(false);setRecoveryVersion(v=>v+1);goToView("account");
@@ -2501,7 +2502,17 @@ function CustomerApp() {
           )}
 
           <div className="berry-checkout-body" style={{ flex: 1, overflowY: "auto", padding: 20 }}>
-            {step === "details" && (
+            {step === "details" && checkoutNeedsReview && (
+              <div>
+                <div role="alert" style={{ background: COLORS.dangerBg, color: COLORS.danger, fontSize: 13, borderRadius: 8, padding: "12px 14px", marginBottom: 16 }}>
+                  {reservationUncertain ? "Reservation could not be confirmed. Check your pending payments before retrying, then reload the page." : balanceUncertain ? "Payment could not be confirmed. Check your bookings and balance, then reload the page before retrying." : "Your selected time is no longer available or availability could not be confirmed. Return to the calendar and select an available time."}
+                </div>
+                <button className="cf-btn" onClick={reservationUncertain?openPendingPayments:balanceUncertain?()=>{resetSelection();setMyTab("upcoming");goToView("account");}:()=>{resetSelection();loadAvailability(selectedDate);}} style={{ width: "100%", height: 46, borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 14, fontWeight: 500 }}>
+                  {reservationUncertain?"View pending payments":balanceUncertain?"View my bookings":"Return to calendar"}
+                </button>
+              </div>
+            )}
+            {step === "details" && !checkoutNeedsReview && (
               <div>
                 <div style={{ background: COLORS.warnBg, borderRadius: 8, padding: "10px 14px", fontSize: 12, color: COLORS.warn, marginBottom: 16 }}>
                   Payments are non-refundable. Review your booking carefully before submitting.
