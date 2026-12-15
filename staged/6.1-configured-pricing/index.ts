@@ -36,7 +36,7 @@ Deno.serve(async req=>{
  if(!validManualQuote(expected))return reply(400,{error:"Invalid quoted amount"});
  let adminView=false; try{adminView=await requireBookingAccess(db,b.courtId,req.headers.get("x-admin-authorization")?.replace(/^Bearer /i,"")||null,user.id);}catch(e:any){return reply(e.status||403,{error:e.message});}
  const result=await db.rpc("berry_start_manual_payment_quoted",{p_user:user.id,p_court:b.courtId,p_date:b.slotDate,p_hours:b.hours,p_channel:b.channelId,p_expected:expected,p_admin_view:adminView});
- if(result.error){if(["23505","P0001","22007","22008"].includes(result.error.code))return reply(409,{error:"Schedule or payment method unavailable, or you already have an active reservation. Check your reservations before retrying."});return reply(500,{error:"Reservation could not be confirmed. Check your reservations before retrying."});}
+ if(result.error){if(result.error.code==="P0001"&&result.error.message==="Payment price changed")return reply(409,{code:"PRICE_CHANGED",error:"Review the updated price before retrying"});if(["23505","P0001","22007","22008"].includes(result.error.code))return reply(409,{error:"Schedule or payment method unavailable, or you already have an active reservation. Check your reservations before retrying."});return reply(500,{error:"Reservation could not be confirmed. Check your reservations before retrying."});}
  id=result.data;
  }else if(b.action==="list"){
  const rows=await db.from("berry_manual_payments").select("id,court_id,slot_date,hours,amount,rental_amount,processing_fee,status,payment_deadline,booking_id").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);

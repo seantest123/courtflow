@@ -1121,6 +1121,7 @@ function CustomerApp() {
   },[]);
   useEffect(()=>{if(maxBookingDate&&(selectedDate>maxBookingDate||selectedDate<todayStr()))chooseBookingDate(todayStr());},[maxBookingDate,selectedDate]);
   const [manualMethods,setManualMethods]=useState([]);
+  const [pricingRefresh,setPricingRefresh]=useState(0);
   const [modeError,setModeError]=useState(false);
   const [manualStarting,setManualStarting]=useState(false);
   const [recoveryVersion,setRecoveryVersion]=useState(0);
@@ -1145,10 +1146,16 @@ function CustomerApp() {
       }catch{if(active)setModeError(true);}
     }
     load();return()=>{active=false;};
-  },[currentUserId,panelOpen]);
+  },[currentUserId,panelOpen,pricingRefresh]);
   const basePrice = configuredBasePrice(courtSettings.status ? courtSettings.hourly_rate : null, selected.length);
   const selectedMethod = payment==="balance"?{id:"balance",feePct:0,isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
+  const lastCheckoutPrice=useRef(null);
+  useEffect(()=>{
+    const next=panelOpen&&step==="details"&&payment?{payment,basePrice,totalPrice}:null;
+    const previous=lastCheckoutPrice.current;lastCheckoutPrice.current=next;
+    if(previous&&next&&previous.payment===next.payment&&(!Object.is(previous.basePrice,next.basePrice)||!Object.is(previous.totalPrice,next.totalPrice))){setAgree1(false);setAgree2(false);setBookingError("Pricing changed. Review the updated total and accept the terms again.");}
+  },[panelOpen,step,payment,basePrice,totalPrice]);
   const holdActive = !!holdDeadline && step === "qr";
 
   useEffect(() => {
@@ -1693,6 +1700,15 @@ function CustomerApp() {
         if(sessionError||session?.user.id!==identity.id||!session.access_token){setBookingError("Your session could not be confirmed. Please sign in again.");return;}
         const {data,error}=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"start",courtId,slotDate:selectedDate,hours:selected.map(s=>s.hour),channelId:payment,expectedAmount:totalPrice},headers:{Authorization:`Bearer ${session.access_token}`,...(adminViewToken?{"x-admin-authorization":`Bearer ${adminViewToken}`}:{})}});
         if(!stillCurrent())return;
+        if(error?.context?.status===409){
+          let rejection;try{rejection=await error.context.json();}catch{/* ambiguous result: use existing recovery guard */}
+          if(!stillCurrent())return;
+          if(rejection?.code==="PRICE_CHANGED"){
+            setPayment(null);setAgree1(false);setAgree2(false);setPricingRefresh(v=>v+1);
+            await refreshCustomerCourt();if(!stillCurrent())return;
+            setBookingError("The rate or processing fee changed. Review the updated total and select a payment method again.");return;
+          }
+        }
         if(error||data?.success!==true||!data.reservation?.id)throw new Error("Reservation uncertain");
         setCheckoutManualPaymentId(data.reservation.id);setAutoOpenManual(false);setStep("manual");setPanelOpen(true);setHoldDeadline(null);setRecoveryVersion(v=>v+1);
         await loadAvailability(selectedDate);
@@ -1728,7 +1744,7 @@ function CustomerApp() {
         if(res.status===400&&result.error==="Payment price changed"){
           await refreshCustomerCourt();
           if(!stillCurrent())return;
-          setBookingError("The hourly rate has changed. Review the updated total before trying again.");
+          setAgree1(false);setAgree2(false);setBookingError("The hourly rate has changed. Review the updated total before trying again.");
           return;
         }
         if(!res.ok||result.success!==true||!result.bookingId)throw new Error("Balance payment not confirmed");
@@ -4052,7 +4068,7 @@ function AdminView({ courtId }) {
   async function saveHourlyRate() {
     if (!courtId || !courtReady || !rateSupported || courtWriteLock.current) return;
     const rate=Number(draftHourlyRate);
-    if (!/^\d+(\.\d{1,2})?$/.test(draftHourlyRate.trim()) || !validHourlyRate(rate)) {setRateMessage("Enter a positive rate with up to two decimal places.");return;}
+    if (!/^\d+(\.\d{1,2})?$/.test(draftHourlyRate.trim()) || !validHourlyRate(rate)) {setRateMessage("Enter a positive rate with up to two decimal places within the supported payment storage range.");return;}
     if(rate===savedHourlyRate)return;
     if(!window.confirm("Change the hourly rate for new bookings to ₱"+rate.toFixed(2)+"? Existing payment quotations and bookings retain their recorded amounts."))return;
     courtWriteLock.current=true;setRateSaving(true);setRateMessage("");
@@ -4360,7 +4376,7 @@ function AdminView({ courtId }) {
               <button className="cf-btn" disabled={modeSaving||bookingModeError||!bookingMode||!draftMode||draftMode===bookingMode} onClick={saveBookingMode} style={{background: COLORS.pine, color: "#fff",padding:"10px 14px",borderRadius:8,opacity:modeSaving||bookingModeError||draftMode===bookingMode?0.5:1}}>{modeSaving?"Saving...":"Save booking mode"}</button>
             </section>
             </>}
-{settingsPage==="payments"&&<><h3 style={{marginBottom:16}}>Payment methods</h3><PaymentSettings/></>}
+{settingsPage==="payments"&&<><h3 style={{marginBottom:16}}>Payment methods</h3><PaymentSettings courtId={courtId}/></>}
 {settingsPage==="email"&&<section className="berry-rental-workspace berry-rental-email-settings"><h3>Email announcements</h3><div className="berry-rental-email-grid"><PaddleLaunchSubscribersAdmin/><PaddleLaunchCampaignAdmin/></div></section>}
 {settingsPage==="hours"&&<><div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 640 }}>
               <p className="cf-label">Hourly court rate</p>
@@ -5013,7 +5029,8 @@ function validateTestAccountList(result){
   if(error||!Array.isArray(data)||!Number.isSafeInteger(count)||count!==data.length||data.some(r=>!r||typeof r.email!=="string"||r.email!==r.email.trim().toLowerCase()||r.email.length>254||!/^\S+@[^\s@]+\.[^\s@]+$/.test(r.email)||r.email.split("@").length!==2)||new Set(data.map(r=>r.email)).size!==data.length)throw Error("Incomplete allowlist");
   return data;
 }
-function PaymentSettings() {
+function PaymentSettings({courtId}) {
+  const [exampleRate,setExampleRate]=useState(null);
   const [channels, setChannels] = useState([]);
   const [expanded,setExpanded]=useState(null);
   const [minutes, setMinutes] = useState("15");
@@ -5026,20 +5043,23 @@ function PaymentSettings() {
   async function load() {
     setLoading(true); setError(""); setReady(false); setNotice("");
     try {
-      const [a,b] = await Promise.all([
+      const [a,b,rateResult] = await Promise.all([
         supabaseAdmin.from("berry_payment_channels").select("id,label,kind,enabled,account_name,account_number,instructions,qr_path,fee_type,fee_value",{count:"exact"}).order("label"),
-        supabaseAdmin.from("berry_booking_settings").select("manual_payment_minutes").eq("id",1).single()
+        supabaseAdmin.from("berry_booking_settings").select("manual_payment_minutes").eq("id",1).single(),
+        supabaseAdmin.from("courts").select("hourly_rate").eq("id",courtId).single()
       ]);
+      setExampleRate(!rateResult.error&&validConfiguredRate(rateResult.data?.hourly_rate)?Number(rateResult.data.hourly_rate):null);
       setChannels(validatePaymentSettingsSnapshot(a,b)); setMinutes(String(b.data.manual_payment_minutes)); setReady(true);
     } catch { setError("Unable to load payment settings. Please retry."); }
     finally { setLoading(false); }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [courtId]);
   function edit(id,key,value) {
     setNotice(""); setChannels(prev => prev.map(c => c.id === id ? {...c,[key]:value} : c));
   }
   async function save(key,body) {
     if(settingsLock.current || !ready) return;
+    if(body.action==="fee"&&!validConfiguredFee(body.feeType,body.feeValue)){setError("Invalid processing fee.");return;}
     settingsLock.current=true;setBusy(key); setNotice(""); setError("");
     try {
       const {data,error:err} = await supabaseAdmin.functions.invoke("berry-save-payment-settings",{body});
@@ -5095,7 +5115,7 @@ function PaymentSettings() {
           <div style={{display:"flex",alignItems:"center",marginBottom:14}}><strong>Processing fee</strong><PaymentHelp>Optional charge added to court rental. Save the fee separately. Applies to new reservations only.</PaymentHelp></div>
           <div style={{display:"grid",gap:8,marginBottom:16}}>{[["none","No additional fee"],["fixed","Fixed amount (₱)"],["percentage","Percentage (%)"]].map(([type,label])=><label key={type} style={{display:"flex",alignItems:"center",gap:10,padding:"12px 14px",border:"1px solid "+(c.fee_type===type?COLORS.pine:COLORS.border),background:c.fee_type===type?COLORS.pineLight:"#fff",borderRadius:8}}><input type="radio" name={"fee-"+c.id} checked={c.fee_type===type} disabled={!!busy} onChange={()=>{setNotice("");setChannels(prev=>prev.map(x=>x.id===c.id?{...x,fee_type:type,fee_value:0}:x));}}/>{label}</label>)}</div>
 {c.fee_type!=="none"&&<label style={{display:"block",marginBottom:16}}>{c.fee_type==="fixed"?"Fee amount (₱)":"Fee percentage (%)"}<input className="cf-input" type="number" min="0" max={c.fee_type==="fixed"?900:100} step="0.01" value={c.fee_value} disabled={!!busy} onChange={e=>edit(c.id,"fee_value",e.target.value)}/></label>}
-{(()=>{const value=Number(c.fee_value);const valid=c.fee_type==="none"||(String(c.fee_value).trim()!==""&&Number.isFinite(value)&&value>=0&&value<=(c.fee_type==="fixed"?900:100));const fee=c.fee_type==="none"?0:Math.round((c.fee_type==="fixed"?value:500*value/100)*100)/100;return <div style={{background:"#f4f7f6",borderRadius:10,padding:16,marginBottom:16,maxWidth:480}}><p style={{fontSize:12,color:COLORS.muted,margin:"0 0 12px"}}>Example customer payment</p>{[["Court rental",500],["Processing fee",fee],["Total payment",500+fee]].map(([label,amount],i)=><div key={label} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderTop:i===2?"1px solid "+COLORS.border:"none",fontWeight:i===2?700:400}}><span>{label}</span><span>{valid||i===0?"₱"+amount.toFixed(2):"—"}</span></div>)}</div>;})()}
+{(()=>{const rental=configuredBasePrice(exampleRate,1);const total=computeTotal(rental,{fee_type:c.fee_type,fee_value:c.fee_type==="none"?0:c.fee_value});return <div style={{background:"#f4f7f6",borderRadius:10,padding:16,marginBottom:16,maxWidth:480}}><p style={{fontSize:12,color:COLORS.muted,margin:"0 0 12px"}}>Example customer payment — 1 hour</p>{[["Court rental",rental],["Processing fee",total-rental],["Total payment",total]].map(([label,amount],i)=><div key={label} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderTop:i===2?"1px solid "+COLORS.border:"none",fontWeight:i===2?700:400}}><span>{label}</span><span>{quoteLabel(amount)}</span></div>)}</div>;})()}
 <button className="cf-btn" type="button" style={{padding:"10px 14px",borderRadius:8,background: COLORS.pine, color: "#fff",opacity:busy?0.6:1}} disabled={!!busy || !["none","fixed","percentage"].includes(c.fee_type) || (c.fee_type!=="none" && (String(c.fee_value).trim()==="" || !Number.isFinite(Number(c.fee_value)) || Number(c.fee_value)<0 || Number(c.fee_value)>(c.fee_type==="fixed"?900:100) || Math.abs(Number(c.fee_value)*100-Math.round(Number(c.fee_value)*100))>0.000001))} onClick={()=>{const value=c.fee_type==="none"?0:Number(c.fee_value);if(value>0&&!window.confirm("Save this processing fee for future reservations? Customers will pay this in addition to court rental."))return;save("fee:"+c.id,{action:"fee",id:c.id,feeType:c.fee_type,feeValue:value});}}>{busy==="fee:"+c.id?"Saving...":"Save processing fee"}</button>
           {notice.startsWith("Processing fee saved and verified:")&&<p role="status" style={{fontSize:13,color:COLORS.muted}}>{notice}</p>}
           
