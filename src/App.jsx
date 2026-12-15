@@ -50,6 +50,16 @@ const COLORS = {
   warnBg: "var(--feedback-warning-bg)",
 };
 
+// Shared existing customer form styles must also render on early-return maintenance screens.
+const CUSTOMER_FORM_STYLES = `
+        .cf-btn { cursor: pointer; border: none; font-family: inherit; transition: opacity 0.15s, transform 0.1s, box-shadow 0.15s, background-color 0.15s; }
+        .cf-btn:active:not(:disabled) { transform: scale(0.97); }
+        .cf-btn:disabled { cursor: not-allowed; }
+        .cf-input { width: 100%; height: 40px; border-radius: var(--radius-sm); border: 1px solid ${COLORS.border}; padding: 0 12px; font-size: 14px; box-sizing: border-box; background: #fff; font-family: inherit; transition: border-color 0.15s, box-shadow 0.15s; }
+        .cf-input:focus { outline: none; border-color: ${COLORS.gold}; box-shadow: 0 0 0 3px rgba(22,140,134,0.18); }
+        .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
+`;
+
 // Legend / status colors — distinct from brand accent colors above,
 // since these encode booking status, not brand identity. Now solid fills
 // with readable foregrounds so slot pills read clearly at a glance.
@@ -1833,16 +1843,17 @@ function CustomerApp() {
   if (courtSettings.status === "maintenance_login_only" && !loggedIn) {
     return (
       <div style={{ fontFamily: "'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
-        <div style={{ maxWidth: 420, width: "100%", textAlign: "center" }}>
-          <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, color: COLORS.onyx, marginBottom: 12 }}>We'll be right back</h1>
-          <p style={{ fontSize: 14, color: COLORS.muted, marginBottom: 20 }}>The Berry Smash is temporarily under maintenance. Existing customers can still access their account.</p>
-          <form onSubmit={(e) => handleLoginSubmit(e,"login")} style={{ textAlign: "left", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 20 }}>
+        <style>{CUSTOMER_FORM_STYLES}</style>
+        <div style={{ maxWidth: 420, width: "100%", minWidth: 0, textAlign: "center" }}>
+          <h1 style={{ fontFamily: "var(--font-display)", fontSize: 26, lineHeight: 1.25, color: COLORS.onyx, marginBottom: 12 }}>We'll be right back</h1>
+          <p style={{ fontSize: 14, lineHeight: 1.55, color: COLORS.muted, marginBottom: 20 }}>The Berry Smash is temporarily under maintenance. Existing customers can still access their account.</p>
+          <form onSubmit={(e) => handleLoginSubmit(e,"login")} style={{ textAlign: "left", background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: "var(--radius-md)", padding: 20, boxShadow: "var(--shadow-sm)" }}>
             <label className="cf-label" htmlFor="berry-field-auth-email">Email</label>
             <input id="berry-field-auth-email" className="cf-input" type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} style={{ marginBottom: 12 }} />
             <label className="cf-label" htmlFor="berry-field-auth-password">Password</label>
             <input id="berry-field-auth-password" className="cf-input" type={showPw ? "text" : "password"} required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} style={{ marginBottom: 16 }} />
-            {authError && <p style={{ fontSize: 12, color: COLORS.danger, margin: "0 0 12px" }}>{authError}</p>}
-            <button className="cf-btn" type="submit" disabled={authLoading} style={{ width: "100%", height: 42, borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 13, opacity: authLoading ? 0.6 : 1 }}>{authLoading ? "Signing in…" : "Log in to your account"}</button>
+            {authError && <div role="alert" style={{ background: COLORS.dangerBg, color: COLORS.danger, fontSize: 12, borderRadius: 8, padding: "8px 12px", marginBottom: 12 }}>{authError}</div>}
+            <button className="cf-btn" type="submit" disabled={authLoading} style={{ width: "100%", height: 42, borderRadius: 8, background: COLORS.onyx, color: COLORS.gold, fontSize: 14, fontWeight: 500, opacity: authLoading ? 0.6 : 1 }}>{authLoading ? "Signing in…" : "Log in to your account"}</button>
           </form>
         </div>
       </div>
@@ -1863,12 +1874,7 @@ function CustomerApp() {
   return (
     <div style={{ fontFamily: "'Stack Sans Text', 'Inter', system-ui, sans-serif", background: COLORS.ivory, minHeight: "100vh", color: COLORS.text }}>
       <style>{`
-        .cf-btn { cursor: pointer; border: none; font-family: inherit; transition: opacity 0.15s, transform 0.1s, box-shadow 0.15s, background-color 0.15s; }
-        .cf-btn:active:not(:disabled) { transform: scale(0.97); }
-        .cf-btn:disabled { cursor: not-allowed; }
-        .cf-input { width: 100%; height: 40px; border-radius: var(--radius-sm); border: 1px solid ${COLORS.border}; padding: 0 12px; font-size: 14px; box-sizing: border-box; background: #fff; font-family: inherit; transition: border-color 0.15s, box-shadow 0.15s; }
-        .cf-input:focus { outline: none; border-color: ${COLORS.gold}; box-shadow: 0 0 0 3px rgba(22,140,134,0.18); }
-        .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
+        ${CUSTOMER_FORM_STYLES}
         .cf-tab { padding: 10px 4px; cursor: pointer; border-bottom: 2px solid transparent; font-size: 14px; transition: color 0.15s, border-color 0.15s; }
         .cf-tab.active { border-bottom-color: ${COLORS.onyx}; font-weight: 500; color: ${COLORS.onyx}; }
         .cf-tab:not(.active) { color: ${COLORS.muted}; }
