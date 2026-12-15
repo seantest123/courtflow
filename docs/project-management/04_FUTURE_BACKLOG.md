@@ -14,3 +14,6 @@ Feature freeze active. Record new ideas here without implementation. Review afte
 | BL-008 | Dedicated Email Campaigns admin workspace: compose announcements, discounts and exclusive events, eligible opt-in subscriber/customer/VIP or selected recipient segments, VIP labels, preview/test send, confirmation, delivery tracking | Post-turnover scope review; consent, opt-out/suppression, authorization, rate limits, deduplication, audit and safe delivery required; not authorized for implementation |
 
 BL-008 interim location approved: existing paddle launch subscribers and one-time announcement controls temporarily live under Settings > Email announcements. Dedicated campaign tab and broader segmentation/composition remain deferred; no actual campaign launch authorized.
+
+
+BL-004 reaffirmed 2026-12-15: automated PayMongo deferred; separate PHP612 historical reconciliation also postponed by owner, remains an unresolved financial release risk, not a verified receipt or waived gate.
