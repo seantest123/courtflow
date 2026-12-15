@@ -619,3 +619,7 @@ Owner supplied screenshot showing Login Only notice and unstyled inline native l
 
 ### 2026-12-15 — Login Only styling preview verified
 Source commit b393150174641ed301dcc935cbf5e45e83d0f9cf read back successfully; Vercel nonproduction deployment dpl_CrfpW8hdaN4Cjv5TmApUKTJUk8Kh https://courtflow-r0kmdk071-iseany.vercel.app READY, exact source SHA, Vite build succeeded. No visual browser confirmation yet; owner review remains required. Next verify corrected Login Only layout and restore Off; proceed with Full Maintenance and Admin View functional acceptance. No production promotion or DB mutation by assistant.
+
+
+### 2026-12-15 — 5.7 owner Full Maintenance report
+Owner said confirmed following requested Full Maintenance browser test. Credit owner-reported customer lockout/admin access, not independently traced. Fresh DB status remains maintenance_login_only, not Off; could not independently establish Full Maintenance transition or restoration. Owner previously said okay great after corrected preview link, interpreted as acceptance to proceed, not separate rendered evidence. Next restore Off using corrected preview admin, then controlled Admin View test with separate ordinary customer and authorized administrator/test-customer session; restore Off immediately and recheck. No new bookings, funds, settings or source changes by assistant. Do not mark all four modes fully verified or activate staged constraint. PayMongo deferral and release gates retained.
