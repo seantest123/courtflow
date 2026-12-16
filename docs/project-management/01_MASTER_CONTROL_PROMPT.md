@@ -12,3 +12,6 @@ All visual design decisions come from the project owner. Do not independently ad
 
 ### Owner design selection workflow (2026-12-14)
 When owner has no exact reference, present 5–10 clearly different Berry Smash palette design options for selection; do not independently implement. Preserve unrelated navigation and components unless separately approved. Mockup content is illustrative, not new functionality.
+
+## Long-term restart protocol (2026-12-16)
+After reading the six mandatory records, also read 07_DEFERRED_RELEASE_CHECKLIST.md, 08_BACKUP_RECOVERY_RUNBOOK.md and 09_LONG_TERM_CONTINUITY.md plus any later handover documents. Use newest dated entries and verify current environment, access, ownership and backup age; never assume historical snapshot is current. Keep continuity guide current at handover and after environment/ownership changes. Owner-approved restore rehearsal deferral is not completed recovery or blanket production approval.
