@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { supabase, supabaseAdmin } from "./supabaseClient";
 import { configuredBasePrice, computeTotal, quoteLabel, validConfiguredRate, validConfiguredFee, MAX_RATE_CENTS } from "./pricing.mjs";
+import { selectionLocked, toggleDraftSlot } from "./booking-selection.mjs";
 
 // Brand + status colors now live as CSS custom properties in index.css
 // (:root) so the palette can be themed from one place. Keys/shape unchanged
@@ -1331,6 +1332,7 @@ function CustomerApp() {
   }
 
   const selectionValid=Number.isFinite(basePrice)&&basePrice>0&&selected.length>=1&&selected.length<=3&&selected.every(slotCanBeSelected);
+  const slotEditingLocked=selectionLocked({panelOpen,step,processing:manualStarting,reservationUncertain,balanceUncertain,checkoutManualPaymentId,holdDeadline});
   useEffect(()=>{
     if(!availabilityReady||step!=="details"||panelOpen||manualLock.current)return;
     setSelected(prev=>{const next=prev.filter(slotCanBeSelected);return next.length===prev.length?prev:next;});
@@ -1357,17 +1359,17 @@ function CustomerApp() {
   }
 
   function toggleSlot(slot) {
-    if(panelOpen||bookingRestricted||!slotCanBeSelected(slot))return;
-    setSelected((prev) => {
-      const exists = prev.find((s) => s.id === slot.id);
-      if (exists) return prev.filter((s) => s.id !== slot.id);
-      if (prev.length >= 3) return prev;
-      return [...prev, slot];
-    });
+    if(slotEditingLocked||manualLock.current||bookingRestricted||!slotCanBeSelected(slot))return;
+    const next=toggleDraftSlot(selected,slot);
+    if(next===selected)return;
+    // Clearing the final draft slot returns to the calendar. No reservation exists yet.
+    if(panelOpen&&next.length===0){resetSelection();return;}
+    setSelected(next);
+    setAgree1(false);setAgree2(false);setBookingError("");
   }
 
   function handleBookNow() {
-    if(bookingRestricted||!selectionValid)return;
+    if(panelOpen||slotEditingLocked||manualLock.current||bookingRestricted||!selectionValid)return;
     if(reservationUncertain)setBookingError("Previous reservation could not be confirmed. Reload and check active reservations before booking again.");
     if (!loggedIn) {
       setShowLogin(true);
@@ -2423,6 +2425,8 @@ function CustomerApp() {
                 availabilityReady={availabilityReady}
                 availabilityFailed={availabilityFailed}
                 selectionValid={selectionValid}
+                slotEditingLocked={slotEditingLocked}
+                checkoutOpen={panelOpen}
                 maxBookingDate={maxBookingDate}
                 isToday={isToday}
                 bySection={bySection}
@@ -2886,7 +2890,7 @@ function CustomerApp() {
   );
 }
 
-function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selectionValid, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, adminViewAuthorized, startHour, endHour }) {
+function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selectionValid, slotEditingLocked, checkoutOpen, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, adminViewAuthorized, startHour, endHour }) {
   const [showMonth, setShowMonth] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(selectedDate);
   const { weeks, monthLabel } = useMemo(() => getMonthMatrix(calendarViewDate), [calendarViewDate]);
@@ -3013,7 +3017,7 @@ function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selec
             {slots.map(slot => {
               const status = cellStatus(slot);
               return <tr key={slot.id}><th scope="row">{slot.label}</th>
-                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + (dayClosure?.hourReasons?.[slot.hour]||STATUS[status].label)} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{dayClosure?.partialHours?.has(slot.hour)?(dayClosure.hourReasons?.[slot.hour]||"Closed"):STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
+                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={slotEditingLocked||bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + (dayClosure?.hourReasons?.[slot.hour]||STATUS[status].label)} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{dayClosure?.partialHours?.has(slot.hour)?(dayClosure.hourReasons?.[slot.hour]||"Closed"):STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
               </tr>;
             })}
           </tbody>)}
@@ -3030,7 +3034,7 @@ function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selec
       </div>
       <p>{selected.length} / 3 hours selected</p>
       <div className="berry-total"><span>Estimated total</span><strong>{quoteLabel(basePrice)}</strong></div>
-      <button type="button" className="berry-continue" disabled={bookingRestricted||!selectionValid} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
+      <button type="button" className="berry-continue" disabled={checkoutOpen||slotEditingLocked||bookingRestricted||!selectionValid} onClick={handleBookNow}>Continue to booking <ChevronRight size={18}/></button>
       <small>Final amount may vary depending on payment method.</small>
     </aside>}
     </div>
