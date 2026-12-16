@@ -2505,7 +2505,7 @@ function CustomerApp() {
             <span style={{ fontSize: 15, fontWeight: 500, color: COLORS.onyx }}>
               {step === "details" && "Details and payment"}
               {step === "qr" && "Scan to pay"}
-              {step === "manual" && "GCash payment"}
+              {step === "manual" && "Payment details"}
               {step === "confirm" && "Confirmed"}
             </span>
             {step !== "confirm" && step !== "qr" && (
@@ -2652,7 +2652,7 @@ function CustomerApp() {
             )}
 
             {step === "manual" && checkoutManualPaymentId && (
-              <><ManualPaymentResume key={checkoutManualPaymentId} paymentId={checkoutManualPaymentId} autoOpen onSubmitted={()=>{setRecoveryVersion(v=>v+1);loadAvailability(selectedDate);}} onCancelled={()=>{setCheckoutManualPaymentId(null);setPanelOpen(false);setStep("details");setSelected([]);setPayment(null);setRecoveryVersion(v=>v+1);loadAvailability(selectedDate);}} /><button className="cf-btn" style={{marginTop:16}} onClick={openPendingPayments}>View pending payments</button></>
+              <><ManualPaymentResume key={checkoutManualPaymentId} paymentId={checkoutManualPaymentId} autoOpen onSubmitted={()=>{setRecoveryVersion(v=>v+1);loadAvailability(selectedDate);}} onCancelled={()=>{setCheckoutManualPaymentId(null);setPanelOpen(false);setStep("details");setSelected([]);setPayment(null);setRecoveryVersion(v=>v+1);loadAvailability(selectedDate);}} /></>
             )}
 
             {step === "qr" && qrInfo && (
