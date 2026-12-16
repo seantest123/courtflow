@@ -107,3 +107,7 @@ Client repository transferred and renamed to theberrysmash/theberrysmash (reposi
 
 ### 2026-12-16 — Vercel client account deferred
 Operator elected to defer client Vercel registration and ownership transfer because registration requires owner phone verification. Keep existing hosting and access; do not change billing or ownership. This is not a waiver of eventual client ownership, nor of existing Git integration verification after GitHub transfer. Next inspect existing Seany courtflow project Settings > Git connected repository; no new account or deployment required for inspection. Production quota blocker remains open. No production or account changes.
+
+
+### 2026-12-16 — Vercel Git reconnection dashboard confirmed
+Operator reconnected existing Vercel courtflow project; refreshed dashboard screenshot shows theberrysmash/theberrysmash connected with prior Project Link not found error absent. Previous connector metadata still showed old repository; successful build from new linkage not yet verified. Do not trigger unnecessary build while quota blocked. Vercel ownership remains deferred for owner phone verification. Next prepare Supabase organization ownership verification (existing project uxmhsigqahdsgianqlof under Seanyy); verify client account and organization membership before any transfer, preserve developer access. No production configuration or database changes by assistant.
