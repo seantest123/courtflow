@@ -706,3 +706,7 @@ Preview verification: dpl_5WNRKo5M7ubMRaHPi8rQTctcLid6 READY, exact application 
 
 ### 2026-12-16 — checkout draft browser confirmation
 Operator reports the corrected checkout works. Credit operator-reported draft editing acceptance; individual three-slot, consent reset and narrow-screen cases not separately attested. No payment submitted or production change authorized by this confirmation. Active 6.1: verify configured one-hour admin fee example, fresh release preflight and recovery prerequisites; obtain explicit production rollout and rate activation approval. Rate remains locked at PHP300 per last verified state; isolated restore remains open under 6.5.
+
+
+### 2026-12-16 — 6.1 administrator pricing browser acceptance
+Operator screenshot shows GCash Advanced settings > Processing fee: No additional fee, Example customer payment — 1 hour, rental PHP300.00, fee PHP0.00, total PHP300.00. Current-rate example passes operator browser acceptance; no fee settings change requested. Fresh read-only release preflight: 1 court, 1 locked maintenance_booking court at 300, zero pending manual payments, zero active holds, both pricing lock constraints validated. No live application/Edge/DB writes. Customer draft editing previously operator-confirmed. Remaining: isolated restore rehearsal and configuration/roles recovery under 6.5, then explicit coordinated release approval, compatible frontend/Edge deployment while locked, recheck and controlled rate editor activation. No claim of full recovery or turnover readiness.
