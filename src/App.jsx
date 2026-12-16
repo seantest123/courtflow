@@ -3849,7 +3849,26 @@ function closureDraft(courtId,type,date,start,end,weekday,reason,today){
   }
   return row;
 }
-function AdminView({ courtId }) {
+function AdminView({ courtId, adminId }) {
+  const [adminDisplayName,setAdminDisplayName]=useState("");
+  useEffect(()=>{
+    let active=true;
+    setAdminDisplayName("");
+    if(!adminId)return;
+    async function loadName(){
+      try{
+        const {data:authData,error:authError}=await supabaseAdmin.auth.getUser();
+        if(!active||authError||authData?.user?.id!==adminId)return;
+        const {data,error}=await supabaseAdmin.from("users").select("id,name,is_admin").eq("id",adminId).single();
+        if(active&&!error&&data?.id===adminId&&data.is_admin===true){
+          const name=typeof data.name==="string"?data.name.trim():"";
+          setAdminDisplayName(name&&name!=="Invited user"?name:"");
+        }
+      }catch{}
+    }
+    loadName();
+    return()=>{active=false;};
+  },[adminId]);
   const [adminTab, setAdminTab] = useState("dashboard");
   const [settingsPage,setSettingsPage]=useState(null);
   const [bookingMode, setBookingMode] = useState(null);
@@ -4290,6 +4309,7 @@ function AdminView({ courtId }) {
             ) : null}
         {adminTab === "dashboard" && (
           <div>
+            {adminDisplayName&&<h2 style={{fontFamily:"var(--font-display)",fontSize:28,fontWeight:500,color:COLORS.onyx,margin:"0 0 16px",overflowWrap:"anywhere"}}>Hi, {adminDisplayName}.</h2>}
             <OperationsHub courtId={courtId} customers={customers} onPayments={()=>setAdminTab("requests")} onBookings={()=>{setBookingDate(todayStr());setBookingFilter("all");setSearch("");setAdminTab("bookings");}} onReports={()=>setAdminTab("reports")} onWalkIn={()=>openWalkIn(todayStr())} onSettings={()=>setAdminTab("settings")} />
             
           </div>
@@ -4732,7 +4752,7 @@ dialog::backdrop{background:#102b3599}
 .berry-hub-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:16px 0}
 @media(max-width:760px){.berry-hub-columns{grid-template-columns:1fr}}
 @media(max-width:760px){.berry-admin-shell{grid-template-columns:minmax(0,1fr)}.berry-admin-nav{display:flex;overflow-x:auto;gap:4px;padding:8px;border-right:0;border-bottom:1px solid ${COLORS.border}}.berry-admin-nav-label{display:none}.berry-admin-nav button{width:auto;flex-shrink:0}.berry-admin-main{padding:16px}.berry-admin-main table{min-width:620px}}
-`}</style>{error&&<p role="alert" style={{padding:"0 24px",color:COLORS.danger}}>{error}</p>}<AdminView key={authorized} courtId={courtId} />
+`}</style>{error&&<p role="alert" style={{padding:"0 24px",color:COLORS.danger}}>{error}</p>}<AdminView key={authorized} courtId={courtId} adminId={authorized} />
     </div>
   );
 }
@@ -4847,6 +4867,26 @@ function ResetPassword() {
   const [done, setDone] = useState(false);
   const resetLock=useRef(false);
   const [signedOut,setSignedOut]=useState(false);
+  const [setupProfile,setSetupProfile]=useState(null);
+  const [profileChecking,setProfileChecking]=useState(true);
+  const [displayName,setDisplayName]=useState("");
+  const [passwordSaved,setPasswordSaved]=useState(false);
+  useEffect(()=>{
+    let active=true;
+    async function inspectProfile(){
+      try{
+        const {data:authData,error:authError}=await supabase.auth.getUser();
+        const id=authData?.user?.id;
+        if(authError||!id)throw Error("Invalid session");
+        const {data,error}=await supabase.from("users").select("id,name,is_admin").eq("id",id).single();
+        if(error||data?.id!==id)throw Error("Profile unavailable");
+        if(active)setSetupProfile({id,needsName:data.is_admin===true&&data.name==="Invited user"});
+      }catch{if(active)setError("Unable to verify your setup session. Open a fresh invitation or password reset link.");}
+      finally{if(active)setProfileChecking(false);}
+    }
+    inspectProfile();
+    return()=>{active=false;};
+  },[]);
   async function finishRecovery(){
     try {
       const {error:logoutError}=await supabase.auth.signOut({scope:"local"});
@@ -4860,24 +4900,41 @@ function ResetPassword() {
 
   async function handleReset(e) {
     e.preventDefault();
-    if(resetLock.current||done)return;
+    if(resetLock.current||done||profileChecking||!setupProfile)return;
     setError("");
-    if (password.length < MIN_NEW_PASSWORD_LENGTH) {
+    const name=displayName.trim();
+    if(setupProfile.needsName&&(name.length<2||name.length>60||name.toLowerCase()==="invited user")){
+      setError("Enter a display name between 2 and 60 characters.");return;
+    }
+    if (!passwordSaved && password.length < MIN_NEW_PASSWORD_LENGTH) {
       setError(NEW_PASSWORD_ERROR);
       return;
     }
-    if (password !== confirmPassword) {
+    if (!passwordSaved && password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
     resetLock.current=true;setLoading(true);
     try {
-      const {data,error: updateErr } = await supabase.auth.updateUser({ password });
-      if (updateErr) { setError(authFailureMessage(updateErr,"reset")); return; }
-      if(!data?.user?.id){setError("Password update could not be confirmed. Request a new reset link if needed.");return;}
-      setPassword("");setConfirmPassword("");setDone(true);
+      const {data:authData,error:authError}=await supabase.auth.getUser();
+      if(authError||authData?.user?.id!==setupProfile.id)throw Error("Session changed");
+      if(!passwordSaved){
+        const {data,error: updateErr } = await supabase.auth.updateUser({ password });
+        if (updateErr) { setError(authFailureMessage(updateErr,"reset")); return; }
+        if(data?.user?.id!==setupProfile.id){setError("Password update could not be confirmed. Request a new reset link if needed.");return;}
+        setPasswordSaved(true);setPassword("");setConfirmPassword("");
+      }
+      if(setupProfile.needsName){
+        const {data:current,error:profileError}=await supabase.from("users").select("id,is_admin").eq("id",setupProfile.id).single();
+        if(profileError||current?.id!==setupProfile.id||current.is_admin!==true)throw Error("Admin permission changed");
+        const {data,error}=await supabase.from("users").update({name}).eq("id",setupProfile.id).eq("is_admin",true).select("id,name").maybeSingle();
+        if(error||data?.id!==setupProfile.id||data.name!==name){
+          setError("Your password is saved, but your display name could not be confirmed. Retry saving your name.");return;
+        }
+      }
+      setDone(true);
       await finishRecovery();
-    } catch { setError("Unable to update your password. Request a new reset link if necessary."); }
+    } catch { setError("Unable to complete account setup. Check your session and retry, or request a new reset link."); }
     finally { resetLock.current=false;setLoading(false); }
   }
 
@@ -4889,12 +4946,12 @@ function ResetPassword() {
         .cf-label { font-size: 12px; color: ${COLORS.muted}; display: block; margin-bottom: 4px; }
       `}</style>
       <div style={{ width: 360, background: "#fff", borderRadius: 16, padding: 28 }}>
-        <p style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, marginBottom: 16 }}>Reset your password</p>
+        <p style={{ fontFamily: "var(--font-display)", fontSize: 20, color: COLORS.onyx, marginBottom: 16 }}>{setupProfile?.needsName?"Set up your account":"Reset your password"}</p>
         {done ? (
           <>
             <p role="status" style={{ fontSize: 14, color: COLORS.muted, marginBottom: 16 }}><strong>Password successfully updated.</strong>{signedOut?" Please sign in using your new password.":loading?" Ending your recovery session…":""}</p>
             {error&&<p role="alert" style={{fontSize:12,color:COLORS.danger,marginBottom:12}}>{error}</p>}
-            {signedOut?<a href="/?login=1" style={{ display:"block",textAlign:"center",height:42,lineHeight:"42px",borderRadius:8,background:COLORS.pine,color:"#fff",fontSize:14,fontWeight:500,textDecoration:"none" }}>Sign in</a>:<button type="button" className="cf-btn" disabled={loading} onClick={retrySignOut} style={{width:"100%",height:42,borderRadius:8,background:COLORS.pine,color:"#fff"}}>{loading?"Signing out…":"Retry sign-out"}</button>}
+            {signedOut?<a href={setupProfile?.needsName?"/admin":"/?login=1"} style={{ display:"block",textAlign:"center",height:42,lineHeight:"42px",borderRadius:8,background:COLORS.pine,color:"#fff",fontSize:14,fontWeight:500,textDecoration:"none" }}>Sign in</a>:<button type="button" className="cf-btn" disabled={loading} onClick={retrySignOut} style={{width:"100%",height:42,borderRadius:8,background:COLORS.pine,color:"#fff"}}>{loading?"Signing out…":"Retry sign-out"}</button>}
           </>
         ) : (
           <form onSubmit={handleReset}>
@@ -4903,17 +4960,25 @@ function ResetPassword() {
                 {error}
               </div>
             )}
+            {profileChecking&&<p role="status">Checking your setup session…</p>}
+            {setupProfile?.needsName&&<>
+              <label className="cf-label" htmlFor="berry-admin-display-name">Display name</label>
+              <input id="berry-admin-display-name" className="cf-input" style={{marginBottom:6}} autoComplete="nickname" maxLength={60} required value={displayName} disabled={loading} onChange={e=>setDisplayName(e.target.value)} placeholder="e.g. Bonnie"/>
+              <p style={{fontSize:12,color:COLORS.muted,margin:"0 0 16px"}}>This is how we'll greet you in your admin dashboard.</p>
+            </>}
+            {!passwordSaved&&<>
             <label className="cf-label" htmlFor="berry-field-password">New password</label>
             <input id="berry-field-password" className="cf-input" style={{ marginBottom: 12 }} type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             <label className="cf-label" htmlFor="berry-field-confirm-password">Confirm new password</label>
             <input id="berry-field-confirm-password" className="cf-input" style={{ marginBottom: 16 }} type="password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+            </>}
             <button
               type="submit"
               className="cf-btn"
-              disabled={loading}
+              disabled={loading||profileChecking||!setupProfile}
               style={{ width: "100%", height: 42, borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 14, fontWeight: 500, opacity: loading ? 0.6 : 1 }}
             >
-              {loading ? "Saving..." : "Set new password"}
+              {loading ? "Saving..." : setupProfile?.needsName?"Complete setup":"Set new password"}
             </button>
           </form>
         )}
