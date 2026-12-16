@@ -99,7 +99,7 @@ Phase gate: Safe live operation with explicit deployment approval.
 | 6.4 | Production email configuration | Awaiting verification |
 | 6.5 | Database backup and recovery | Awaiting verification |
 | 6.6 | Credentials and access security | Awaiting verification |
-| 6.7 | Monitoring and error logging | Partially verified (native logs and scheduler; alert coverage pending) |
+| 6.7 | Monitoring and error logging | Native monitoring accepted; proactive alerts unverified |
 | 6.8 | Remove confirmed test data; retain profile accounts and production configuration | Completed with approved storage retention exception |
 | 6.9 | Production deployment approval | Awaiting verification |
 | 6.10 | Post-deployment verification | Awaiting verification |
@@ -475,3 +475,7 @@ Operator confirmed exact READY preview payment reference field placeholder after
 
 ### 2026-12-16 — 6.9 production release approved; quota blocked
 Operator explicitly approved production deployment while keeping Admin View enabled. Direct promotion of verified preview dpl_GBZiMn7auvasNYZe3QvARwhF8xVR rejected HTTP422 because target is preview. Corrected request to rebuild exact deployment as production with withLatestCommit false rejected HTTP402 api-deployments-free-per-day (>100), retryAfter 86400 seconds. No billing changes, alias workaround, database mutation or public reopening authorized/performed. Preserve exact SHA daa1eb2088c2bfad95ab349ca9977b8f0235afdd and existing production rollback target dpl_BMmMhyUbdnpwADxMHmPBtiwGtqSo. Next retry exact production build after provider limit permits, verify custom domain and smoke checks; no public reopening before separate approval. Remaining email, monitoring and recovery acceptance gates stay open.
+
+
+### 2026-12-16 — Email configuration and native monitoring acceptance
+Operator confirmed Supabase Auth custom SMTP settings match business Gmail theberrysmash@gmail.com, The Berry Smash sender, smtp.gmail.com and expected username/port; also confirmed GMAIL_USER and GMAIL_APP_PASSWORD Edge secrets exist. Values not retrieved; actual Edge sender identity and booking/reminder delivery remain unverified, monitored first genuine event acceptance retained, no new test booking/email or credentials changes. Operator approved keeping native Vercel/Supabase monitoring without additional paid service. Earlier sampled logs and scheduler checks credited; proactive alert delivery not verified, manual daily initial-operation checks and incident escalation to be included in operating manual. Accept native monitoring scope, not comprehensive uptime or alert certification. Next review backup/recovery limitations under 6.5/6.9: prior readable dump/storage baseline, no fresh post-cleanup dump, isolated restore deferred, secondary protected copy unverified. Exact production release remains quota blocked with existing explicit approval. No public reopening, ownership transfer or application changes.
