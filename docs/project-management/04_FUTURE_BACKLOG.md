@@ -17,3 +17,7 @@ BL-008 interim location approved: existing paddle launch subscribers and one-tim
 
 
 BL-004 reaffirmed 2026-12-15: automated PayMongo deferred; separate PHP612 historical reconciliation also postponed by owner, remains an unresolved financial release risk, not a verified receipt or waived gate.
+
+
+### 2026-12-16 — Historical PayMongo intents clarified by operator
+Operator explicitly identifies both July 2 and July 3 2026 PHP306 pending QR Ph intents (PHP612 nominal total) as PayMongo payment simulations only. Earlier audit recorded them as non-test pending and unlinked to bookings; the operator's clarification establishes reported test purpose, not independently verified provider settlement or test/live environment metadata. No known actual missing PHP612 or confirmed customer payment established. Reclassify follow-up as legacy simulation record verification/cleanup deferred with PayMongo (BL-004), not a confirmed financial loss or standalone blocker to controlled 6.1 pricing release. Preserve records unchanged; if PayMongo work resumes or evidence of real funds emerges, verify merchant environment/status and reconcile discrepancy before authorized cleanup. No deletion, status edit, refund, credit or payment action authorized. Current manual GCash workflow unchanged. Explicit production pricing rollout/activation approval still pending; full restoration rehearsal deferred and recorded separately.
