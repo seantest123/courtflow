@@ -710,10 +710,13 @@ function ManualPaymentResume({paymentId,onCancelled,onSubmitted,autoOpen=false})
     }catch{setUncertain(true);setDetails(null);setError("Submission could not be confirmed. Refresh your reservation status before retrying. Do not transfer funds again.");}
     finally{lock.current=false;setBusy(false);}
   }
+  // The cancellation RPC checks ownership, current payment state, receipt evidence and hold expiry atomically.
+  // An unopened payment instruction panel is not a reason to prevent unpaid cancellation.
+  const cancelBlocked=busy||submitted||uncertain||!!file||!!reference.trim()||(reservationStatus!==null&&reservationStatus!=="awaiting_payment")||(!!details&&(!Number.isFinite(expiresAt)||remaining<=0));
   async function cancelUnpaid(){
-    if(lock.current||submitted||uncertain||reservationStatus!=="awaiting_payment"||!details||!!file||!!reference.trim()||!Number.isFinite(expiresAt)||expiresAt<=Date.now())return;
+    if(lock.current||cancelBlocked||(details&&expiresAt<=Date.now()))return;
     if(!window.confirm("Cancel this reservation only if you have NOT transferred any funds. Your reserved court times will be released. Confirm that you have not paid?"))return;
-    if(expiresAt<=Date.now())return;
+    if(details&&expiresAt<=Date.now())return;
     lock.current=true;setBusy(true);setError("");
     try{
       const {data,error}=await supabase.functions.invoke("berry-cancel-unpaid",{body:{paymentId,noFundsTransferred:true}});
@@ -727,7 +730,7 @@ function ManualPaymentResume({paymentId,onCancelled,onSubmitted,autoOpen=false})
   const d=!terminal&&!uncertain?details?.paymentDetails:null;
   return <div className="berry-manual-payment">
     <button className="cf-btn berry-manual-refresh" disabled={busy} onClick={open}>{d?"Refresh payment instructions":"Resume payment"}</button>
-    <button className="cf-btn berry-manual-cancel" disabled={busy||uncertain||terminal||!d||!!file||!!reference.trim()} onClick={cancelUnpaid}>Cancel unpaid reservation</button>
+    <button className="cf-btn berry-manual-cancel" disabled={cancelBlocked} onClick={cancelUnpaid}>Cancel unpaid reservation</button>
     {terminal&&<p role="alert">This reservation is {reservationStatus==="rejected"?"not verified":reservationStatus==="cancelled"?"cancelled":"expired"}. If funds were transferred, contact the court before making another payment.</p>}
     {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
     {d&&<div className="berry-manual-card">
