@@ -702,3 +702,7 @@ Operator screenshot confirmed exact previous preview checkout shows two selected
 
 
 Preview verification: dpl_5WNRKo5M7ubMRaHPi8rQTctcLid6 READY, exact application SHA ddfa214a7cca235c0610d5f6ebc92b2a50bf1bfe, https://courtflow-dsyo12rkw-iseany.vercel.app/ HTTP 200. Official alias still dpl_AEjQwUTaX73QNq5RgMZoSHeoWjf3. Interactive acceptance pending (2 slots to 3 and back with panel open, consent reset; narrow screen use existing close-panel path); no real payment. No production deployment or rate unlock.
+
+
+### 2026-12-16 — checkout draft browser confirmation
+Operator reports the corrected checkout works. Credit operator-reported draft editing acceptance; individual three-slot, consent reset and narrow-screen cases not separately attested. No payment submitted or production change authorized by this confirmation. Active 6.1: verify configured one-hour admin fee example, fresh release preflight and recovery prerequisites; obtain explicit production rollout and rate activation approval. Rate remains locked at PHP300 per last verified state; isolated restore remains open under 6.5.
