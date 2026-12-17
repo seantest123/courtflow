@@ -878,3 +878,16 @@ Operator reported extra overview scrolling and explicitly requested combined hea
 
 ### 2026-12-16 — 7.1 client administrator invitations and permissions verified
 Operator confirmed sending both designated client invitations and manually granting is_admin=true. Independent read-only Supabase join auth.users to public.users verified both designated accounts exist with invited_at present, profiles present, is_admin=true, email confirmation and first sign-in pending, and exact Invited user placeholder (eligible for deployed display name setup). Existing developer administrator confirmed and authorized, temporary invite alias confirmed but nonadmin. Total 13 profiles, exactly 3 administrators. No role changes, password access, invitations or other database writes by assistant. Client recipients should accept invitation, set preferred display name and password, then log in at live /admin; end-to-end client onboarding and greeting verification pending. Do not include personal emails in public repository. Next verify client acceptance and names after operator confirmation, then continue turnover ownership and operating manual gates. Admin View remains to be preserved; public opening not authorized.
+
+
+## 2026-12-18 — Events backend installation and E7 wiring candidate
+- Applied Supabase migration \`berry_events_backend_foundation\` (version 20261217143941) after consolidated rollback tests.
+- Applied Supabase migration \`berry_events_ui_support\` (version 20261217212930) after read-only RPC rollback tests.
+- Added event visibility/access/capacity/deadline state, invitation tokens, registrations, payment audit, reschedule records/responses, refund requests, profile/email/manual notification queue, event balance ledger links, private event receipt/refund-proof buckets, event deadline cron and secured RPCs.
+- Corrected private poster policy so published private/unlisted event posters are not anonymously readable.
+- Verified full installed E1–E6 rollback integration: public/private catalog behavior, invitation gate, free registration, GCash receipt/approval, balance payment, admin participant settlement, capacity floor, repeated rescheduling, balance/GCash facility refunds and withdrawal nonrefund behavior. Rollback left zero test records and restored Court 1 \`maintenance_booking\`.
+- Ran independent simultaneous final-slot test against the installed registration RPC: one customer succeeded; the competing customer received \`Event full\`. Removed the temporary event; post-cleanup event operational counts all zero.
+- Prepared uncommitted E7 \`src/App.jsx\` candidate: customer Events catalog/registration/payment, My Account Events/Valid Pass/refunds/reschedules, and expanded administrator Events management. Reuses existing components/styles; no approved visual redesign.
+- Prepared repository migration blobs from Supabase migration-history statements verbatim.
+- No production frontend deployment, main merge, maintenance-mode change, public reopening, real payment or real event email performed.
+- Remaining: preview/build and browser verification, real Storage workflow checks, event email delivery worker integration, then second owner-feedback task for future-court visibility/configuration.
