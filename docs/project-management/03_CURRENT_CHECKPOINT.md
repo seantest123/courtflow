@@ -966,3 +966,15 @@ Operator confirmed sending both designated client invitations and manually grant
 **Open verification:** authenticated browser tests are still required for public/free registration, paid balance and GCash flows, invitation-only/private/unlisted access, customer withdrawal, Valid Pass, reschedule accept/decline, refund preference, administrator receipt verification/participant management/cancellation/refund proof, and Storage signed URLs. Event profile notification rows exist, but actual event email delivery worker integration is not yet certified. Production/main remain untouched.
 
 **Exact next action:** land the single verified consolidated commit on \`feature/admin-studio\`, then exercise the authenticated E7 browser matrix on its preview/Admin View. Do not begin future-court visibility until E7 reaches its verification gate.
+
+
+### 2026-12-18 — Current checkpoint: E7 browser acceptance
+**Current phase:** owner-approved limited Events extension; feature freeze remains in force elsewhere.
+
+**Active task:** E7 authenticated browser and Storage acceptance on development preview \`dpl_D8PSi6TzkS1YDoFvcMnVGyBepg1T\` / commit \`dfb29373331702d42a6569dbaeec3d54c2757611\`.
+
+**Verified implementation:** Events backend E1–E6 installed and rollback/integration verified; true two-session capacity race passed; E7 customer/admin/account wiring committed and exact Vite preview build READY; protected root and \`/admin\` return HTTP 200 with no checked preview error/fatal logs. Event email delivery is now implemented separately through \`berry-send-event-notifications\` v1 and cron job 9. Worker auth boundary passed (401 without secret, 200 empty queue with authorized secret); activation produced zero sends because the event queue was empty.
+
+**Open acceptance:** authenticated UI flow for event draft/publish, public/free registration, paid balance and GCash receipt/verification, private/unlisted invitation access, customer withdrawal, Valid Pass, admin participant operations, reschedule accept/decline, facility cancellation/refund preference/refund proof, signed receipt access, and one controlled event email inbox delivery. Do not create unrelated test records. Production/main remain untouched; Court 1 remains \`maintenance_booking\`.
+
+**Exact next action:** use the development preview/Admin View for a controlled event workflow. The operator may need to sign in manually; never request or handle passwords. Start with an admin-created non-court-reserving free public test event, verify customer catalog/register/Valid Pass/withdrawal, then proceed to paid/invitation/refund cases with cleanup after each verified scenario. Do not begin future-court visibility until E7 acceptance is complete.
