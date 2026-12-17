@@ -952,3 +952,17 @@ Operator reported extra overview scrolling and explicitly requested combined hea
 
 ### 2026-12-16 — 7.1 client administrator invitations and permissions verified
 Operator confirmed sending both designated client invitations and manually granting is_admin=true. Independent read-only Supabase join auth.users to public.users verified both designated accounts exist with invited_at present, profiles present, is_admin=true, email confirmation and first sign-in pending, and exact Invited user placeholder (eligible for deployed display name setup). Existing developer administrator confirmed and authorized, temporary invite alias confirmed but nonadmin. Total 13 profiles, exactly 3 administrators. No role changes, password access, invitations or other database writes by assistant. Client recipients should accept invitation, set preferred display name and password, then log in at live /admin; end-to-end client onboarding and greeting verification pending. Do not include personal emails in public repository. Next verify client acceptance and names after operator confirmation, then continue turnover ownership and operating manual gates. Admin View remains to be preserved; public opening not authorized.
+
+
+### 2026-12-18 — Current checkpoint: Events E7 functional wiring build-verified
+**Current phase:** owner-approved limited extension after production-readiness work, preserving feature freeze outside Events and future-court visibility.
+
+**Active task:** E7 — authenticated/browser verification of the newly wired Events customer/admin/account surfaces; no visual redesign.
+
+**Verified backend status:** \`berry_events_backend_foundation\` and \`berry_events_ui_support\` are installed. Full E1–E6 post-migration rollback integration passed. A true two-session capacity race for a one-slot event produced exactly one confirmed registration and one \`Event full\` rejection. Cleanup verified zero events, registrations, refunds, reschedules and notifications afterward. Court 1 remains \`maintenance_booking\`.
+
+**Verified code/build status:** the consolidated App.jsx candidate adds customer Events catalog/registration/payment/withdrawal, My Account Events/Valid Pass/refunds/reschedules, and expanded Admin Events for the installed RPCs while reusing current styling. Exact applied Supabase migration statements are included as repository migration files. Candidate code was built by Vercel from commit \`ec0bed7384eca2e2da65f154660b5b0cb1d280fc\` on isolated verification ref \`verify/events-e7-20261218\`; preview \`dpl_DXgmyCTXY2WBqFcsyLve9JzMbVA8\` reached READY. Protected customer root and \`/admin\` returned HTTP 200. No preview error/fatal runtime logs were found in the checked window.
+
+**Open verification:** authenticated browser tests are still required for public/free registration, paid balance and GCash flows, invitation-only/private/unlisted access, customer withdrawal, Valid Pass, reschedule accept/decline, refund preference, administrator receipt verification/participant management/cancellation/refund proof, and Storage signed URLs. Event profile notification rows exist, but actual event email delivery worker integration is not yet certified. Production/main remain untouched.
+
+**Exact next action:** land the single verified consolidated commit on \`feature/admin-studio\`, then exercise the authenticated E7 browser matrix on its preview/Admin View. Do not begin future-court visibility until E7 reaches its verification gate.

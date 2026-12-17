@@ -2174,7 +2174,7 @@ function CustomerApp() {
         #membership form > div > div { min-width: 0; }
         #membership .cf-card { padding: clamp(16px, 4vw, 24px) !important; }
         @media (max-width: 640px) {
-          #membership.cf-scroll-section, #blog.cf-scroll-section { padding-inline: 20px !important; padding-block: 40px !important; }
+          #membership.cf-scroll-section, #events.cf-scroll-section, #blog.cf-scroll-section { padding-inline: 20px !important; padding-block: 40px !important; }
           .cf-hero-inner h1 { font-size: clamp(30px, 8vw, 42px) !important; }
           .cf-topnav { grid-template-columns: minmax(0,1fr) auto !important; gap: 8px; }
           .cf-topnav > div:first-child { display: none; }
@@ -2234,7 +2234,7 @@ function CustomerApp() {
           {!bookingLocked && <button className="cf-btn berry-mobile-book" onClick={()=>{setMobileNavOpen(false);scrollToSection("booking");}}>Book now</button>}
           <button className="cf-btn berry-mobile-toggle" ref={mobileMenuToggle} aria-label={mobileNavOpen?"Close menu":"Open menu"} aria-expanded={mobileNavOpen} aria-controls="berry-mobile-menu" onClick={()=>setMobileNavOpen(v=>!v)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">{mobileNavOpen?<path d="M6 6l12 12M18 6L6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
           {mobileNavOpen && <div id="berry-mobile-menu" className="berry-mobile-menu">
-            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddles","rentals"],["Blog","blog"],...(!loggedIn?[["Membership","membership"]]:[])].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);scrollToSection(id);}}>{label}</button>)}</>}
+            {!(bookingLocked && loggedIn) && <>{[["Home","home-top"],...(!bookingLocked?[["Court booking","booking"]]:[]),["Paddles","rentals"],["Events","events"],["Blog","blog"],...(!loggedIn?[["Membership","membership"]]:[])].map(([label,id])=><button key={id} className="cf-btn" onClick={()=>{setMobileNavOpen(false);scrollToSection(id);}}>{label}</button>)}</>}
             <div className="berry-mobile-account">
             {loggedIn?<><button className="cf-btn" onClick={()=>{setMobileNavOpen(false);goToView("account");}}>My account</button><button className="cf-btn" disabled={logoutBusy} onClick={handleCustomerLogout}>{logoutBusy?"Logging out…":"Log out"}</button><div>Balance: {walletBalanceLabel(profile.balance,balanceReady)}</div></>:<button className="cf-btn" onClick={()=>{setMobileNavOpen(false);setShowLogin(true);}}>Log in</button>}
             {logoutError&&<p role="alert" style={{fontSize:12,color:COLORS.danger}}>{logoutError}</p>}
@@ -2255,6 +2255,9 @@ function CustomerApp() {
               )}
               <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("rentals")} style={{ color: effectiveView==="rentals"?COLORS.onyx:COLORS.muted }}>
                 Paddles
+              </button>
+              <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("events")} style={{ color: COLORS.muted }}>
+                Events
               </button>
               <button className="cf-btn cf-nav-link" onClick={() => scrollToSection("blog")} style={{ color: COLORS.muted }}>
                 Blog
@@ -2450,6 +2453,9 @@ function CustomerApp() {
 
           <div className="berry-stack-anchor" data-scroll-anchor="rentals" aria-hidden="true"/>
           <PaddleRentalsPage embedded onBook={()=>scrollToSection("booking")} userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} onAccount={()=>goToView("account")} adminViewAuthorized={adminViewAuthorized} />
+
+          <div className="berry-stack-anchor" data-scroll-anchor="events" aria-hidden="true"/>
+          <CustomerEventsPage userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} profile={profile} balanceReady={balanceReady} reloadProfile={reloadProfile}/>
 
           <div className="berry-stack-anchor" data-scroll-anchor="blog" aria-hidden="true"/>
           <section id="blog" className="cf-scroll-section" style={{ paddingLeft: 32, paddingRight: 32, paddingTop: 56, paddingBottom: 56 }}>
@@ -2893,6 +2899,260 @@ function CustomerApp() {
   );
 }
 
+
+function eventMoney(value){
+  const n=Number(value||0);
+  return Number.isFinite(n)?n.toLocaleString("en-PH",{style:"currency",currency:"PHP"}):"—";
+}
+function eventStartAt(row){
+  if(!row?.event_date||!row?.start_time)return NaN;
+  return Date.parse(row.event_date+"T"+String(row.start_time).slice(0,8)+"+08:00");
+}
+function eventEndAt(row){
+  if(!row?.event_date||!row?.end_time)return NaN;
+  return Date.parse(row.event_date+"T"+String(row.end_time).slice(0,8)+"+08:00");
+}
+function eventStateLabel(state){
+  return {held:"Payment pending",pending_verification:"Payment under review",confirmed:"Confirmed",admin_unpaid:"Payment outstanding",expired:"Expired",withdrawn:"Withdrawn",cancelled:"Cancelled",rejected:"Payment rejected"}[state]||state||"Unknown";
+}
+function effectiveEventRegistrationState(row,now=Date.now()){
+  if(row?.state==="held"&&Number.isFinite(Date.parse(row.expires_at))&&Date.parse(row.expires_at)<=now)return "expired";
+  return row?.state;
+}
+function eventRpcMessage(error,fallback){
+  const m=String(error?.message||"");
+  for(const known of ["Event full","Already registered","Invitation required","Registration closed","Registration unavailable","Agreement required","Payment hold unavailable","Insufficient balance","Hold unavailable","Receipt already submitted","Event already started","Registration not active","Response closed","Refund preference unavailable"]){
+    if(m.includes(known))return known+".";
+  }
+  return fallback;
+}
+
+function CustomerEventsPage({userId,onLogin,profile,balanceReady,reloadProfile}){
+  const [catalog,setCatalog]=useState([]),[registrations,setRegistrations]=useState([]),[invited,setInvited]=useState(null),[methods,setMethods]=useState([]);
+  const [state,setState]=useState("loading"),[error,setError]=useState(""),[notice,setNotice]=useState("");
+  const [selected,setSelected]=useState(null),[agree,setAgree]=useState(false),[receipt,setReceipt]=useState(null),[busy,setBusy]=useState(false),[clock,setClock]=useState(Date.now());
+  const lock=useRef(false),request=useRef(0);
+  const inviteToken=(()=>{try{return new URLSearchParams(window.location.search).get("event_invite")||null;}catch{return null;}})();
+
+  async function load(){
+    const version=++request.current;setState("loading");setError("");
+    try{
+      const catalogResult=await supabase.rpc("berry_event_catalog");
+      if(catalogResult.error||!Array.isArray(catalogResult.data))throw Error("Catalog unavailable");
+      let own=[],invite=null,paymentMethods=[];
+      if(userId){
+        const ownResult=await supabase.rpc("berry_my_event_registrations");
+        if(ownResult.error||!Array.isArray(ownResult.data))throw Error("Registration history unavailable");
+        own=ownResult.data;
+        if(inviteToken){
+          const inviteResult=await supabase.rpc("berry_invited_event",{p_token:inviteToken});
+          if(!inviteResult.error&&Array.isArray(inviteResult.data)&&inviteResult.data.length===1)invite={...inviteResult.data[0],locked:false,invited:true};
+        }
+        try{
+          const methodResult=await supabase.functions.invoke("berry-manual-checkout",{body:{action:"methods"}});
+          if(methodResult.data?.success===true&&Array.isArray(methodResult.data.methods)){
+            paymentMethods=methodResult.data.methods.filter(m=>String(m?.kind||m?.id||m?.label||"").toLowerCase().includes("gcash"));
+          }
+        }catch{}
+      }
+      if(version!==request.current)return false;
+      let rows=catalogResult.data.map(r=>({...r,invited:false}));
+      if(invite){
+        const index=rows.findIndex(r=>r.id===invite.id);
+        if(index>=0)rows[index]={...rows[index],...invite};else rows.push(invite);
+      }
+      rows.sort((a,b)=>String(a.event_date).localeCompare(String(b.event_date))||String(a.start_time).localeCompare(String(b.start_time)));
+      setCatalog(rows);setRegistrations(own);setInvited(invite);setMethods(paymentMethods);setState("ready");return true;
+    }catch{
+      if(version===request.current){setCatalog([]);setRegistrations([]);setInvited(null);setState("error");setError("Events could not be loaded. Refresh to try again.");}
+      return false;
+    }
+  }
+  useEffect(()=>{load();return()=>{++request.current;};},[userId,inviteToken]);
+  useEffect(()=>{const id=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(id);},[]);
+
+  function latestRegistration(eventId){
+    return registrations.find(r=>r.event_id===eventId)||null;
+  }
+  function hasValidInvite(event){
+    return invited?.id===event.id;
+  }
+  function openEvent(event){
+    setError("");setNotice("");setReceipt(null);setAgree(false);setSelected(event);
+  }
+  async function register(){
+    if(lock.current||!selected||!userId)return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const {data,error}=await supabase.rpc("berry_event_register",{p_event:selected.id,p_token:hasValidInvite(selected)?inviteToken:null,p_agreed:selected.registration_mode==="paid"?agree:false});
+      if(error||typeof data!=="string")throw error||Error("Registration unconfirmed");
+      await load();
+      if(selected.registration_mode==="free"){setNotice("Registration confirmed.");setSelected(null);}
+      else setNotice("Your place is held for 15 minutes while you complete payment.");
+    }catch(e){setError(eventRpcMessage(e,"Registration could not be confirmed. Refresh before trying again."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function withdraw(reg){
+    if(lock.current||!reg||!window.confirm("Withdraw from this event? Event payments are non-refundable for customer-initiated withdrawal."))return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const {error}=await supabase.rpc("berry_event_withdraw",{p_registration:reg.registration_id});
+      if(error)throw error;
+      await load();setNotice("Registration withdrawn. No refund was issued.");
+    }catch(e){setError(eventRpcMessage(e,"Withdrawal could not be confirmed. Refresh your event status before retrying."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function payBalance(reg){
+    if(lock.current||!reg)return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const {data,error}=await supabase.rpc("berry_event_pay_balance",{p_registration:reg.registration_id});
+      if(error||data?.success!==true)throw error||Error("Payment unconfirmed");
+      await Promise.all([load(),reloadProfile?.()]);setNotice("Event payment confirmed from your account balance.");setSelected(null);
+    }catch(e){setError(eventRpcMessage(e,"Balance payment could not be confirmed. Refresh your wallet and event status before retrying."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function submitReceipt(reg){
+    if(lock.current||!reg||!userId||!receipt)return;
+    if(!["image/png","image/jpeg","image/webp"].includes(receipt.type)||!receipt.size||receipt.size>5242880){setError("Choose a PNG, JPEG or WebP receipt up to 5 MB.");return;}
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const ext=receipt.type==="image/png"?"png":receipt.type==="image/webp"?"webp":"jpg";
+      const path=userId+"/"+reg.registration_id+"/"+crypto.randomUUID()+"."+ext;
+      const uploaded=await supabase.storage.from("berry-event-payment-receipts").upload(path,receipt,{contentType:receipt.type,upsert:false});
+      if(uploaded.error)throw Error("Receipt upload failed");
+      const submitted=await supabase.rpc("berry_event_submit_receipt",{p_registration:reg.registration_id,p_path:path});
+      if(submitted.error)throw submitted.error;
+      setReceipt(null);await load();setNotice("Receipt submitted. Your place remains reserved while staff verifies the payment.");setSelected(null);
+    }catch(e){setError(eventRpcMessage(e,"Receipt submission could not be confirmed. Refresh your event status before uploading again."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+
+  const panel={background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:20};
+  const primary={background:COLORS.pine,color:"#fff",padding:"10px 16px",borderRadius:8,fontWeight:600};
+  const secondary={background:"#fff",color:COLORS.onyx,border:"1px solid "+COLORS.border,padding:"9px 14px",borderRadius:8};
+  const chosenReg=selected?latestRegistration(selected.id):null;
+  const chosenState=effectiveEventRegistrationState(chosenReg,clock);
+  const holdSeconds=chosenReg?.expires_at?Math.max(0,Math.ceil((Date.parse(chosenReg.expires_at)-clock)/1000)):0;
+  const gcash=methods[0]||null;
+  const balanceAmount=Number(chosenReg?.amount||selected?.fee||0);
+  const balanceEligible=!!chosenReg&&chosenState==="held"&&balanceReady&&Number(profile?.balance)>=balanceAmount;
+
+  return <section id="events" className="cf-scroll-section" style={{padding:"56px 32px",background:"#fff"}}>
+    <div style={{maxWidth:960,margin:"0 auto",display:"grid",gap:20}}>
+      <header style={{textAlign:"center"}}><span className="berry-kicker">THE BERRY SMASH / EVENTS</span><h2 className="cf-heading" style={{fontSize:30,margin:"8px 0"}}>Play together.</h2><p style={{color:COLORS.muted,margin:0}}>Open play, community sessions and special court events.</p></header>
+      {notice&&<p role="status" style={{...panel,background:COLORS.pineLight}}>{notice}</p>}
+      {error&&!selected&&<p role="alert" style={{...panel,color:COLORS.danger}}>{error}</p>}
+      {state!=="ready"?<div style={panel}><p role="status">{state==="error"?"Events unavailable.":"Loading events…"}</p><button className="cf-btn" style={secondary} onClick={load}>Refresh</button></div>:
+      catalog.length===0?<div style={{...panel,textAlign:"center",color:COLORS.muted}}>No events announced yet.</div>:
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:16}}>
+        {catalog.map(event=>{
+          const reg=latestRegistration(event.id),regState=effectiveEventRegistrationState(reg,clock),locked=event.locked&&!hasValidInvite(event);
+          const inviteRequired=event.registration_access==="invitation"||event.locked===true;
+          const canRegister=!locked&&event.registration_access==="public"||(!locked&&inviteRequired&&hasValidInvite(event));
+          const active=["held","pending_verification","confirmed","admin_unpaid"].includes(regState);
+          return <article key={event.id} style={{...panel,display:"grid",gap:12,alignContent:"start"}}>
+            <div><div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"flex-start"}}><strong style={{fontSize:18}}>{event.title}</strong>{locked&&<Lock size={16} color={COLORS.muted}/>}</div><p style={{fontSize:13,color:COLORS.muted,margin:"8px 0 0"}}>{event.event_date} · {String(event.start_time).slice(0,5)}–{String(event.end_time).slice(0,5)}</p></div>
+            {locked?<p style={{fontSize:13,color:COLORS.muted}}>Private event. Open the valid invitation link and sign in to view details.</p>:<>{event.description&&<p style={{fontSize:14,margin:0,whiteSpace:"pre-wrap"}}>{event.description}</p>}<div style={{fontSize:13,color:COLORS.muted,display:"flex",gap:10,flexWrap:"wrap"}}><span>{event.registration_mode==="paid"?eventMoney(event.fee):"Free"}</span>{event.capacity!=null&&<span>Capacity {event.capacity}</span>}{event.registration_access==="invitation"&&<span>Invitation required</span>}{event.registration_access==="admin_only"&&<span>Admin registration only</span>}{event.registration_access==="disabled"&&<span>Registration closed</span>}</div></>}
+            {active?<div style={{display:"grid",gap:8}}><strong style={{fontSize:13,color:regState==="confirmed"?COLORS.pine:COLORS.onyx}}>{eventStateLabel(regState)}</strong>{regState==="held"&&<small>Payment hold: {fmt(Math.max(0,Math.ceil((Date.parse(reg.expires_at)-clock)/1000)))}</small>}{["held","pending_verification","confirmed"].includes(regState)&&eventStartAt(event)>clock&&<button className="cf-btn" style={secondary} disabled={busy} onClick={()=>withdraw(reg)}>Withdraw</button>}</div>:
+            locked?<button className="cf-btn" style={secondary} disabled>Invitation required</button>:
+            event.registration_access==="admin_only"?<button className="cf-btn" style={secondary} disabled>Contact staff to register</button>:
+            event.registration_access==="disabled"?<button className="cf-btn" style={secondary} disabled>Registration unavailable</button>:
+            !canRegister?<button className="cf-btn" style={secondary} disabled>Valid invitation required</button>:
+            !userId?<button className="cf-btn" style={primary} onClick={onLogin}>Log in to register</button>:
+            <button className="cf-btn" style={primary} disabled={busy} onClick={()=>openEvent(event)}>{regState==="expired"||["withdrawn","cancelled","rejected"].includes(regState)?"Register again":"Register"}</button>}
+          </article>;
+        })}
+      </div>}
+    </div>
+
+    {selected&&<StudioModal title={selected.title} busy={busy} onClose={()=>!busy&&setSelected(null)}>
+      <div style={{display:"grid",gap:16}}>
+        {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}
+        {notice&&<p role="status">{notice}</p>}
+        <div style={panel}><strong>{selected.event_date} · {String(selected.start_time).slice(0,5)}–{String(selected.end_time).slice(0,5)}</strong>{selected.description&&<p style={{whiteSpace:"pre-wrap"}}>{selected.description}</p>}<p style={{marginBottom:0}}>{selected.registration_mode==="paid"?eventMoney(selected.fee):"Free registration"}</p></div>
+        {!chosenReg||!["held","pending_verification","confirmed","admin_unpaid"].includes(chosenState)?<>
+          {selected.registration_mode==="paid"&&<label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:13}}><input type="checkbox" checked={agree} onChange={e=>setAgree(e.target.checked)}/><span>I understand event payments are non-refundable for customer withdrawal, forfeiture or no-show.</span></label>}
+          <button className="cf-btn" style={primary} disabled={busy||(selected.registration_mode==="paid"&&!agree)} onClick={register}>{busy?"Registering…":selected.registration_mode==="paid"?"Register and hold my place":"Confirm registration"}</button>
+        </>:chosenState==="held"?<>
+          <div style={{...panel,background:"#fff8e8"}}><strong>Payment hold · {fmt(holdSeconds)}</strong><p style={{fontSize:13,marginBottom:0}}>Complete one payment method before the timer expires.</p></div>
+          <button className="cf-btn" style={primary} disabled={busy||!balanceEligible||holdSeconds<=0} onClick={()=>payBalance(chosenReg)}>{!balanceReady?"Balance unavailable":Number(profile?.balance)<balanceAmount?"Insufficient account balance":"Pay "+eventMoney(balanceAmount)+" from account balance"}</button>
+          <div style={{...panel,display:"grid",gap:10}}>
+            <strong>Pay with GCash</strong>
+            {!gcash?<p style={{fontSize:13,color:COLORS.muted}}>GCash instructions are currently unavailable. Use account balance if eligible or contact the court.</p>:<>{(gcash.accountName||gcash.accountNumber)&&<p style={{margin:0}}>{gcash.accountName&&<span style={{display:"block"}}>{gcash.accountName}</span>}{gcash.accountNumber&&<strong>{gcash.accountNumber}</strong>}</p>}{gcash.qrUrl&&<img src={gcash.qrUrl} alt="GCash payment QR code" style={{width:220,maxWidth:"100%",borderRadius:8,border:"1px solid "+COLORS.border}}/>}{gcash.instructions&&<p style={{fontSize:13,whiteSpace:"pre-wrap"}}>{gcash.instructions}</p>}<p style={{fontSize:13}}>Transfer exactly <strong>{eventMoney(balanceAmount)}</strong> once, then upload the receipt before the hold expires.</p><label className="cf-label">Payment receipt <small>PNG, JPEG or WebP · max 5 MB</small><input className="cf-input" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const f=e.target.files?.[0]||null;if(f&&(!f.size||f.size>5242880||!["image/png","image/jpeg","image/webp"].includes(f.type))){setReceipt(null);setError("Choose a supported receipt image up to 5 MB.");e.target.value="";}else{setReceipt(f);setError("");}}}/></label><button className="cf-btn" style={primary} disabled={busy||holdSeconds<=0||!receipt} onClick={()=>submitReceipt(chosenReg)}>Submit receipt for verification</button></>}
+          </div>
+        </>:chosenState==="pending_verification"?<p role="status">Receipt submitted. Your place is reserved while staff verifies the payment.</p>:chosenState==="confirmed"?<p role="status">Registration confirmed. Your temporary Valid Pass is available in My Account until the event ends.</p>:<p role="status">{eventStateLabel(chosenState)}</p>}
+      </div>
+    </StudioModal>}
+  </section>;
+}
+
+function EventAccountPanel({userId,reloadProfile}){
+  const [registrations,setRegistrations]=useState([]),[passes,setPasses]=useState([]),[refunds,setRefunds]=useState([]),[reschedules,setReschedules]=useState([]);
+  const [state,setState]=useState("loading"),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[refundForms,setRefundForms]=useState({});
+  const lock=useRef(false),request=useRef(0);
+  async function load(){
+    const version=++request.current;setState("loading");setError("");
+    try{
+      const [a,b,c,d]=await Promise.all([
+        supabase.rpc("berry_my_event_registrations"),
+        supabase.rpc("berry_my_event_passes"),
+        supabase.rpc("berry_my_event_refunds"),
+        supabase.rpc("berry_my_event_reschedules")
+      ]);
+      if([a,b,c,d].some(x=>x.error)||![a.data,b.data,c.data,d.data].every(Array.isArray))throw Error("Event account unavailable");
+      if(version!==request.current)return false;
+      setRegistrations(a.data);setPasses(b.data);setRefunds(c.data);setReschedules(d.data);setState("ready");return true;
+    }catch{if(version===request.current){setState("error");setError("Event account information could not be loaded.");}return false;}
+  }
+  useEffect(()=>{if(userId)load();return()=>{++request.current;};},[userId]);
+
+  async function answer(responseId,accept){
+    if(lock.current)return;
+    if(!accept&&!window.confirm("Decline the new event schedule? Your registration will be cancelled and the applicable facility-reschedule refund process will begin."))return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const {data,error}=await supabase.rpc("berry_event_answer_reschedule",{p_response:responseId,p_accept:accept});
+      if(error||data!==(accept?"accepted":"declined"))throw error||Error("Response unconfirmed");
+      await Promise.all([load(),reloadProfile?.()]);setNotice(accept?"New event schedule accepted.":"Registration cancelled under the event reschedule policy.");
+    }catch(e){setError(eventRpcMessage(e,"Your response could not be confirmed. Refresh before retrying."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function chooseRefund(row,preference){
+    if(lock.current)return;
+    const details=refundForms[row.id]?.details?.trim()||"";
+    if(["gcash","bank"].includes(preference)&&!details){setError("Enter the receiving GCash or bank details before selecting a manual refund.");return;}
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const {data,error}=await supabase.rpc("berry_event_choose_refund",{p_request:row.id,p_preference:preference,p_receiving_details:preference==="balance"?null:{details}});
+      if(error||!["credited","manual_refund_pending"].includes(data))throw error||Error("Refund preference unconfirmed");
+      await Promise.all([load(),reloadProfile?.()]);setNotice(data==="credited"?"Refund credited to your account balance.":"Refund preference recorded for staff processing.");
+    }catch(e){setError(eventRpcMessage(e,"Refund preference could not be confirmed. Refresh before retrying."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function withdraw(reg){
+    if(lock.current||!window.confirm("Withdraw from this event? Customer-initiated event withdrawals are non-refundable."))return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const {error}=await supabase.rpc("berry_event_withdraw",{p_registration:reg.registration_id});
+      if(error)throw error;await load();setNotice("Event registration withdrawn. No refund was issued.");
+    }catch(e){setError(eventRpcMessage(e,"Withdrawal could not be confirmed."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  const card={border:"1px solid "+COLORS.border,borderRadius:10,padding:16,background:"#fff"};
+  if(state!=="ready")return <section className="berry-account-detail"><div className="berry-section-title"><div><Calendar size={18}/><h2>Events</h2></div></div><p role="status">{state==="error"?"Event account information unavailable.":"Loading event registrations…"}</p>{state==="error"&&<button className="cf-btn" onClick={load}>Refresh</button>}</section>;
+  return <section className="berry-account-detail"><div className="berry-section-title"><div><Calendar size={18}/><h2>Events</h2></div></div>
+    {error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}{notice&&<p role="status">{notice}</p>}
+    <div style={{display:"grid",gap:12}}>
+      <div style={card}><h3 style={{marginTop:0}}>Valid Passes</h3>{passes.length===0?<p className="berry-empty-small">No active event passes.</p>:passes.map(p=><div key={p.registration_id} style={{padding:"10px 0",borderTop:"1px solid "+COLORS.border}}><strong>Valid Pass — {p.title}</strong><small style={{display:"block",color:COLORS.muted,marginTop:4}}>{p.event_date} · {String(p.start_time).slice(0,5)}–{String(p.end_time).slice(0,5)} · valid until event end</small></div>)}</div>
+      {reschedules.filter(r=>r.response===null).length>0&&<div style={card}><h3 style={{marginTop:0}}>Schedule changes requiring your response</h3>{reschedules.filter(r=>r.response===null).map(r=><div key={r.response_id} style={{padding:"12px 0",borderTop:"1px solid "+COLORS.border}}><strong>{r.event_title}</strong><p style={{fontSize:13}}>New schedule: {r.new_date} · {String(r.new_start).slice(0,5)}–{String(r.new_end).slice(0,5)}</p><small style={{color:COLORS.muted}}>Respond by {new Date(r.response_deadline).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</small><div style={{display:"flex",gap:8,marginTop:10}}><button className="cf-btn" disabled={busy} onClick={()=>answer(r.response_id,true)}>Accept</button><button className="cf-btn" disabled={busy} onClick={()=>answer(r.response_id,false)}>Decline</button></div></div>)}</div>}
+      {refunds.length>0&&<div style={card}><h3 style={{marginTop:0}}>Event refunds</h3>{refunds.map(r=><div key={r.id} style={{padding:"12px 0",borderTop:"1px solid "+COLORS.border}}><strong>{r.event_title} · {eventMoney(r.amount)}</strong><p style={{fontSize:13,margin:"5px 0"}}>{r.status==="awaiting_preference"?"Choose how to receive the facility-initiated refund.":r.status==="reconcile_payment"?"Staff is reconciling the submitted GCash payment.":r.status==="manual_refund_pending"?"Manual refund is awaiting staff processing.":r.status==="credited"?"Credited to account balance.":r.status==="refunded"?"Manual refund completed.":"No refund due."}</p>{r.status==="awaiting_preference"&&<div style={{display:"grid",gap:8,maxWidth:520}}><button className="cf-btn" disabled={busy} onClick={()=>chooseRefund(r,"balance")}>Credit to account balance</button><input className="cf-input" value={refundForms[r.id]?.details||""} placeholder="GCash number or bank receiving details" maxLength={500} onChange={e=>setRefundForms(v=>({...v,[r.id]:{...v[r.id],details:e.target.value}}))}/><div style={{display:"flex",gap:8}}><button className="cf-btn" disabled={busy} onClick={()=>chooseRefund(r,"gcash")}>Refund to GCash</button><button className="cf-btn" disabled={busy} onClick={()=>chooseRefund(r,"bank")}>Refund to bank</button></div><small style={{color:COLORS.muted}}>If no choice is made by the deadline, the amount is automatically credited to account balance.</small></div>}</div>)}</div>}
+      <div style={card}><h3 style={{marginTop:0}}>Registration history</h3>{registrations.length===0?<p className="berry-empty-small">No event registrations yet.</p>:registrations.map(r=>{const state=effectiveEventRegistrationState(r);return <div key={r.registration_id} style={{padding:"12px 0",borderTop:"1px solid "+COLORS.border}}><strong>{r.event_title}</strong><p style={{fontSize:13,margin:"5px 0"}}>{r.event_date} · {String(r.start_time).slice(0,5)}–{String(r.end_time).slice(0,5)} · {eventStateLabel(state)}</p><small style={{color:COLORS.muted}}>{r.registration_mode==="paid"?eventMoney(r.amount):"Free"}{r.payment_method?" · "+r.payment_method:""}</small>{["held","pending_verification","confirmed"].includes(state)&&eventStartAt(r)>Date.now()&&<div style={{marginTop:8}}><button className="cf-btn" disabled={busy} onClick={()=>withdraw(r)}>Withdraw</button></div>}</div>})}</div>
+      <a href="/#events" style={{color:COLORS.pine,fontWeight:600}}>Browse events</a>
+    </div>
+  </section>;
+}
+
 function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selectionValid, slotEditingLocked, checkoutOpen, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, adminViewAuthorized, startHour, endHour }) {
   const [showMonth, setShowMonth] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(selectedDate);
@@ -3316,7 +3576,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
       </div>
 
       <nav className="berry-account-nav" aria-label="My account sections">
-        {[["bookings","▣","Bookings"],["rentals","🏓","Rentals"],["wallet","▤","Wallet"],["activity","⌁","Activity"],["settings","⚙","Settings"]].map(([key,icon,label])=><button key={key} className={"cf-btn "+(accountSection===key?"active":"")} aria-pressed={accountSection===key} onClick={()=>setAccountSection(key)}><span className="berry-nav-icon">{icon}</span>{label}</button>)}
+        {[["bookings","▣","Bookings"],["events","◇","Events"],["rentals","🏓","Rentals"],["wallet","▤","Wallet"],["activity","⌁","Activity"],["settings","⚙","Settings"]].map(([key,icon,label])=><button key={key} className={"cf-btn "+(accountSection===key?"active":"")} aria-pressed={accountSection===key} onClick={()=>setAccountSection(key)}><span className="berry-nav-icon">{icon}</span>{label}</button>)}
       </nav>
 
       {accountSection==="bookings"&&<section className="berry-account-detail berry-bookings-panel"><div className="berry-section-title"><div><Calendar size={18}/><h2>Bookings</h2></div></div><div className="berry-booking-tabs">{[["upcoming","Upcoming"],["pending","Pending payment"],["past","Past"],["cancelled","Cancelled"]].map(([key,label])=><button key={key} className={"cf-btn cf-tab "+(myTab===key?"active":"")} onClick={()=>setMyTab(key)}>{label}</button>)}</div>
@@ -3328,6 +3588,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
         <p className="berry-account-policy">Rescheduling or converting to account balance is available up to 12 hours before your booking.</p>
       </section>}
 
+      {accountSection==="events"&&<EventAccountPanel userId={userId} reloadProfile={reloadProfile}/>}
       {accountSection==="rentals"&&<section className="berry-account-detail"><div className="berry-section-title"><div><CircleDollarSign size={18}/><h2>Paddle rentals</h2></div></div><div className="berry-coming-feature"><strong>Rental history is coming next.</strong><p>The current system does not yet store customer paddle-rental records separately, so this page will stay empty rather than showing invented history.</p></div></section>}
 
       {accountSection==="wallet"&&<section className="berry-account-detail"><div className="berry-section-title"><div><WalletCards size={18}/><h2>Wallet</h2></div><strong className="berry-detail-balance">{walletBalanceLabel(profile.balance,balanceReady)}</strong></div><p style={{fontSize:13,color:COLORS.muted}}>Balance can be used for eligible reservations. Online top-ups are not available.</p>{restriction?.balance_frozen&&<p role="alert">Your balance is frozen and cannot be used for payment.</p>}{balanceUncertain&&<p role="alert">Reload and check your bookings before attempting another balance payment.</p>}{!balanceReady&&<p role="status">Balance unavailable. Refresh to check your current balance.</p>}<button className="cf-btn berry-add-funds" onClick={()=>{reloadProfile();loadBalanceHistory();}}>Refresh wallet</button><p style={{fontSize:12,color:COLORS.muted}}>Latest 100 transactions</p><div className="berry-history-scroll">{balanceHistoryState!=="ready"?<p role="status">{balanceHistoryState==="error"?"Transaction history unavailable. Retry using Refresh wallet.":"Loading transactions…"}</p>:balanceHistory.length===0?<p className="berry-empty-small">No balance activity yet.</p>:balanceHistory.map(t=><div className="berry-wallet-row" key={t.id}><div><strong>{t.description}</strong><small>{new Date(t.created_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div><span className={Number(t.amount)>0?"credit":"debit"}>{Number(t.amount)>0?"+":""}₱{Number(t.amount).toFixed(2)}</span></div>)}</div></section>}
@@ -3666,41 +3927,240 @@ function RevenueReports({courtId}) {
 }
 
 function AdminEvents({courtId}) {
-  const initial=()=>({title:"",description:"",event_type:"open_play",event_date:(()=>{const d=new Date(todayStr()+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})(),start_time:"08:00",end_time:"10:00",capacity:24,reserve_court:true,registration_mode:"free",fee:"",award_vip:false,vip_points:1});
-  const [form,setForm]=useState(initial),[view,setView]=useState("upcoming"),[events,setEvents]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState(false);
-  const lock=useRef(false);
-  const [formOpen,setFormOpen]=useState(false);
-  function closeForm(){if(lock.current||!window.confirm("Discard unsaved event details?"))return;setForm(initial());clearPoster();setError("");setFormOpen(false);}
-  const [poster,setPoster]=useState(null),[posterPreview,setPosterPreview]=useState("");
-  const uploadedPoster=useRef(null);
-  useEffect(()=>{if(!poster){setPosterPreview("");return;}const url=URL.createObjectURL(poster);setPosterPreview(url);return ()=>URL.revokeObjectURL(url);},[poster]);
+  const initial=()=>({title:"",description:"",event_type:"open_play",event_date:addDays(todayStr(),1),start_time:"08:00",end_time:"10:00",capacity:10,reserve_court:true,registration_mode:"free",fee:"",visibility:"public",registration_access:"public",registration_deadline:"",award_vip:false,vip_points:1,poster_path:null});
+  const [form,setForm]=useState(initial),[editingId,setEditingId]=useState(null),[view,setView]=useState("upcoming"),[events,setEvents]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+  const [formOpen,setFormOpen]=useState(false),[poster,setPoster]=useState(null),[posterPreview,setPosterPreview]=useState("");
+  const [manageEvent,setManageEvent]=useState(null),[participants,setParticipants]=useState([]),[customers,setCustomers]=useState([]),[refunds,setRefunds]=useState([]),[manageLoading,setManageLoading]=useState(false);
+  const [capacityDraft,setCapacityDraft]=useState("10"),[rescheduleDate,setRescheduleDate]=useState(""),[rescheduleStart,setRescheduleStart]=useState(""),[rescheduleEnd,setRescheduleEnd]=useState(""),[cancelReason,setCancelReason]=useState("");
+  const [participantForm,setParticipantForm]=useState({kind:"customer",user_id:"",guest_name:"",guest_contact:"",fee_mode:"standard",adjusted_amount:"",reason:"",payment_state:"unpaid"});
+  const [refundProofs,setRefundProofs]=useState({});
+  const lock=useRef(false),uploadedPoster=useRef(null),request=useRef(0);
+  useEffect(()=>{if(!poster){setPosterPreview("");return;}const url=URL.createObjectURL(poster);setPosterPreview(url);return()=>URL.revokeObjectURL(url);},[poster]);
+
+  function resetForm(){setForm(initial());setEditingId(null);setPoster(null);uploadedPoster.current=null;setPosterPreview("");}
+  function closeForm(){if(lock.current)return;if(!window.confirm("Discard unsaved event details?"))return;resetForm();setError("");setFormOpen(false);}
   function choosePoster(e){const file=e.target.files?.[0];if(!file)return;if(!["image/jpeg","image/png"].includes(file.type)||file.size>5242880){setError("Choose a JPG or PNG image up to 5 MB.");e.target.value="";return;}setError("");uploadedPoster.current=null;setPoster(file);}
-  function clearPoster(){setPoster(null);uploadedPoster.current=null;}
+  function clearPoster(){setPoster(null);uploadedPoster.current=null;setForm(f=>({...f,poster_path:null}));}
   const change=(key,value)=>setForm(f=>({...f,[key]:value}));
-  const [eventsReady,setEventsReady]=useState(false);
-  async function load(){setLoading(true);setEventsReady(false);setError("");try{const {data,error}=await supabaseAdmin.from("berry_events").select("*").eq("court_id",courtId).order("event_date");if(error||!Array.isArray(data))throw Error("Load failed");setEvents(data);setEventsReady(true);}catch{setEvents([]);setError("Events could not be loaded. Refresh before making changes.");}finally{setLoading(false);}}
-  useEffect(()=>{load();},[courtId]);
-  async function publish(id){if(lock.current||!eventsReady||!window.confirm("Publish this event? Reserved court hours will become unavailable for regular bookings."))return;lock.current=true;setBusy(true);setError("");try{const {error}=await supabaseAdmin.rpc("berry_publish_event",{p_id:id});if(error)throw error;setView("upcoming");await load();}catch{setEventsReady(false);setError("Publication could not be confirmed. Refresh and review the event before retrying.");}finally{lock.current=false;setBusy(false);}}
-  async function save(e){e.preventDefault();if(lock.current||!eventsReady)return;lock.current=true;setBusy(true);setError("");try{let path=uploadedPoster.current;if(poster&&!path){path=crypto.randomUUID()+(poster.type==="image/png"?".png":".jpg");const {error:uploadError}=await supabaseAdmin.storage.from("berry-event-posters").upload(path,poster,{contentType:poster.type,upsert:false});if(uploadError)throw uploadError;uploadedPoster.current=path;}const {error}=await supabaseAdmin.rpc("berry_save_event_draft",{p_event:{...form,poster_path:path||null,court_id:courtId,capacity:Number(form.capacity),fee:form.registration_mode==="paid"?Number(form.fee):0,vip_points:form.award_vip?Number(form.vip_points):0}});if(error)throw error;setForm(initial());clearPoster();setFormOpen(false);setView("drafts");await load();}catch{setEventsReady(false);setError("Draft save could not be confirmed. Close this form and refresh events before creating another draft.");}finally{lock.current=false;setBusy(false);}}
+
+  async function load(){
+    const version=++request.current;setLoading(true);setError("");setNotice("");
+    try{
+      const {data,error}=await supabaseAdmin.from("berry_events").select("*").eq("court_id",courtId).order("event_date").order("start_time");
+      if(error||!Array.isArray(data))throw Error("Load failed");
+      if(version!==request.current)return false;
+      setEvents(data);setLoading(false);return true;
+    }catch{if(version===request.current){setEvents([]);setLoading(false);setError("Events could not be loaded. Refresh before making changes.");}return false;}
+  }
+  useEffect(()=>{if(courtId)load();return()=>{++request.current;};},[courtId]);
+
+  function editDraft(row){
+    if(lock.current||row.status!=="draft")return;
+    setEditingId(row.id);setPoster(null);uploadedPoster.current=row.poster_path||null;
+    setForm({
+      title:row.title||"",description:row.description||"",event_type:row.event_type||"other",event_date:row.event_date,
+      start_time:String(row.start_time).slice(0,5),end_time:String(row.end_time).slice(0,5),capacity:row.capacity??10,
+      reserve_court:!!row.reserve_court,registration_mode:row.registration_mode==="paid"?"paid":"free",fee:row.fee||"",
+      visibility:row.visibility||"public",registration_access:row.registration_access||"disabled",
+      registration_deadline:row.registration_deadline?new Date(row.registration_deadline).toLocaleString("sv-SE",{timeZone:"Asia/Manila"}).slice(0,16):"",
+      award_vip:!!row.award_vip,vip_points:row.vip_points||1,poster_path:row.poster_path||null
+    });
+    setError("");setFormOpen(true);
+  }
+  async function save(e){
+    e.preventDefault();if(lock.current||!courtId)return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      let path=uploadedPoster.current;
+      if(poster&&!path){
+        path=crypto.randomUUID()+(poster.type==="image/png"?".png":".jpg");
+        const upload=await supabaseAdmin.storage.from("berry-event-posters").upload(path,poster,{contentType:poster.type,upsert:false});
+        if(upload.error)throw upload.error;
+        uploadedPoster.current=path;
+      }
+      const capacity=form.registration_access==="disabled"?null:Number(form.capacity);
+      if(form.registration_access!=="disabled"&&(!Number.isInteger(capacity)||capacity<1))throw Error("Enter a positive capacity.");
+      const deadline=form.registration_deadline?new Date(form.registration_deadline+":00+08:00").toISOString():null;
+      const payload={...form,court_id:courtId,capacity,fee:form.registration_mode==="paid"?Number(form.fee):0,vip_points:form.award_vip?Number(form.vip_points):0,registration_deadline:deadline,poster_path:path||null};
+      const result=editingId
+        ?await supabaseAdmin.rpc("berry_edit_event_draft",{p_id:editingId,p_event:payload})
+        :await supabaseAdmin.rpc("berry_save_event_draft",{p_event:payload});
+      if(result.error||typeof result.data!=="string")throw result.error||Error("Save unconfirmed");
+      resetForm();setFormOpen(false);setView("drafts");await load();setNotice(editingId?"Draft updated.":"Draft saved.");
+    }catch(e){setError(eventRpcMessage(e,"Draft save could not be confirmed. Refresh events before retrying."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function publish(id){
+    if(lock.current||!window.confirm("Publish this event? If court reservation is enabled, the event hours will be blocked from regular bookings."))return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const {data,error}=await supabaseAdmin.rpc("berry_publish_event",{p_id:id});
+      if(error||data!==id)throw error||Error("Publication unconfirmed");
+      setView("upcoming");await load();setNotice("Event published.");
+    }catch(e){setError(eventRpcMessage(e,"Publication could not be confirmed. Refresh and review the event before retrying."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  function inviteEligible(row){return row.visibility!=="hidden"&&(row.visibility==="private"||row.visibility==="unlisted"||row.registration_access==="invitation");}
+  function inviteUrl(token){return window.location.origin+"/?event_invite="+encodeURIComponent(token)+"#events";}
+  async function copyInvite(row,rotate=false){
+    if(lock.current||!inviteEligible(row))return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      let token=null;
+      if(!rotate){
+        const current=await supabaseAdmin.rpc("berry_admin_event_invite",{p_event:row.id});
+        if(current.error)throw current.error;token=current.data;
+      }
+      if(!token){
+        const generated=await supabaseAdmin.rpc("berry_rotate_event_invite",{p_event:row.id});
+        if(generated.error||typeof generated.data!=="string")throw generated.error||Error("Invite unavailable");
+        token=generated.data;
+      }
+      const url=inviteUrl(token);
+      try{await navigator.clipboard.writeText(url);setNotice(rotate?"New invitation link copied. Previous link is invalid.":"Invitation link copied.");}
+      catch{setNotice("Invitation link: "+url);}
+    }catch(e){setError(eventRpcMessage(e,"Invitation link could not be confirmed."));}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function revokeInvite(row){
+    if(lock.current||!inviteEligible(row)||!window.confirm("Revoke the current invitation link? Anyone using the old link will lose access."))return;
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{const {error}=await supabaseAdmin.rpc("berry_revoke_event_invite",{p_event:row.id});if(error)throw error;setNotice("Invitation link revoked.");}
+    catch{setError("Invitation revocation could not be confirmed.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+
+  async function loadManage(row=manageEvent){
+    if(!row)return false;
+    setManageLoading(true);setError("");
+    try{
+      const [p,c,r]=await Promise.all([
+        supabaseAdmin.rpc("berry_admin_event_participants",{p_event:row.id}),
+        supabaseAdmin.from("users").select("id,name,email").eq("is_admin",false).order("name"),
+        supabaseAdmin.rpc("berry_admin_event_refunds")
+      ]);
+      if(p.error||c.error||r.error||!Array.isArray(p.data)||!Array.isArray(c.data)||!Array.isArray(r.data))throw Error("Management data unavailable");
+      setParticipants(p.data);setCustomers(c.data);setRefunds(r.data.filter(x=>x.event_id===row.id));return true;
+    }catch{setParticipants([]);setCustomers([]);setRefunds([]);setError("Event management data could not be loaded.");return false;}
+    finally{setManageLoading(false);}
+  }
+  async function openManage(row){
+    setManageEvent(row);setCapacityDraft(String(row.capacity??10));setRescheduleDate(row.event_date);setRescheduleStart(String(row.start_time).slice(0,5));setRescheduleEnd(String(row.end_time).slice(0,5));setCancelReason("");setParticipantForm({kind:"customer",user_id:"",guest_name:"",guest_contact:"",fee_mode:"standard",adjusted_amount:"",reason:"",payment_state:"unpaid"});setRefundProofs({});setNotice("");await loadManage(row);
+  }
+  async function setCapacity(){
+    const value=Number(capacityDraft);if(lock.current||!manageEvent||!Number.isInteger(value)||value<1)return;
+    lock.current=true;setBusy(true);setError("");try{
+      const {data,error}=await supabaseAdmin.rpc("berry_event_set_capacity",{p_event:manageEvent.id,p_capacity:value});
+      if(error||data!==value)throw error||Error("Capacity unconfirmed");
+      const next={...manageEvent,capacity:value};setManageEvent(next);await Promise.all([load(),loadManage(next)]);setNotice("Capacity updated.");
+    }catch(e){setError(eventRpcMessage(e,"Capacity change could not be confirmed."));}finally{lock.current=false;setBusy(false);}
+  }
+  async function addParticipant(){
+    if(lock.current||!manageEvent)return;
+    const f=participantForm;
+    if(f.kind==="customer"&&!f.user_id){setError("Choose a customer.");return;}
+    if(f.kind==="guest"&&(!f.guest_name.trim()||!f.guest_contact.trim())){setError("Enter the guest name and contact.");return;}
+    lock.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const args={p_event:manageEvent.id,p_user:f.kind==="customer"?f.user_id:null,p_guest_name:f.kind==="guest"?f.guest_name.trim():null,p_guest_contact:f.kind==="guest"?f.guest_contact.trim():null,p_fee_mode:f.fee_mode,p_adjusted_amount:f.fee_mode==="adjusted"?Number(f.adjusted_amount):null,p_reason:["adjusted","waived"].includes(f.fee_mode)?f.reason.trim():null,p_payment_state:f.payment_state};
+      const {data,error}=await supabaseAdmin.rpc("berry_event_admin_add_participant",args);
+      if(error||typeof data!=="string")throw error||Error("Participant unconfirmed");
+      setParticipantForm({kind:"customer",user_id:"",guest_name:"",guest_contact:"",fee_mode:"standard",adjusted_amount:"",reason:"",payment_state:"unpaid"});await loadManage();setNotice("Participant added.");
+    }catch(e){setError(eventRpcMessage(e,"Participant could not be added."));}finally{lock.current=false;setBusy(false);}
+  }
+  async function settleParticipant(registrationId,settlement){
+    if(lock.current)return;let reason=null;if(settlement==="complimentary"){reason=window.prompt("Reason for complimentary entry:")?.trim();if(!reason)return;}
+    lock.current=true;setBusy(true);setError("");try{
+      const {error}=await supabaseAdmin.rpc("berry_event_admin_settle_participant",{p_registration:registrationId,p_settlement:settlement,p_reason:reason});
+      if(error)throw error;await loadManage();setNotice(settlement==="paid"?"Participant marked paid.":"Participant marked complimentary.");
+    }catch(e){setError(eventRpcMessage(e,"Settlement could not be confirmed."));}finally{lock.current=false;setBusy(false);}
+  }
+  async function viewReceipt(path){
+    if(!path)return;setError("");
+    try{const {data,error}=await supabaseAdmin.storage.from("berry-event-payment-receipts").createSignedUrl(path,300);if(error||!data?.signedUrl)throw Error("Receipt unavailable");window.open(data.signedUrl,"_blank","noopener,noreferrer");}
+    catch{setError("Receipt could not be opened.");}
+  }
+  async function verifyPayment(registrationId,approve){
+    if(lock.current)return;const reason=approve?null:window.prompt("Reason for rejecting this payment:")?.trim();if(!approve&&!reason)return;
+    lock.current=true;setBusy(true);setError("");try{
+      const {error}=await supabaseAdmin.rpc("berry_event_verify_payment",{p_registration:registrationId,p_approve:approve,p_reason:reason});
+      if(error)throw error;await loadManage();setNotice(approve?"Payment approved.":"Payment rejected.");
+    }catch(e){setError(eventRpcMessage(e,"Payment verification could not be confirmed."));}finally{lock.current=false;setBusy(false);}
+  }
+  async function reschedule(){
+    if(lock.current||!manageEvent||!rescheduleDate||!rescheduleStart||!rescheduleEnd)return;
+    if(!window.confirm("Reschedule this event? Confirmed participants will be asked to accept or decline the new schedule."))return;
+    lock.current=true;setBusy(true);setError("");try{
+      const {error}=await supabaseAdmin.rpc("berry_event_reschedule",{p_event:manageEvent.id,p_new_date:rescheduleDate,p_new_start:rescheduleStart,p_new_end:rescheduleEnd});
+      if(error)throw error;await load();const refreshed=(await supabaseAdmin.from("berry_events").select("*").eq("id",manageEvent.id).single()).data;if(refreshed)setManageEvent(refreshed);await loadManage(refreshed||manageEvent);setNotice("Event rescheduled. Participant responses are now pending.");
+    }catch(e){setError(eventRpcMessage(e,"Reschedule could not be confirmed. Check court conflicts and pending participant responses."));}finally{lock.current=false;setBusy(false);}
+  }
+  async function cancelFacility(){
+    if(lock.current||!manageEvent||!cancelReason.trim()||!window.confirm("Cancel this event for a facility reason? Court hours will be released and applicable refunds will be created."))return;
+    lock.current=true;setBusy(true);setError("");try{
+      const {error}=await supabaseAdmin.rpc("berry_event_cancel_facility",{p_event:manageEvent.id,p_reason:cancelReason.trim()});
+      if(error)throw error;setManageEvent(null);await load();setNotice("Event cancelled. Refund and notification records were created where applicable.");
+    }catch(e){setError(eventRpcMessage(e,"Event cancellation could not be confirmed."));}finally{lock.current=false;setBusy(false);}
+  }
+  async function reconcileRefund(row,wasPaid){
+    if(lock.current)return;const reason=window.prompt(wasPaid?"Where was the payment verified?":"Why is no refund due?")?.trim();if(!reason)return;
+    lock.current=true;setBusy(true);setError("");try{
+      const {data,error}=await supabaseAdmin.rpc("berry_event_reconcile_cancelled_gcash",{p_refund:row.refund_id,p_was_paid:wasPaid,p_reason:reason});
+      if(error||!["awaiting_preference","closed_no_refund"].includes(data))throw error||Error("Reconciliation unconfirmed");
+      await loadManage();setNotice(wasPaid?"Payment reconciled. Customer refund choice is now open.":"Reconciliation closed with no refund due.");
+    }catch(e){setError(eventRpcMessage(e,"GCash reconciliation could not be confirmed."));}finally{lock.current=false;setBusy(false);}
+  }
+  async function completeRefund(row){
+    const f=refundProofs[row.refund_id]||{};if(lock.current||!f.file||!f.reference?.trim())return;
+    if(!["image/png","image/jpeg","image/webp"].includes(f.file.type)||!f.file.size||f.file.size>5242880){setError("Choose a PNG, JPEG or WebP refund proof up to 5 MB.");return;}
+    lock.current=true;setBusy(true);setError("");
+    try{
+      const auth=await supabaseAdmin.auth.getUser();const adminId=auth.data?.user?.id;if(auth.error||!adminId)throw Error("Admin session unavailable");
+      const ext=f.file.type==="image/png"?"png":f.file.type==="image/webp"?"webp":"jpg";
+      const path=adminId+"/"+row.refund_id+"/"+crypto.randomUUID()+"."+ext;
+      const up=await supabaseAdmin.storage.from("berry-event-refund-proofs").upload(path,f.file,{contentType:f.file.type,upsert:false});if(up.error)throw up.error;
+      const done=await supabaseAdmin.rpc("berry_event_complete_manual_refund",{p_request:row.refund_id,p_reference:f.reference.trim(),p_proof_path:path});if(done.error)throw done.error;
+      setRefundProofs(v=>{const n={...v};delete n[row.refund_id];return n;});await loadManage();setNotice("Manual refund marked complete with proof.");
+    }catch(e){setError(eventRpcMessage(e,"Refund completion could not be confirmed. Check the refund record before retrying."));}finally{lock.current=false;setBusy(false);}
+  }
+
   const panel={background:COLORS.card,border:"1px solid "+COLORS.border,borderRadius:12,padding:20};
   const primary={background:COLORS.pine,color:"#fff",padding:"11px 16px",borderRadius:8};
   const secondary={background:COLORS.card,color:COLORS.text,border:"1px solid "+COLORS.border,padding:"10px 14px",borderRadius:8};
   const fields={display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:16};
-  const field=(label,key,type="text",extra={})=><label style={{display:"grid",gap:6,fontSize:14}}>{label}<input className="cf-input" type={type} value={form[key]} onChange={e=>change(key,e.target.value)} required {...extra}/></label>;
+  const field=(label,key,type="text",extra={})=><label style={{display:"grid",gap:6,fontSize:14}}>{label}<input className="cf-input" type={type} value={form[key]??""} onChange={e=>change(key,e.target.value)} required {...extra}/></label>;
   const visible=events.filter(e=>view==="drafts"?e.status==="draft":view==="upcoming"?e.status==="published"&&e.event_date>=todayStr():e.status==="completed"||e.status==="cancelled"||(e.status==="published"&&e.event_date<todayStr()));
-  return <section style={{maxWidth:960,display:"grid",gap:20}}>
-    <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Events</h2><p style={{margin:0,color:COLORS.muted}}>Plan and manage court events.</p></div>{!formOpen&&<div style={{display:"flex",gap:8}}><button className="cf-btn" style={secondary} disabled={busy||loading} onClick={load}>Refresh events</button><button className="cf-btn" style={primary} disabled={!eventsReady||busy} onClick={()=>{setError("");setFormOpen(true);}}>+ Create event</button></div>}</header>
-    {error&&!formOpen&&<p role="alert" style={{color:COLORS.danger,margin:0}}>{error}</p>}
-    {formOpen&&<StudioModal title="Create event" busy={busy} onClose={closeForm} wide><form onSubmit={save} style={{display:"grid",gap:16}}>{error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}<fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:16}}> 
+
+  return <section style={{maxWidth:1040,display:"grid",gap:20}}>
+    <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Events</h2><p style={{margin:0,color:COLORS.muted}}>Plan events, registrations, participant payments and facility changes.</p></div>{!formOpen&&<div style={{display:"flex",gap:8}}><button className="cf-btn" style={secondary} disabled={busy||loading} onClick={load}>Refresh events</button><button className="cf-btn" style={primary} disabled={busy||loading||!courtId} onClick={()=>{resetForm();setError("");setFormOpen(true);}}>+ Create event</button></div>}</header>
+    {notice&&!formOpen&&!manageEvent&&<p role="status" style={{...panel,background:COLORS.pineLight}}>{notice}</p>}
+    {error&&!formOpen&&!manageEvent&&<p role="alert" style={{color:COLORS.danger,margin:0}}>{error}</p>}
+
+    {formOpen&&<StudioModal title={editingId?"Edit event draft":"Create event"} busy={busy} onClose={closeForm} wide><form onSubmit={save} style={{display:"grid",gap:16}}>{error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}<fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0,display:"grid",gap:16}}>
       <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Event details</h3><div style={fields}>{field("Event name","title","text",{maxLength:160})}<label style={{display:"grid",gap:6}}>Event type<select className="cf-input" value={form.event_type} onChange={e=>change("event_type",e.target.value)}>{[["open_play","Open play"],["tournament","Tournament"],["coaching_clinic","Coaching clinic"],["community","Community event"],["promotional","Promotional event"],["other","Other"]].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div><label style={{display:"grid",gap:6,marginTop:16}}>Description<textarea className="cf-input" rows={4} style={{minHeight:110,resize:"vertical"}} value={form.description} onChange={e=>change("description",e.target.value)}/></label></section>
-      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Event poster <span style={{fontWeight:400,fontSize:13,color:COLORS.muted}}>(optional)</span></h3>{posterPreview?<div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}><img src={posterPreview} alt="Selected event poster" style={{maxWidth:"100%",width:180,maxHeight:220,objectFit:"contain",borderRadius:8}}/><div><p style={{overflowWrap:"anywhere"}}>{poster?.name}</p><button type="button" className="cf-btn" style={secondary} disabled={busy} onClick={clearPoster}>Remove image</button></div></div>:<label style={{display:"grid",justifyItems:"center",gap:10,padding:24,border:"1px dashed "+COLORS.border,borderRadius:10,textAlign:"center",cursor:"pointer"}}><Camera size={26}/><strong>Choose event poster</strong><span style={{fontSize:13,color:COLORS.muted}}>JPG or PNG · Up to 5 MB</span><input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={choosePoster} style={{maxWidth:"100%"}}/></label>}</section><section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Schedule</h3><div style={fields}>{field("Date","event_date","date",{min:todayStr()})}{field("Start time","start_time","time",{step:3600})}{field("End time","end_time","time",{step:3600})}</div><label style={{display:"flex",gap:10,alignItems:"center",marginTop:18}}><input type="checkbox" checked={form.reserve_court} onChange={e=>change("reserve_court",e.target.checked)}/> Reserve the court for this event</label><p style={{color:COLORS.muted,fontSize:13}}>Court hours are blocked only when the event is published.</p></section>
-      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Registration</h3><div style={fields}>{field("Maximum participants","capacity","number",{min:1,step:1})}{form.registration_mode==="paid"&&field("Fee per participant (₱)","fee","number",{min:0.01,step:0.01})}</div><fieldset style={{border:0,padding:0,margin:"16px 0 0"}}><legend style={{fontSize:14,marginBottom:10}}>Registration type</legend><div style={fields}>{[["free","Free registration","Participants register without paying."],["paid","Paid registration","Participants pay an event fee."],["announcement","Announcement only","Share event details without registration."]].map(([v,l,d])=><label key={v} style={{display:"flex",alignItems:"flex-start",gap:10,padding:14,border:"1px solid "+(form.registration_mode===v?COLORS.pine:COLORS.border),borderRadius:8,background:form.registration_mode===v?COLORS.pineLight:COLORS.card,cursor:"pointer"}}><input type="radio" name="event-registration" checked={form.registration_mode===v} onChange={()=>change("registration_mode",v)}/><span><strong style={{fontSize:14}}>{l}</strong><span style={{display:"block",fontSize:13,color:COLORS.muted,marginTop:5}}>{d}</span></span></label>)}</div></fieldset><p style={{color:COLORS.muted,fontSize:13,marginTop:12}}>Online registration and payments are not enabled yet.</p></section>
-      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>VIP rewards</h3><label style={{display:"flex",gap:10,alignItems:"center"}}><input type="checkbox" checked={form.award_vip} onChange={e=>change("award_vip",e.target.checked)}/> Award VIP points for this event</label><p style={{fontSize:13,color:COLORS.muted,margin:"8px 0 0"}}>Eligible checked-in participants will earn points when the event is completed, once VIP rewards are enabled.</p>{form.award_vip&&<div style={{marginTop:16,maxWidth:240}}>{field("Points per participant","vip_points","number",{min:1,step:1})}</div>}</section>
-      </fieldset><div style={{display:"flex",gap:12,justifyContent:"flex-end",flexWrap:"wrap",position:"sticky",bottom:0,background:COLORS.card,padding:"12px 0"}}><button type="button" className="cf-btn" style={secondary} disabled={busy} onClick={closeForm}>Cancel</button><button className="cf-btn" style={primary} disabled={busy||!courtId||!eventsReady}>{busy?"Saving…":"Save draft"}</button></div>
-    </form></StudioModal>}<><nav aria-label="Event status" style={{display:"flex",gap:8,flexWrap:"wrap"}}>{[["upcoming","Upcoming events"],["drafts","Drafts"],["past","Past events"]].map(([v,l])=><button key={v} className="cf-btn" aria-pressed={view===v} style={view===v?primary:secondary} onClick={()=>{setView(v);setError("");}}>{l}</button>)}</nav><div style={panel}>{loading?<p>Loading events…</p>:!eventsReady?<p role="status">Event list unavailable. Refresh events to continue.</p>:visible.length===0?<p style={{color:COLORS.muted,textAlign:"center",padding:24}}>No {view==="drafts"?"draft":view} events yet.</p>:visible.map(e=><article key={e.id} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:16,flexWrap:"wrap",padding:"16px 0",borderBottom:"1px solid "+COLORS.border}}><div><strong>{e.title}</strong><p style={{margin:"6px 0",color:COLORS.muted,fontSize:14}}>{e.event_date} · {e.start_time.slice(0,5)}–{e.end_time.slice(0,5)} · {e.capacity} participants</p><span style={{fontSize:13}}>{e.registration_mode==="paid"?"Paid":e.registration_mode==="free"?"Free":"Announcement only"}</span></div>{e.status==="draft"&&<button className="cf-btn" style={primary} disabled={busy||!eventsReady||e.registration_mode!=="announcement"} onClick={()=>publish(e.id)}>{e.registration_mode==="announcement"?"Publish event":"Registration pending"}</button>}</article>)}</div></>
+      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Visibility and registration access</h3><div style={fields}><label style={{display:"grid",gap:6}}>Event visibility<select className="cf-input" value={form.visibility} onChange={e=>change("visibility",e.target.value)}><option value="public">Public</option><option value="private">Private — visible but locked</option><option value="unlisted">Unlisted — invitation URL only</option><option value="hidden">Hidden — admin only</option></select></label><label style={{display:"grid",gap:6}}>Registration access<select className="cf-input" value={form.registration_access} onChange={e=>change("registration_access",e.target.value)}><option value="public">Public registration</option><option value="invitation">Invitation link</option><option value="admin_only">Admin only</option><option value="disabled">Disabled</option></select></label></div><p style={{fontSize:13,color:COLORS.muted}}>Visibility and registration access are separate controls. Private events remain visible as locked date/time listings.</p></section>
+      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Event poster <span style={{fontWeight:400,fontSize:13,color:COLORS.muted}}>(optional)</span></h3>{posterPreview?<div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}><img src={posterPreview} alt="Selected event poster" style={{maxWidth:"100%",width:180,maxHeight:220,objectFit:"contain",borderRadius:8}}/><div><p style={{overflowWrap:"anywhere"}}>{poster?.name}</p><button type="button" className="cf-btn" style={secondary} disabled={busy} onClick={clearPoster}>Remove image</button></div></div>:form.poster_path?<div><p style={{fontSize:13}}>Existing poster retained.</p><button type="button" className="cf-btn" style={secondary} onClick={clearPoster}>Remove existing poster</button><label style={{display:"block",marginTop:12}}>Replace poster<input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={choosePoster}/></label></div>:<label style={{display:"grid",justifyItems:"center",gap:10,padding:24,border:"1px dashed "+COLORS.border,borderRadius:10,textAlign:"center",cursor:"pointer"}}><Camera size={26}/><strong>Choose event poster</strong><span style={{fontSize:13,color:COLORS.muted}}>JPG or PNG · Up to 5 MB</span><input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={choosePoster} style={{maxWidth:"100%"}}/></label>}</section>
+      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Schedule</h3><div style={fields}>{field("Date","event_date","date",{min:todayStr()})}{field("Start time","start_time","time",{step:3600})}{field("End time","end_time","time",{step:3600})}</div><label style={{display:"flex",gap:10,alignItems:"center",marginTop:18}}><input type="checkbox" checked={form.reserve_court} onChange={e=>change("reserve_court",e.target.checked)}/> Reserve the court for this event</label><p style={{color:COLORS.muted,fontSize:13}}>Court hours are blocked only when the event is published. Publishing and rescheduling are rejected if they conflict with bookings, active holds or other closures.</p></section>
+      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>Registration and payment</h3><div style={fields}><label style={{display:"grid",gap:6}}>Payment<select className="cf-input" value={form.registration_mode} onChange={e=>change("registration_mode",e.target.value)}><option value="free">Free</option><option value="paid">Paid</option></select></label>{form.registration_access!=="disabled"&&field("Maximum participants","capacity","number",{min:1,step:1})}{form.registration_mode==="paid"&&field("Fee per participant (₱)","fee","number",{min:0.01,step:0.01})}{form.registration_access!=="disabled"&&<label style={{display:"grid",gap:6}}>Registration deadline (optional)<input className="cf-input" type="datetime-local" value={form.registration_deadline||""} onChange={e=>change("registration_deadline",e.target.value)}/></label>}</div><p style={{fontSize:13,color:COLORS.muted}}>Capacity defaults to 10. Paid customers receive a 15-minute place hold. GCash proof stops the timer while staff verifies payment; account-balance payment confirms immediately.</p></section>
+      <section style={panel}><h3 style={{margin:"0 0 16px",fontSize:17}}>VIP rewards</h3><label style={{display:"flex",gap:10,alignItems:"center"}}><input type="checkbox" checked={form.award_vip} onChange={e=>change("award_vip",e.target.checked)}/> Prepare VIP points for this event</label><p style={{fontSize:13,color:COLORS.muted,margin:"8px 0 0"}}>VIP point awarding remains deferred; this preserves the existing event metadata only.</p>{form.award_vip&&<div style={{marginTop:16,maxWidth:240}}>{field("Points per participant","vip_points","number",{min:1,step:1})}</div>}</section>
+      </fieldset><div style={{display:"flex",gap:12,justifyContent:"flex-end",flexWrap:"wrap",position:"sticky",bottom:0,background:COLORS.card,padding:"12px 0"}}><button type="button" className="cf-btn" style={secondary} disabled={busy} onClick={closeForm}>Cancel</button><button className="cf-btn" style={primary} disabled={busy||!courtId||!form.title.trim()||!form.event_date}>{busy?"Saving…":editingId?"Save draft changes":"Save draft"}</button></div>
+    </form></StudioModal>}
+
+    <nav aria-label="Event status" style={{display:"flex",gap:8,flexWrap:"wrap"}}>{[["upcoming","Upcoming events"],["drafts","Drafts"],["past","Past events"]].map(([v,l])=><button key={v} className="cf-btn" aria-pressed={view===v} style={view===v?primary:secondary} onClick={()=>{setView(v);setError("");setNotice("");}}>{l}</button>)}</nav>
+    <div style={panel}>{loading?<p>Loading events…</p>:visible.length===0?<p style={{color:COLORS.muted,textAlign:"center",padding:24}}>No {view==="drafts"?"draft":view} events yet.</p>:visible.map(row=><article key={row.id} style={{display:"grid",gap:10,padding:"16px 0",borderBottom:"1px solid "+COLORS.border}}><div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}><div><strong>{row.title}</strong><p style={{margin:"6px 0",color:COLORS.muted,fontSize:14}}>{row.event_date} · {String(row.start_time).slice(0,5)}–{String(row.end_time).slice(0,5)} · {row.capacity==null?"No customer registration":row.capacity+" participants"}</p><span style={{fontSize:13}}>{row.visibility} · {row.registration_access} · {row.registration_mode==="paid"?eventMoney(row.fee):"Free"}</span></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{row.status==="draft"&&<><button className="cf-btn" style={secondary} disabled={busy} onClick={()=>editDraft(row)}>Edit draft</button><button className="cf-btn" style={primary} disabled={busy} onClick={()=>publish(row.id)}>Publish event</button></>}{row.status==="published"&&<button className="cf-btn" style={primary} disabled={busy} onClick={()=>openManage(row)}>Manage event</button>}</div></div>{inviteEligible(row)&&row.status==="published"&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="cf-btn" style={secondary} disabled={busy} onClick={()=>copyInvite(row,false)}>Copy invitation link</button><button className="cf-btn" style={secondary} disabled={busy} onClick={()=>copyInvite(row,true)}>Regenerate invitation</button><button className="cf-btn" style={secondary} disabled={busy} onClick={()=>revokeInvite(row)}>Revoke invitation</button></div>}</article>)}</div>
+
+    {manageEvent&&<StudioModal title={"Manage event — "+manageEvent.title} busy={busy} onClose={()=>!busy&&setManageEvent(null)} wide>
+      <div style={{display:"grid",gap:16}}>{error&&<p role="alert" style={{color:COLORS.danger}}>{error}</p>}{notice&&<p role="status">{notice}</p>}{manageLoading?<p>Loading event management…</p>:<>
+        <section style={panel}><h3 style={{marginTop:0}}>Capacity</h3><div style={{display:"flex",gap:8,alignItems:"end",flexWrap:"wrap"}}><label>Maximum participants<input className="cf-input" type="number" min="1" step="1" value={capacityDraft} onChange={e=>setCapacityDraft(e.target.value)}/></label><button className="cf-btn" style={primary} disabled={busy||manageEvent.capacity==null} onClick={setCapacity}>Save capacity</button></div><p style={{fontSize:12,color:COLORS.muted}}>Capacity cannot be reduced below active registrations, holds or pending-verification participants.</p></section>
+        <section style={panel}><h3 style={{marginTop:0}}>Participants</h3>{participants.length===0?<p style={{color:COLORS.muted}}>No participants yet.</p>:participants.map(p=><div key={p.registration_id} style={{padding:"12px 0",borderTop:"1px solid "+COLORS.border,display:"grid",gap:7}}><div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><strong>{p.customer_name||p.guest_name||"Participant"}</strong><span>{eventStateLabel(effectiveEventRegistrationState(p))}</span></div><small style={{color:COLORS.muted}}>{p.customer_email||p.guest_contact||""} · {eventMoney(p.amount)}{p.payment_method?" · "+p.payment_method:""}</small><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{p.receipt_path&&<button className="cf-btn" onClick={()=>viewReceipt(p.receipt_path)}>View receipt</button>}{p.state==="pending_verification"&&<><button className="cf-btn" disabled={busy} onClick={()=>verifyPayment(p.registration_id,true)}>Approve payment</button><button className="cf-btn" disabled={busy} onClick={()=>verifyPayment(p.registration_id,false)}>Reject payment</button></>}{p.state==="admin_unpaid"&&<><button className="cf-btn" disabled={busy} onClick={()=>settleParticipant(p.registration_id,"paid")}>Mark paid</button><button className="cf-btn" disabled={busy} onClick={()=>settleParticipant(p.registration_id,"complimentary")}>Make complimentary</button></>}</div></div>)}</section>
+        <section style={panel}><h3 style={{marginTop:0}}>Add participant</h3><div style={fields}><label>Participant type<select className="cf-input" value={participantForm.kind} onChange={e=>setParticipantForm(v=>({...v,kind:e.target.value}))}><option value="customer">Existing customer</option><option value="guest">Manual guest</option></select></label>{participantForm.kind==="customer"?<label>Customer<select className="cf-input" value={participantForm.user_id} onChange={e=>setParticipantForm(v=>({...v,user_id:e.target.value}))}><option value="">Choose customer</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name||c.email} · {c.email}</option>)}</select></label>:<><label>Guest name<input className="cf-input" value={participantForm.guest_name} onChange={e=>setParticipantForm(v=>({...v,guest_name:e.target.value}))}/></label><label>Guest contact<input className="cf-input" value={participantForm.guest_contact} onChange={e=>setParticipantForm(v=>({...v,guest_contact:e.target.value}))}/></label></>}<label>Fee<select className="cf-input" value={participantForm.fee_mode} onChange={e=>setParticipantForm(v=>({...v,fee_mode:e.target.value}))}><option value="standard">Standard</option><option value="adjusted">Adjusted</option><option value="waived">Waived</option></select></label>{participantForm.fee_mode==="adjusted"&&<label>Adjusted amount<input className="cf-input" type="number" min="0" step=".01" value={participantForm.adjusted_amount} onChange={e=>setParticipantForm(v=>({...v,adjusted_amount:e.target.value}))}/></label>}{["adjusted","waived"].includes(participantForm.fee_mode)&&<label>Required reason<input className="cf-input" value={participantForm.reason} onChange={e=>setParticipantForm(v=>({...v,reason:e.target.value}))}/></label>}<label>Payment status<select className="cf-input" value={participantForm.payment_state} onChange={e=>setParticipantForm(v=>({...v,payment_state:e.target.value}))}><option value="unpaid">Unpaid</option><option value="paid">Paid</option>{participantForm.fee_mode==="waived"&&<option value="complimentary">Complimentary</option>}</select></label></div><button className="cf-btn" style={{...primary,marginTop:12}} disabled={busy} onClick={addParticipant}>Add participant</button></section>
+        <section style={panel}><h3 style={{marginTop:0}}>Reschedule event</h3><div style={fields}><label>New date<input className="cf-input" type="date" min={todayStr()} value={rescheduleDate} onChange={e=>setRescheduleDate(e.target.value)}/></label><label>Start<input className="cf-input" type="time" step="3600" value={rescheduleStart} onChange={e=>setRescheduleStart(e.target.value)}/></label><label>End<input className="cf-input" type="time" step="3600" value={rescheduleEnd} onChange={e=>setRescheduleEnd(e.target.value)}/></label></div><button className="cf-btn" style={{...primary,marginTop:12}} disabled={busy} onClick={reschedule}>Reschedule</button><p style={{fontSize:12,color:COLORS.muted}}>Participants must accept or decline. No response by the deadline cancels the registration and credits eligible paid customers to account balance.</p></section>
+        {refunds.length>0&&<section style={panel}><h3 style={{marginTop:0}}>Refund queue</h3>{refunds.map(r=><div key={r.refund_id} style={{padding:"12px 0",borderTop:"1px solid "+COLORS.border,display:"grid",gap:8}}><strong>{r.customer_name||r.guest_name||"Participant"} · {eventMoney(r.amount)} · {r.status}</strong>{r.status==="reconcile_payment"&&<div style={{display:"flex",gap:8}}><button className="cf-btn" disabled={busy} onClick={()=>reconcileRefund(r,true)}>Payment was received</button><button className="cf-btn" disabled={busy} onClick={()=>reconcileRefund(r,false)}>No payment received</button></div>}{r.status==="manual_refund_pending"&&<div style={{display:"grid",gap:8,maxWidth:520}}><input className="cf-input" placeholder="Refund reference" value={refundProofs[r.refund_id]?.reference||""} onChange={e=>setRefundProofs(v=>({...v,[r.refund_id]:{...v[r.refund_id],reference:e.target.value}}))}/><input className="cf-input" type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setRefundProofs(v=>({...v,[r.refund_id]:{...v[r.refund_id],file:e.target.files?.[0]||null}}))}/><button className="cf-btn" disabled={busy||!refundProofs[r.refund_id]?.reference?.trim()||!refundProofs[r.refund_id]?.file} onClick={()=>completeRefund(r)}>Complete refund with proof</button></div>}</div>)}</section>}
+        <section style={{...panel,borderColor:"#d9aaa4"}}><h3 style={{marginTop:0,color:COLORS.danger}}>Facility cancellation</h3><textarea className="cf-input" style={{minHeight:80}} placeholder="Required reason" value={cancelReason} onChange={e=>setCancelReason(e.target.value)}/><button className="cf-btn" style={{...primary,background:COLORS.danger,marginTop:12}} disabled={busy||!cancelReason.trim()} onClick={cancelFacility}>Cancel event</button></section>
+      </>}</div>
+    </StudioModal>}
   </section>;
 }
-
 function StudioModal({title,busy=false,onClose,children,wide=false}){
   const ref=useRef(null);
   useEffect(()=>{const el=ref.current;const previous=document.activeElement;el.showModal();return()=>{el.close();previous?.focus?.();};},[]);
