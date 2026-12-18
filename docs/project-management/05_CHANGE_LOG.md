@@ -949,3 +949,7 @@ Draft test only Dec 21 08–10 failed because Court 1 maintenance_booking was ex
 
 ### 2026-12-18 — E7 manual adjusted participant acceptance
 Operator confirms participant visible. DB confirms test only admin source, admin_unpaid, original 100, adjusted 50, fee_mode adjusted, reason test adjust. Next mark paid controlled test and verify settlement, then complimentary test. No application changes.
+
+
+### 2026-12-18 — E7 manual payment acceptance
+Operator confirmed Mark paid. DB confirms confirmed state, amount 50, admin_recorded payment method, paid_at populated. verified_at/by null (manual settlement attribution audit still to verify). Next test complimentary settlement. No application changes.
