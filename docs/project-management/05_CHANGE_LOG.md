@@ -913,3 +913,7 @@ Operator confirmed draft save and publish to Upcoming events for Free Event Test
 
 ### 2026-12-18 — E7 free event browser acceptance
 Operator confirmed existing Valid Pass appears after free registration, withdrawal status changes to Withdrawn and pass disappears. Email delivery unverified because test account email is not a real inbox. E7 remains open; next verify email delivery using an accessible inbox and remaining approved E7 cases. No application or production changes.
+
+
+### 2026-12-18 — E7 profile event activity installed
+Extended existing berry_my_activity_history RPC with owner-filtered event registration creation and withdrawal records, using existing timestamps and event title. No email enqueue, no booking/payment mutation. SQL archived staged/e7-event-activity-history.sql commit 741e63d539a6e1e4f4964edc27474e6a68508703; migration e7_event_activity_history applied to shared Supabase. Rollback-only assertions passed for both existing registration owners (2 registrations, 2 withdrawals) and unrelated UUID returned no activity. Browser acceptance pending: refresh My Account Activity and check both entries. Header bell remains shortcut pending approved consolidation; no frontend deployment or production promotion. Critical email acceptance remains pending.
