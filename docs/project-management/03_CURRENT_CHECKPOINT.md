@@ -1134,3 +1134,6 @@ Runs #30–33 passed. #32–33 execute staged manual checkout and review against
 
 ### Payment integration milestone
 Run #35 (50374471700) passed isolated mixed-rate balance debit, ledger, stale quote and walk-in allocation tests alongside manual checkout suite. Live ACL audit all seven payment RPCs service-only. Coordinated sequence documented in 10_CALENDAR_RELEASE_SEQUENCE.md. Payment fixture milestone passed; actual schema and browser integration remain release gates. Next active task: court configuration/activation release compatibility, including rate-edit gate and registry selection. No production change.
+
+### Launch configuration validation #38
+Run 50378036951, commit 2a0585e: attempt 3 successful per user-provided GitHub Actions summary; validate and sql-pricing both green. Earlier attempts failed frontend repository checkout connectivity, not application assertions. Nonblocking Node action runtime deprecation warning remains. Next: verify live schema and payment compatibility, then coordinated preview release and browser acceptance. No production changes or public reopening.
