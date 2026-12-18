@@ -25,7 +25,7 @@ FOR EACH ROW EXECUTE FUNCTION public.berry_guard_court_activation();
 REVOKE ALL ON FUNCTION public.berry_guard_court_activation() FROM PUBLIC, anon, authenticated;
 -- RPC is staged behind the temporary trigger; activation remains locked until release verification.
 CREATE OR REPLACE FUNCTION public.berry_set_court_booking_enabled(p_court uuid,p_expected boolean,p_enabled boolean)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
 DECLARE c public.courts%ROWTYPE;
 BEGIN
  IF auth.uid() IS NULL OR NOT coalesce(public.is_admin(auth.uid()),false) THEN RAISE EXCEPTION 'Administrator required' USING ERRCODE='42501'; END IF;
@@ -40,7 +40,7 @@ BEGIN
  END IF;
  UPDATE public.courts SET booking_enabled=p_enabled WHERE id=p_court;
  RETURN p_enabled;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.berry_set_court_booking_enabled(uuid,boolean,boolean) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.berry_set_court_booking_enabled(uuid,boolean,boolean) TO authenticated;
 COMMIT;
