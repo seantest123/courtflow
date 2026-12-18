@@ -1122,3 +1122,6 @@ Read-only live audit: courts SELECT public, UPDATE admin RLS, no INSERT/DELETE p
 
 ### Isolated PostgreSQL validation
 CI run 50362369213 (#11) on 51874c1 succeeded: frontend pricing/build, PostgreSQL 17 daily pricing regression, advanced SQL installation, simulated auth activation guard and final activation/deactivation/readback/direct update denial. Final release gate 1f86181 remains staged. Tests use minimal synthetic courts and auth, not actual Supabase schema or concurrent booking/payment paths. Next: isolate configuration state, verify booking/payment compatibility and synchronization, then coordinated preview. No live SQL applied.
+
+### Financial release gate update
+Runs #23, #24, #26, #27 passed isolated CI. Configurable fee authority decision dbe1c74; removed legacy fee fallbacks and validator fixed percentages; snapshot tests passed. Manual checkout fee validation c07ae96 staged, balance Edge Function 7584e82 now requires expected amount and quoted RPC. Deploy together only after integration verification. Next: full checkout fixture, concurrent booking/deactivation, legacy automatic caller audit. Events deferred. No live changes.
