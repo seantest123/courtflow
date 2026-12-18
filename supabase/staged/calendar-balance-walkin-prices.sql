@@ -84,3 +84,7 @@ END;$function$;
 
 REVOKE ALL ON FUNCTION public.berry_pay_balance(uuid,uuid,date,integer[],boolean), public.berry_pay_balance(uuid,uuid,date,integer[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.berry_pay_balance(uuid,uuid,date,integer[],boolean), public.berry_pay_balance(uuid,uuid,date,integer[]) TO service_role;
+
+-- Preserve verified live service-only authorization for quoted balance checkout.
+REVOKE ALL ON FUNCTION public.berry_pay_balance_quoted(uuid,uuid,date,integer[],boolean,numeric) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.berry_pay_balance_quoted(uuid,uuid,date,integer[],boolean,numeric) TO service_role;
