@@ -4671,13 +4671,16 @@ function AdminView({ courtId, adminId }) {
   const [configDraftRules,setConfigDraftRules]=useState([]);
   const [configRateMessage,setConfigRateMessage]=useState("");
   const configRequest=useRef(0);
+  const configContext=useRef(null);
+  configContext.current=adminTab==="settings"&&settingsPage==="hours"?configCourtId:null;
   async function loadConfigCourtSettings(){
+    if(!configCourtId||configContext.current!==configCourtId)return false;
     const request=++configRequest.current;
     setConfigCourtReady(false);setConfigCourtLoadError(false);setConfigRateSupported(false);
     if(!configCourtId)return false;
     try{
       const {data,error}=await supabaseAdmin.from("courts").select("hours_start,hours_end,hourly_rate,rate_editing_enabled,daily_rate_periods,advanced_rate_rules").eq("id",configCourtId).single();
-      if(request!==configRequest.current)return false;
+      if(request!==configRequest.current||configContext.current!==configCourtId)return false;
       if(error||!data||!validCourtHours(data.hours_start.slice(0,5),data.hours_end.slice(0,5))||!validHourlyRate(data.hourly_rate)||!Array.isArray(data.advanced_rate_rules))throw Error("Configuration unavailable");
       setConfigCourtHoursStart(data.hours_start.slice(0,5));setConfigCourtHoursEnd(data.hours_end.slice(0,5));
       setConfigSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);
@@ -4687,11 +4690,11 @@ function AdminView({ courtId, adminId }) {
     }catch{if(request===configRequest.current)setConfigCourtLoadError(true);return false;}
   }
   useEffect(()=>{
-    if(settingsPage==="hours"&&configCourtId)loadConfigCourtSettings();
+    if(adminTab==="settings"&&settingsPage==="hours"&&configCourtId){setConfigRateMessage("");loadConfigCourtSettings();}
     return()=>{configRequest.current++;};
-  },[settingsPage,configCourtId]);
+  },[adminTab,settingsPage,configCourtId]);
   async function saveDailySchedule(){
-    if(!configCourtId||!configCourtReady||!configRateSupported||courtWriteLock.current||!configSavedHours)return;
+    if(!configCourtId||configContext.current!==configCourtId||!configCourtReady||!configRateSupported||courtWriteLock.current||!configSavedHours)return;
     const periods=configDraftPeriods.map(p=>({start:Number(p.start),end:Number(p.end),rate:Number(p.rate)}));
     if(!validCourtHours(configCourtHoursStart,configCourtHoursEnd)||!validDailySchedule(periods,Number(configCourtHoursStart.slice(0,2)),Number(configCourtHoursEnd.slice(0,2)))){setConfigRateMessage("Pricing periods must cover operating hours exactly, without gaps or overlaps.");return;}
     if(!validAdvancedRates(configDraftRules,Number(configCourtHoursStart.slice(0,2)),Number(configCourtHoursEnd.slice(0,2)))){setConfigRateMessage("Special rates must be valid and non-overlapping.");return;}
@@ -4703,9 +4706,10 @@ function AdminView({ courtId, adminId }) {
       query=configSavedPeriods===null?query.is("daily_rate_periods",null):query.eq("daily_rate_periods",JSON.stringify(configSavedPeriods));
       const {data,error}=await query.select("id").single();
       if(error||!data?.id)throw Error("Save uncertain");
-      if(!await loadConfigCourtSettings())throw Error("Readback failed");
-      setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);setConfigRateMessage("Pricing schedule saved.");
-    }catch{await loadConfigCourtSettings();setConfigRateMessage("Save could not be confirmed. Review refreshed settings.");}
+      setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);
+      if(configContext.current!==configCourtId)return;
+      if(!await loadConfigCourtSettings())throw Error("Readback failed");setConfigRateMessage("Pricing schedule saved.");
+    }catch{setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);if(configContext.current===configCourtId){await loadConfigCourtSettings();setConfigRateMessage("Save could not be confirmed. Review refreshed settings.");}}
     finally{courtWriteLock.current=false;setRateSaving(false);}
   }
   async function saveCourtHours(){
