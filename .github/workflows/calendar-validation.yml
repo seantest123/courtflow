@@ -49,3 +49,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "ALTER TABLE public.courts ADD COLUMN booking_enabled boolean NOT NULL DEFAULT false, ADD COLUMN hours_start time NOT NULL DEFAULT '05:00', ADD COLUMN hours_end time NOT NULL DEFAULT '23:00', ADD COLUMN hourly_rate numeric NOT NULL DEFAULT 200; CREATE SCHEMA auth; CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid'; CREATE FUNCTION public.is_admin(uuid) RETURNS boolean LANGUAGE sql AS 'SELECT false';"
           psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-court-activation-guard.sql
           psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-activation-tests.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-court-activation-release.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-activation-release-tests.sql
