@@ -917,3 +917,7 @@ Operator confirmed existing Valid Pass appears after free registration, withdraw
 
 ### 2026-12-18 — E7 profile event activity installed
 Extended existing berry_my_activity_history RPC with owner-filtered event registration creation and withdrawal records, using existing timestamps and event title. No email enqueue, no booking/payment mutation. SQL archived staged/e7-event-activity-history.sql commit 741e63d539a6e1e4f4964edc27474e6a68508703; migration e7_event_activity_history applied to shared Supabase. Rollback-only assertions passed for both existing registration owners (2 registrations, 2 withdrawals) and unrelated UUID returned no activity. Browser acceptance pending: refresh My Account Activity and check both entries. Header bell remains shortcut pending approved consolidation; no frontend deployment or production promotion. Critical email acceptance remains pending.
+
+
+### 2026-12-18 — E7 payment recovery
+Paid event published, operator closed checkout before payment and found no resume action. Added existing checkout reopening on held event cards (40e7a99) and account event history (bf50a69), using owner-scoped registration lookup and original deadline. Preview dpl_De5zixSvnvyVuQ7iXBor5S2Wc3Di requested for bf50a69, initially INITIALIZING. No production promotion. Next verify build READY, then test close/reopen from account and catalog, expiry and balance deduction; GCash follows. Private/unlisted recovery also requires acceptance testing.
