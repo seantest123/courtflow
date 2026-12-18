@@ -554,8 +554,9 @@ button:disabled { cursor: not-allowed; }
   .berry-home-stack > #membership{z-index:2}
   .berry-home-stack > #booking{z-index:3}
   .berry-home-stack > #rentals{z-index:4}
-  .berry-home-stack > #blog{z-index:5}
-  .berry-home-stack > footer{position:relative;z-index:6;background:var(--brand-cream)}
+  .berry-home-stack > #events{z-index:5}
+  .berry-home-stack > #blog{z-index:6}
+  .berry-home-stack > footer{position:relative;z-index:7;background:var(--brand-cream)}
   .berry-home-stack > section[id]:not(#home-top),.berry-home-stack > footer{border-radius:24px 24px 0 0;box-shadow:0 -12px 32px rgba(52,61,56,.13)}
   .berry-home-stack > #booking .berry-booking{border-radius:inherit}
   .berry-home-stack:has(:focus-visible) > section[id]{position:relative;top:auto}
