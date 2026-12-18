@@ -449,3 +449,7 @@ Owner approved continuing the Events extension with functions first. E7 must wir
 
 ### 2026-12-18 — Separate event notification worker
 Use a dedicated \`berry-send-event-notifications\` worker for event lifecycle mail instead of extending \`berry-send-booking-events\`. Reuse the existing confirmation-worker secret and business Gmail SMTP configuration, but keep queue/state handling isolated. Before SMTP, revalidate the durable event/registration/reschedule/refund state so delayed messages do not describe stale actions. Once SMTP is attempted, ambiguous failures become \`uncertain\` with no automatic resend to reduce duplicate-message risk. Scheduler invokes only when pending event email rows exist. This closes the approved Events notification function without changing booking email behavior.
+
+
+### 2026-12-18 — E7 profile pass design approval
+Customer navigation correction preview READY; operator confirmed Events visible and free registration successful. Approved future UI: softly glowing pill beside profile name, exact text `Valid Pass - {Event Name}`, no icon/date/time/additional wording; confirmed registrations only, disappears at event end or withdrawal. Events account tab to retain event history only in final design. Defer UI implementation until design phase; current E7 next action verify existing Valid Pass under My Account > Events, then withdrawal and email verification. No application changes for this decision.
