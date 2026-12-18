@@ -2451,6 +2451,9 @@ function CustomerApp() {
                 availabilityReady={availabilityReady}
                 availabilityFailed={availabilityFailed}
                 selectionValid={selectionValid}
+                customerCourts={customerCourts}
+                selectedCourtName={selectedCourtName}
+                chooseCustomerCourt={chooseCustomerCourt}
                 slotEditingLocked={slotEditingLocked}
                 checkoutOpen={panelOpen}
                 maxBookingDate={maxBookingDate}
@@ -3197,14 +3200,14 @@ function EventAccountPanel({userId,reloadProfile,onResumeEvent}){
   </section>;
 }
 
-function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selectionValid, slotEditingLocked, checkoutOpen, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, adminViewAuthorized, startHour, endHour }) {
+function HomeView({ customerCourts, selectedCourtName, chooseCustomerCourt, maxBookingDate, availabilityReady, availabilityFailed, selectionValid, slotEditingLocked, checkoutOpen, bookingRestricted, restrictionLabel, restrictionMessage, balanceFrozen, selectedDate, setSelectedDate, isToday, bySection, bookedHours, myHours, selected, toggleSlot, basePrice, handleBookNow, dayClosure, courtSettings, adminViewAuthorized, startHour, endHour }) {
   const [showMonth, setShowMonth] = useState(false);
   const [calendarViewDate, setCalendarViewDate] = useState(selectedDate);
   const { weeks, monthLabel } = useMemo(() => getMonthMatrix(calendarViewDate), [calendarViewDate]);
   const isPastDate = selectedDate < todayStr();
 
   function cellStatus(slot) {
-    if (!availabilityReady||dayClosure?.fullDay) return "unavailable";
+    if (courtSettings.booking_enabled!==true||!availabilityReady||dayClosure?.fullDay) return "unavailable";
     if (dayClosure?.partialHours?.has(slot.hour)) return "unavailable";
     if (isPastDate || !maxBookingDate || selectedDate>maxBookingDate) return "unavailable";
     if (!slotIsFuture(selectedDate,slot.hour)) return "unavailable";
@@ -3305,7 +3308,7 @@ function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selec
 
       {!maxBookingDate&&<p role="status" style={{fontSize:12,color:COLORS.muted,marginBottom:8}}>Booking window unavailable. Please refresh.</p>}
 
-      {dayClosure?.fullDay ? <div role="status" style={{padding:"70px 20px",textAlign:"center"}}><Calendar size={36} color={COLORS.muted}/><h2 style={{fontFamily:"var(--font-display)",fontSize:26,color:COLORS.onyx,margin:"18px 0 10px"}}>{closureTitle}</h2><p style={{color:COLORS.muted}}>Court 1 is unavailable on this date. Please choose another date.</p><button className="cf-btn" style={{background:COLORS.onyx,color:"#fff",padding:"12px 20px",borderRadius:8,marginTop:20}} onClick={()=>{setCalendarViewDate(selectedDate);setShowMonth(true);}}>Choose another date</button></div> : <>
+      {dayClosure?.fullDay ? <div role="status" style={{padding:"70px 20px",textAlign:"center"}}><Calendar size={36} color={COLORS.muted}/><h2 style={{fontFamily:"var(--font-display)",fontSize:26,color:COLORS.onyx,margin:"18px 0 10px"}}>{closureTitle}</h2><p style={{color:COLORS.muted}}>{selectedCourtName} is unavailable on this date. Please choose another date.</p><button className="cf-btn" style={{background:COLORS.onyx,color:"#fff",padding:"12px 20px",borderRadius:8,marginTop:20}} onClick={()=>{setCalendarViewDate(selectedDate);setShowMonth(true);}}>Choose another date</button></div> : <>
       {dayClosure && <div role="status" style={{padding:16,background:"#f0f3f2",borderRadius:10,marginBottom:16}}><strong>Scheduled court activity</strong><p style={{color:COLORS.muted,margin:"6px 0 0"}}>{dayClosure.reason} · Other available hours can still be booked.</p></div>}
       {isPastDate && !dayClosure && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, background: STATUS.comingSoon.bg, border: `1px solid ${STATUS.comingSoon.border}`, borderRadius: 8, padding: "10px 14px", marginBottom: 16 }}>
@@ -3318,24 +3321,24 @@ function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selec
       <div className="berry-matrix-scroll" style={bookingRestricted?{filter:"grayscale(1)",opacity:0.55}:undefined} tabIndex={0} aria-label="Court availability timetable">
         <table className="berry-matrix">
           <colgroup><col className="berry-time-col"/>{COURTS.map(c => <col key={c.id} className="berry-court-col"/>)}</colgroup>
-          <thead><tr><th scope="col">Time</th>{COURTS.map(c => <th scope="col" key={c.id} className={!c.active?"berry-court-teaser":undefined}>{c.name}<small>{c.active ? c.tag : "Coming soon"}</small></th>)}</tr></thead>
+          <thead><tr><th scope="col">Time</th>{COURTS.map(c => {const enabled=customerCourts.some(r=>r.name===c.name&&r.booking_enabled===true);return <th scope="col" key={c.id} className={!enabled?"berry-court-teaser":undefined}>{enabled?<button type="button" className="cf-btn" aria-pressed={selectedCourtName===c.name} disabled={slotEditingLocked||bookingRestricted} onClick={()=>chooseCustomerCourt(c.name)}>{c.name}</button>:c.name}<small>{enabled?(selectedCourtName===c.name?"Selected court":"Select court"):"Coming soon"}</small></th>})}</tr></thead>
           {Object.entries(bySection).map(([section, slots]) => <tbody key={section}>
             <tr className="berry-matrix-section"><th colSpan={COURTS.length+1}>{section}</th></tr>
             {slots.map(slot => {
               const status = cellStatus(slot);
               return <tr key={slot.id}><th scope="row">{slot.label}</th>
-                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive berry-court-teaser" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={slotEditingLocked||bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + (dayClosure?.hourReasons?.[slot.hour]||STATUS[status].label)} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{dayClosure?.partialHours?.has(slot.hour)?(dayClosure.hourReasons?.[slot.hour]||"Closed"):STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
+                {COURTS.map(c => <td key={c.id} className={c.name!==selectedCourtName ? "berry-inactive berry-court-teaser" : ""}>{c.name===selectedCourtName&&courtSettings.booking_enabled===true ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={slotEditingLocked||bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + (dayClosure?.hourReasons?.[slot.hour]||STATUS[status].label)} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{dayClosure?.partialHours?.has(slot.hour)?(dayClosure.hourReasons?.[slot.hour]||"Closed"):STATUS[status].label}</button> : <span aria-label={customerCourts.some(r=>r.name===c.name&&r.booking_enabled===true)?"Select court to view availability":"Coming soon"}>—</span>}</td>)}
               </tr>;
             })}
           </tbody>)}
         </table>
       </div>
-      <div className="berry-future"><Lock size={15}/> Courts 2–5 are reserved for future expansion.</div></>}
+      {customerCourts.filter(r=>r.booking_enabled===true).length<=1&&<div className="berry-future"><Lock size={15}/> Additional courts are reserved for future expansion.</div>}</>}
     </div>
     {!dayClosure?.fullDay&&<aside className="berry-summary">
       <span className="berry-kicker">YOUR RESERVATION</span>
       <h3>Game on.</h3>
-      <p>Court 01 · {formatDateLabel(selectedDate)}</p>
+      <p>{selectedCourtName} · {formatDateLabel(selectedDate)}</p>
       <div className="berry-summary-slots">
         {selected.length ? [...selected].sort((a,b) => a.hour-b.hour).map(slot => <div key={slot.id}><Clock size={15}/><span>{slot.label}</span></div>) : <p>{bookingRestricted?"Booking is currently restricted.":"Choose your preferred time slots to get started."}</p>}
       </div>
