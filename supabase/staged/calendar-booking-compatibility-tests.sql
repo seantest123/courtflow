@@ -10,7 +10,10 @@ DECLARE cid uuid := '00000000-0000-0000-0000-000000000001'; other uuid := '00000
 BEGIN
  PERFORM public.berry_set_court_booking_enabled(cid,false,true);
  IF public.berry_validate_booking(cid,d,ARRAY[14,15,16],'balance') IS DISTINCT FROM 700::numeric THEN RAISE EXCEPTION 'Mixed rate total incorrect'; END IF;
- IF public.berry_validate_booking(cid,d,ARRAY[14,15,16],'gcash',false) IS DISTINCT FROM 721::numeric THEN RAISE EXCEPTION 'GCash total incorrect'; END IF;
+ BEGIN
+  PERFORM public.berry_validate_booking(cid,d,ARRAY[14,15,16],'gcash',false);
+  RAISE EXCEPTION 'Unconfigured method accepted' USING ERRCODE='XX000';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'Use configured payment channel checkout' THEN RAISE; END IF; END;
  BEGIN
   PERFORM public.berry_validate_booking(other,d,ARRAY[14],'balance');
   RAISE EXCEPTION 'Disabled court accepted' USING ERRCODE='XX000';
