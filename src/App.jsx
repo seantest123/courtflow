@@ -4505,7 +4505,7 @@ function AdminView({ courtId, adminId }) {
   const [activationBusy,setActivationBusy]=useState(false),[activationNotice,setActivationNotice]=useState("");
   const activationLock=useRef(false);
   async function changeCourtActivation(row,enabled){
-    if(activationLock.current||courtWriteLock.current||walkInLock.current||closureLock.current||walkInOpen||walkUncertain||newClosureOpen||!row||typeof row.booking_enabled!=="boolean"||row.booking_enabled===enabled||rateSaving||savingCourt)return;
+    if(activationLock.current||!row||typeof row.booking_enabled!=="boolean"||row.booking_enabled===enabled||(rateSaving&&configCourtId===row.id)||(savingCourt&&courtId===row.id))return;
     activationLock.current=true;setActivationBusy(true);setActivationNotice("");
     let confirmed=false;
     try{
