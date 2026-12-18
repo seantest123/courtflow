@@ -933,3 +933,7 @@ Operator reported Under review after dummy receipt submission and Confirmed afte
 
 ### 2026-12-18 — E7 invitation registration
 Initial publication failed with reserve_court=true; exact error unverified. After disabling reservation, event published with public visibility and invitation access. Operator confirmed no registration without invitation, register button with link, and confirmed registration. Database confirms free customer registration. RPC source requires matching event token for invitation access or private/unlisted visibility. Actual private/unlisted visibility and direct negative RPC test remain pending. Next create private visibility test with reserve_court=false. No production changes.
+
+
+### 2026-12-18 — E7 private visibility acceptance
+Operator screenshot confirms private event 'test only' visible with lock, concealed details and disabled invitation-required action. Database confirms published/private/invitation/no court reservation. Invited registration subsequently verified confirmed, free, customer source. Next unlisted visibility test: absent from catalog without token, accessible and registrable with valid link. Direct negative RPC acceptance remains pending. No production changes.
