@@ -13,13 +13,13 @@ BEGIN
  IF (SELECT booking_enabled FROM public.courts WHERE id=cid) IS DISTINCT FROM false THEN RAISE EXCEPTION 'Deactivation not persisted'; END IF;
 END $$;
 -- Toggling must not change any other court configuration field.
-DO $
+DO $$
 BEGIN
  IF EXISTS (SELECT 1 FROM public.courts c JOIN activation_before b USING(id)
  WHERE (to_jsonb(c)-'booking_enabled') IS DISTINCT FROM (to_jsonb(b)-'booking_enabled')) THEN
   RAISE EXCEPTION 'Activation modified unrelated configuration';
  END IF;
-END $;
+END $$;
 GRANT USAGE ON SCHEMA public TO authenticated;
 GRANT SELECT,UPDATE ON public.courts TO authenticated;
 SET LOCAL ROLE authenticated;
