@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/**'
       - 'supabase/staged/**'
+      - 'supabase/functions/pay-with-balance/**'
       - 'package*.json'
       - '.github/workflows/calendar-validation.yml'
   workflow_dispatch:
