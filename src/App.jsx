@@ -3741,7 +3741,7 @@ function validateAdminReviewResult(data,confirm){
 function validAdminReceipt(url){
   return typeof url==="string"&&/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?\/[^\s\\]+$/i.test(url);
 }
-function OperationsHub({courtId,customers,adminDisplayName,onPayments,onBookings,onWalkIn,onSettings,onReports}) {
+function OperationsHub({courtId,courtName="Court 1",customers,adminDisplayName,onPayments,onBookings,onWalkIn,onSettings,onReports}) {
   const [snapshot,setSnapshot]=useState(null);
   const [failed,setFailed]=useState(false);
   const [selectedHour,setSelectedHour]=useState(null);
@@ -3778,7 +3778,7 @@ function OperationsHub({courtId,customers,adminDisplayName,onPayments,onBookings
   const selected=slots.find(s=>s.h===selectedHour);
   const name=p=>customers.find(c=>c.id===p.user_id)?.name||"Customer";
   return <div style={{display:"grid",gap:16,marginBottom:24}}>
-    <div className="berry-hub-heading"><div><h2 style={{margin:0,fontSize:26,overflowWrap:"anywhere"}}>{adminDisplayName?`Hi, ${adminDisplayName} — here's your court overview`:"Operations overview"}</h2><p style={{color:COLORS.muted,margin:"6px 0"}}>{formatDateLabel(date)} · Court 1 · Refreshes every 15 seconds</p></div><button className="cf-btn" style={action} onClick={onWalkIn}>+ Walk-in booking</button></div>
+    <div className="berry-hub-heading"><div><h2 style={{margin:0,fontSize:26,overflowWrap:"anywhere"}}>{adminDisplayName?`Hi, ${adminDisplayName} — here's your court overview`:"Operations overview"}</h2><p style={{color:COLORS.muted,margin:"6px 0"}}>{formatDateLabel(date)} · {courtName} · Refreshes every 15 seconds</p></div><button className="cf-btn" style={action} onClick={onWalkIn}>+ Walk-in booking</button></div>
     <div className="berry-hub-metrics">{[["Reserved court value",money(bookings.reduce((s,b)=>s+Number(b.price),0)),"Rental value, not cash received",onReports,CreditCard],["Hours reserved",bookings.length,"View today's reservations",onBookings,Calendar],["Court utilization",utilization===null?"—":utilization+"%","Booked / open operating hours",onBookings,Clock],["Payments to review",payments.length+(payments.length===100?"+":""),"Open verification queue",onPayments,ListChecks]].map(([label,value,description,go,Icon],i)=><button key={label} type="button" className="cf-btn berry-overview-card" onClick={()=>go(date)} style={{...card,background:i===3&&payments.length>0?"#f5e7ce":"#fff",textAlign:"left",color:COLORS.onyx,display:"grid",gap:10,cursor:"pointer"}}><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}><span style={{background:COLORS.pineLight,color:COLORS.pine,borderRadius:10,padding:10,display:"inline-flex"}}><Icon size={20}/></span><ChevronRight size={17} color={COLORS.muted}/></div><span style={{color:COLORS.muted,fontSize:13}}>{label}</span><strong style={{fontSize:28}}>{value}</strong><span style={{fontSize:12,color:COLORS.muted}}>{description}</span></button>)}</div>
     {payments.length>0&&<div className="berry-hub-heading" style={{...card,background:"#f5e7ce"}}><div><strong>{payments.length}{payments.length===100?"+":""} payments need verification</strong><p style={{margin:"5px 0",fontSize:13}}>{money(payments.reduce((s,p)=>s+Number(p.amount),0))} in displayed queue</p></div><button className="cf-btn" style={action} onClick={onPayments}>Review payments</button></div>}
     <section style={card}><div className="berry-hub-heading"><h3 style={{margin:0}}>Live court schedule</h3><button className="cf-btn" style={action} onClick={onBookings}>View bookings</button></div><div className="berry-hub-slots">{slots.map(s=><button key={s.h} type="button" aria-pressed={selectedHour===s.h} className="cf-btn" style={{background:colors[s.status],color:s.status==="Booked"?"#fff":"#243d32",padding:"14px 6px",borderRadius:6,outline:selectedHour===s.h?"2px solid #24483d":"none"}} onClick={()=>setSelectedHour(s.h)}>{formatHourLabel(s.h)}<br/><small>{s.status}</small></button>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:12,fontSize:11}}>{Object.entries(colors).map(([label,color])=><span key={label}><span style={{display:"inline-block",width:10,height:10,background:color,marginRight:4}}/>{label}</span>)}</div>{selected&&<p role="status" style={{marginBottom:0}}>{formatHourLabel(selected.h)} – {formatHourLabel(selected.h+1)} · {selected.status}{selected.booking?" · "+(selected.booking.bookings?.guest_name||selected.booking.bookings?.users?.name||"Customer"):""}{selected.pending?" · "+name(selected.pending):""}</p>}</section>
@@ -4843,9 +4843,11 @@ function AdminView({ courtId, adminId }) {
       </nav>
 
       <main className="berry-admin-main">
+        {["dashboard","bookings"].includes(adminTab)&&operationalCourts.filter(c=>c.booking_enabled===true).length>1&&<label className="cf-label">Operational court <select className="cf-input" value={operationalCourtId} disabled={walkInOpen||walkInSaving||walkUncertain||newClosureOpen||closureBusy||cancelBookingBusy} onChange={e=>{const id=e.target.value;if(walkInLock.current||closureLock.current||cancelBookingLock.current||walkInOpen||newClosureOpen||walkUncertain||!operationalCourts.some(c=>c.id===id&&c.booking_enabled===true))return;++closureRequest.current;setClosureState("loading");setClosures([]);setOperationalCourtId(id);setWalkSnapshot(null);setWalkCashReceived(false);setBookingRefresh(v=>v+1);}}>{operationalCourts.filter(c=>c.booking_enabled===true||c.id===operationalCourtId).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+
         {!walkInOpen&&walkNotice&&<p role="status">{walkNotice}</p>}
 {walkInOpen ? (
-              <StudioModal title="Walk-in booking" busy={walkInSaving} onClose={()=>{if(!walkInSaving&&window.confirm("Discard unsaved booking details?"))setWalkInOpen(false);}}>
+              <StudioModal title={"Walk-in booking · "+(operationalCourts.find(c=>c.id===operationalCourtId)?.name||"Court 1")} busy={walkInSaving} onClose={()=>{if(!walkInSaving&&window.confirm("Discard unsaved booking details?"))setWalkInOpen(false);}}>
                 <label className="cf-label" htmlFor="berry-field-walk-in-name">Customer name</label>
                 <input id="berry-field-walk-in-name" className="cf-input" style={{ marginBottom: 12 }} value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Juan Dela Cruz" />
                 <label className="cf-label" htmlFor="berry-field-walk-in-phone">Phone</label>
@@ -4879,7 +4881,7 @@ function AdminView({ courtId, adminId }) {
             ) : null}
         {adminTab === "dashboard" && (
           <div>
-            <OperationsHub courtId={courtId} customers={customers} adminDisplayName={adminDisplayName} onPayments={()=>setAdminTab("requests")} onBookings={()=>{setBookingDate(todayStr());setBookingFilter("all");setSearch("");setAdminTab("bookings");}} onReports={()=>setAdminTab("reports")} onWalkIn={()=>openWalkIn(todayStr())} onSettings={()=>setAdminTab("settings")} />
+            <OperationsHub key={operationalCourtId} courtId={operationalCourtId} courtName={operationalCourts.find(c=>c.id===operationalCourtId)?.name||"Court 1"} customers={customers} adminDisplayName={adminDisplayName} onPayments={()=>setAdminTab("requests")} onBookings={()=>{setBookingDate(todayStr());setBookingFilter("all");setSearch("");setAdminTab("bookings");}} onReports={()=>setAdminTab("reports")} onWalkIn={()=>openWalkIn(todayStr())} onSettings={()=>setAdminTab("settings")} />
             
           </div>
         )}
