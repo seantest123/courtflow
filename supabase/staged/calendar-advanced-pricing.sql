@@ -38,3 +38,27 @@ END $$;
 REVOKE ALL ON FUNCTION public.berry_date_rate(jsonb,numeric,jsonb,date,integer) FROM PUBLIC, anon, authenticated;
 -- Proposed precedence: specific date > weekly > future > regular.
 -- Same-priority overlapping rules fail closed. Validate before saving.
+
+-- Validate the entire rule set, including conflicts masked by higher-priority rules.
+CREATE OR REPLACE FUNCTION public.berry_validate_advanced_rates(p_rules jsonb,p_open integer,p_close integer)
+RETURNS void LANGUAGE plpgsql IMMUTABLE SET search_path TO '' AS $$
+DECLARE r jsonb; s jsonb; i bigint; j bigint; k text; d date;
+BEGIN
+ IF p_open IS NULL OR p_close IS NULL OR p_open<0 OR p_close>23 OR p_open>=p_close THEN RAISE EXCEPTION 'Invalid operating hours'; END IF;
+ IF jsonb_typeof(p_rules) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Invalid special rates'; END IF;
+ IF jsonb_array_length(p_rules)>100 THEN RAISE EXCEPTION 'Too many special rates'; END IF;
+ FOR r,i IN SELECT value,ordinality FROM jsonb_array_elements(p_rules) WITH ORDINALITY LOOP
+  -- Resolver validates all rule fields even when the rule does not apply.
+  PERFORM public.berry_date_rate(NULL,1,jsonb_build_array(r),DATE '2000-01-01',p_open);
+  IF (r->>'start')::integer<p_open OR (r->>'end')::integer>p_close THEN RAISE EXCEPTION 'Special rate outside operating hours'; END IF;
+  k:=r->>'kind';
+  FOR s,j IN SELECT value,ordinality FROM jsonb_array_elements(p_rules) WITH ORDINALITY LOOP
+   IF j>=i OR s->>'kind' IS DISTINCT FROM k THEN CONTINUE; END IF;
+   IF (r->>'start')::integer >= (s->>'end')::integer OR (s->>'start')::integer >= (r->>'end')::integer THEN CONTINUE; END IF;
+   IF k='future' OR (k='date' AND (r->>'date')::date=(s->>'date')::date) OR (k='weekly' AND EXISTS(SELECT 1 FROM jsonb_array_elements(r->'days') x JOIN jsonb_array_elements(s->'days') y ON x.value=y.value)) THEN
+    RAISE EXCEPTION 'Overlapping special rates';
+   END IF;
+  END LOOP;
+ END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION public.berry_validate_advanced_rates(jsonb,integer,integer) FROM PUBLIC, anon, authenticated;
