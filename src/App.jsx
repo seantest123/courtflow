@@ -5,7 +5,7 @@ import {
   LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare, Paperclip, Bell, WalletCards, Activity, CircleDollarSign,
 } from "lucide-react";
 import { supabase, supabaseAdmin } from "./supabaseClient";
-import { configuredBasePrice, computeTotal, quoteLabel, validConfiguredRate, validConfiguredFee, MAX_RATE_CENTS } from "./pricing.mjs";
+import { configuredBasePrice, configuredSlotsPrice, configuredSlotRate, computeTotal, quoteLabel, validConfiguredRate, validConfiguredFee, MAX_RATE_CENTS } from "./pricing.mjs";
 import { selectionLocked, toggleDraftSlot } from "./booking-selection.mjs";
 
 // Brand + status colors now live as CSS custom properties in index.css
@@ -1152,7 +1152,7 @@ function CustomerApp() {
     }
     load();return()=>{active=false;};
   },[currentUserId,panelOpen,pricingRefresh]);
-  const basePrice = configuredBasePrice(courtSettings.status ? courtSettings.hourly_rate : null, selected.length);
+  const basePrice = courtSettings.status ? configuredSlotsPrice(courtSettings.hourly_rate,courtSettings.daily_rate_periods,selected.map(s=>s.hour)) : NaN;
   const selectedMethod = payment==="balance"?{id:"balance",feePct:0,isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
   const lastCheckoutPrice=useRef(null);
@@ -1208,11 +1208,11 @@ function CustomerApp() {
   async function refreshCustomerCourt(){
     const request=++customerCourtRequest.current;
     try{
-      const {data,error}=await supabase.from("courts").select("id,hours_start,hours_end,status,hourly_rate").eq("name","Court 1").single();
+      const {data,error}=await supabase.from("courts").select("id,hours_start,hours_end,status,hourly_rate,daily_rate_periods").eq("name","Court 1").single();
       if(request!==customerCourtRequest.current)return false;
       if(error||!data?.id||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start?.slice(0,5),data.hours_end?.slice(0,5))||!validConfiguredRate(data.hourly_rate))throw Error("Court unavailable");
       setCourtId(data.id);
-      setCourtSettings(previous=>previous.status===data.status&&previous.hours_start===data.hours_start&&previous.hours_end===data.hours_end&&previous.hourly_rate===Number(data.hourly_rate)?previous:{hours_start:data.hours_start,hours_end:data.hours_end,status:data.status,hourly_rate:Number(data.hourly_rate)});
+      setCourtSettings(previous=>previous.status===data.status&&previous.hours_start===data.hours_start&&previous.hours_end===data.hours_end&&previous.hourly_rate===Number(data.hourly_rate)&&JSON.stringify(previous.daily_rate_periods)===JSON.stringify(data.daily_rate_periods)?previous:{hours_start:data.hours_start,hours_end:data.hours_end,status:data.status,hourly_rate:Number(data.hourly_rate),daily_rate_periods:data.daily_rate_periods});
       setCustomerCourtError(false);return true;
     }catch{if(request===customerCourtRequest.current){setCourtSettings(previous=>({...previous,status:null}));setCustomerCourtError(true);}return false;}
   }
@@ -2552,7 +2552,7 @@ function CustomerApp() {
                   {selected.map((s) => (
                     <div key={s.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
                       <span>{s.label}</span>
-                      <span>{quoteLabel(courtSettings.status ? courtSettings.hourly_rate : null)}</span>
+                      <span>{quoteLabel(courtSettings.status ? configuredSlotRate(courtSettings.hourly_rate,courtSettings.daily_rate_periods,s.hour) : NaN)}</span>
                     </div>
                   ))}
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.muted, padding: "4px 0" }}>
@@ -4540,7 +4540,7 @@ function AdminView({ courtId, adminId }) {
   const walkReady=walkLoad==="ready"&&walkSnapshot?.courtId===courtId&&walkSnapshot?.date===walkInDate;
   const walkHours=walkReady?walkInChoices(walkSnapshot,courtId,walkInDate,todayStr(),walkClock):[];
   const walkDurations=walkInDurations(walkHours,walkInHour);
-  const walkRate=walkReady?Number(walkSnapshot.court.hourly_rate):NaN;
+  const walkRate=walkReady?configuredSlotsPrice(walkSnapshot.court.hourly_rate,walkSnapshot.court.daily_rate_periods,Array.from({length:walkInDuration},(_,i)=>walkInHour+i)):NaN;
   const walkMaxDate=walkReady?addMonths(todayStr(),walkSnapshot.months):undefined;
   const walkCanSave=walkReady&&!walkInSaving&&!walkUncertain&&walkCashReceived&&!!walkInName.trim()&&Number.isFinite(walkRate)&&walkRate>0&&walkDurations.includes(walkInDuration);
   function openWalkIn(date=todayStr()){
@@ -4556,7 +4556,7 @@ function AdminView({ courtId, adminId }) {
       if(running||walkInLock.current)return;running=true;
       try{
         const [ct,slots,closures,settings]=await Promise.all([
-          supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate").eq("id",courtId).single(),
+          supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,daily_rate_periods").eq("id",courtId).single(),
           supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:walkInDate}),
           supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${courtId},court_id.is.null`),
           supabaseAdmin.from("berry_booking_settings").select("advance_booking_months").eq("id",1).single()
@@ -4697,7 +4697,7 @@ function AdminView({ courtId, adminId }) {
 
   async function addWalkIn(){
     if(walkInLock.current||!walkCanSave||!courtId||!walkInDurations(walkInChoices(walkSnapshot,courtId,walkInDate,todayStr()),walkInHour).includes(walkInDuration))return;
-    const expected=configuredBasePrice(walkRate,walkInDuration);
+    const expected=walkRate;
     if(!Number.isFinite(expected)||expected<=0){setWalkNotice("Current rate unavailable. Refresh before recording cash.");return;}
     walkInLock.current=true;setWalkInSaving(true);setWalkNotice("");
     try{
@@ -4779,7 +4779,7 @@ function AdminView({ courtId, adminId }) {
                   {walkDurations.map(n => <option key={n} value={n}>{n} {n === 1 ? "hour" : "hours"}</option>)}
                 </select>
                 <p role="status" style={{fontSize:13}}>{walkLoad==="error"?"Availability unavailable. Retrying automatically.":!walkReady?"Checking available hours…":!walkHours.length?"No eligible hours available on this date.":""}</p>
-                {walkReady&&walkDurations.includes(walkInDuration)&&<><p style={{fontSize:13,marginBottom:12}}>End time: {formatHourLabel(walkInHour+walkInDuration)} · Cash total: {quoteLabel(configuredBasePrice(walkRate,walkInDuration))}</p><label style={{display:"flex",gap:8,marginBottom:16,fontSize:13}}><input type="checkbox" checked={walkCashReceived} disabled={walkInSaving||walkUncertain} onChange={e=>setWalkCashReceived(e.target.checked)}/>I have received the full cash amount.</label></>}
+                {walkReady&&walkDurations.includes(walkInDuration)&&<><p style={{fontSize:13,marginBottom:12}}>End time: {formatHourLabel(walkInHour+walkInDuration)} · Cash total: {quoteLabel(walkRate)}</p><label style={{display:"flex",gap:8,marginBottom:16,fontSize:13}}><input type="checkbox" checked={walkCashReceived} disabled={walkInSaving||walkUncertain} onChange={e=>setWalkCashReceived(e.target.checked)}/>I have received the full cash amount.</label></>}
                 {walkNotice&&<p role="alert">{walkNotice}</p>}
                 {walkUncertain&&<p role="alert">Reload and verify the booking before recording another cash payment.</p>}
                 <div style={{ display: "flex", gap: 8 }}>
