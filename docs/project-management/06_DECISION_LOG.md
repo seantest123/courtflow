@@ -461,3 +461,7 @@ Operator reported no registration/withdrawal emails. Read-only inspection confir
 
 ### 2026-12-18 — Unified customer notification requirement
 Operator directed retaining only the upper-right header bell beside profile picture, removing duplicate My Account bell, and consolidating meaningful authenticated customer activity (bookings, refunds, balance conversions, events and other account actions) into it. Preserve existing account activity history and critical email behavior. Suggested unread indicator, timestamps, newest-first and mark-all-read are recommendations pending design approval. Inspect existing sources and ownership boundaries; keep E7 event profile notifications as active functional task and schedule broader bell consolidation as a dependent task before turnover, without unrelated redesign. No application changes yet.
+
+
+### 2026-12-18 — Event fee and withdrawal rules
+User agreed standard fee editable only before any registration/hold, permanently locked thereafter; manual Add Participant adjustments with reason; withdrawn discounts do not carry forward. Approved clear non-refundable withdrawal warning. Existing withdrawal RPC does not restore paid credit. Implement and verify before E7 closure; continue admin participant acceptance first.
