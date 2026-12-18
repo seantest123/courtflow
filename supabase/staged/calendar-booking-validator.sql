@@ -9,6 +9,9 @@ BEGIN
  IF p_court IS NULL OR p_date IS NULL OR p_hours IS NULL OR cardinality(p_hours) NOT BETWEEN 1 AND 3 OR array_position(p_hours,NULL) IS NOT NULL OR (SELECT count(DISTINCT x) FROM unnest(p_hours) x) <> cardinality(p_hours) THEN RAISE EXCEPTION 'Select one to three distinct hourly slots'; END IF;
  IF p_method IS NULL OR p_method NOT IN ('qrph','gcash','balance') THEN RAISE EXCEPTION 'Unsupported payment method'; END IF;
  IF p_date > ((now() AT TIME ZONE 'Asia/Manila')::date + make_interval(months => coalesce((SELECT advance_booking_months FROM public.berry_booking_settings WHERE id=1),3)))::date THEN RAISE EXCEPTION 'Date exceeds advance booking limit'; END IF;
+ -- Lock the facility maintenance authority before the selected court.
+ PERFORM 1 FROM public.courts WHERE name='Court 1' AND status='active' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Facility unavailable'; END IF;
  -- Hold the court row stable until the enclosing booking transaction ends.
  PERFORM 1 FROM public.courts WHERE id=p_court AND booking_enabled IS TRUE FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Court unavailable'; END IF;
@@ -34,6 +37,9 @@ BEGIN
  IF p_court IS NULL OR p_date IS NULL OR p_hours IS NULL OR cardinality(p_hours) NOT BETWEEN 1 AND 3 OR array_position(p_hours,NULL) IS NOT NULL OR (SELECT count(DISTINCT x) FROM unnest(p_hours) x) <> cardinality(p_hours) THEN RAISE EXCEPTION 'Select one to three distinct hourly slots'; END IF;
  IF p_method IS NULL OR p_method NOT IN ('qrph','gcash','balance') THEN RAISE EXCEPTION 'Unsupported payment method'; END IF;
  IF p_date > ((now() AT TIME ZONE 'Asia/Manila')::date + make_interval(months => coalesce((SELECT advance_booking_months FROM public.berry_booking_settings WHERE id=1),3)))::date THEN RAISE EXCEPTION 'Date exceeds advance booking limit'; END IF;
+ -- Lock the facility maintenance authority before the selected court.
+ PERFORM 1 FROM public.courts WHERE name='Court 1' AND (status='active' OR (p_admin_view IS TRUE AND status='maintenance_booking')) FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Facility unavailable'; END IF;
  -- Hold the court row stable until the enclosing booking transaction ends.
  PERFORM 1 FROM public.courts WHERE id=p_court AND booking_enabled IS TRUE FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Court unavailable'; END IF;
