@@ -4567,7 +4567,7 @@ function AdminView({ courtId, adminId }) {
   }, []);
 
   useEffect(() => {
-    loadCourtSettings();loadClosures();
+    loadCourtSettings();
   }, [courtId]);
 
   async function loadCourtSettings() {
@@ -4701,9 +4701,10 @@ function AdminView({ courtId, adminId }) {
     finally{courtWriteLock.current=false;setMaintenanceSaving(false);}
   }
 
+  useEffect(()=>{loadClosures();return()=>{++closureRequest.current;};},[operationalCourtId]);
   async function loadClosures(){
-    const request=++closureRequest.current;setClosureState("loading");
-    if(!courtId)return false;
+    const request=++closureRequest.current;setClosureState("loading");setClosures([]);
+    if(!operationalCourtId)return false;
     try{
       const result=await supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${operationalCourtId},court_id.is.null`).order("start_date",{ascending:true}).order("id");
       if(request!==closureRequest.current)return false;
@@ -4711,7 +4712,7 @@ function AdminView({ courtId, adminId }) {
     }catch{if(request===closureRequest.current)setClosureState("error");return false;}
   }
   async function addClosure(){
-    if(closureLock.current||closureState!=="ready")return;
+    if(closureLock.current||closureState!=="ready"||!operationalCourtId)return;
     let row;
     try{row=closureDraft(operationalCourtId,newClosureType,newClosureDate,newClosureStartTime,newClosureEndTime,newClosureDayOfWeek,newClosureReason,todayStr());}
     catch(e){setClosureNotice(e.message);return;}
@@ -4726,11 +4727,11 @@ function AdminView({ courtId, adminId }) {
     finally{closureLock.current=false;setClosureBusy(false);}
   }
   async function deleteClosure(id){
-    if(closureLock.current||closureState!=="ready"||!closures.some(c=>c.id===id))return;
+    if(closureLock.current||closureState!=="ready"||!closures.some(c=>c.id===id&&(c.court_id===operationalCourtId||c.court_id===null)))return;
     if(!confirm("Remove this closure? Unreserved hours may become available to customers."))return;
     closureLock.current=true;setClosureBusy(true);setClosureNotice("");
     try{
-      const {data,error}=await supabaseAdmin.from("closures").delete().eq("id",id).select("id").single();
+      const {data,error}=await supabaseAdmin.from("closures").delete().eq("id",id).or(`court_id.eq.${operationalCourtId},court_id.is.null`).select("id").single();
       if(error||data?.id!==id)throw Error("Removal uncertain");
       setClosureNotice("Closure removed.");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);await loadClosures();
     }catch{setClosureState("error");setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);setClosureNotice("Removal could not be confirmed. Refresh the list before retrying.");}
