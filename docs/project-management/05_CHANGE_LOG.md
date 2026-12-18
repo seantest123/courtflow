@@ -909,3 +909,7 @@ Operator confirmed sending both designated client invitations and manually grant
 
 ### 2026-12-18 — E7 customer navigation correction
 Operator confirmed draft save and publish to Upcoming events for Free Event Test. Customer Events navigation showed Paddle Rentals. Source inspection identified missing Events z-index in sticky home stack; CSS-only correction b007e4583f33bec4aee7c25dba3c52ae6c207df9 assigns Events 5, Blog 6, footer 7. Preview dpl_8zFj4JURuv8B3tCB5EhioVqjnXN3 (https://courtflow-ksw0n0mud-iseany.vercel.app) requested, build initially BUILDING. Next verify READY and browser navigation, then register existing free test event. No production or database changes by assistant; E7 remains open.
+
+
+### 2026-12-18 — E7 free event browser acceptance
+Operator confirmed existing Valid Pass appears after free registration, withdrawal status changes to Withdrawn and pass disappears. Email delivery unverified because test account email is not a real inbox. E7 remains open; next verify email delivery using an accessible inbox and remaining approved E7 cases. No application or production changes.
