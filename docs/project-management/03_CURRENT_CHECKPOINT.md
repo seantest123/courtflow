@@ -1026,3 +1026,7 @@ Initial publication failed with reserve_court=true; exact error unverified. Afte
 
 ### 2026-12-18 — E7 private visibility acceptance
 Operator screenshot confirms private event 'test only' visible with lock, concealed details and disabled invitation-required action. Database confirms published/private/invitation/no court reservation. Invited registration subsequently verified confirmed, free, customer source. Next unlisted visibility test: absent from catalog without token, accessible and registrable with valid link. Direct negative RPC acceptance remains pending. No production changes.
+
+
+### 2026-12-18 — E7 unlisted acceptance
+Operator confirmed absent catalog without invitation and successful invited registration; database confirms Unlisted Test published/unlisted and confirmed registration. User asked about published fee editing; current UI only edits draft fee, manual participant standard/adjusted/waived available. Prospective-only fee editing suggested, not authorized or implemented. Next admin participant operations; negative RPC acceptance remains pending.
