@@ -4908,12 +4908,13 @@ function AdminView({ courtId, adminId }) {
 {settingsPage==="payments"&&<><h3 style={{marginBottom:16}}>Payment methods</h3><PaymentSettings courtId={courtId}/></>}
 {settingsPage==="email"&&<section className="berry-rental-workspace berry-rental-email-settings"><h3>Email announcements</h3><div className="berry-rental-email-grid"><PaddleLaunchSubscribersAdmin/><PaddleLaunchCampaignAdmin/></div></section>}
 {settingsPage==="hours"&&<><h3>Calendar Configuration</h3><section style={{background:COLORS.card,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:20,marginBottom:16,maxWidth:640}}><h3>Court availability</h3>{COURTS.map(c=><div key={c.id} style={{display:"flex",justifyContent:"space-between",padding:"10px 0"}}><span>{c.name}</span><span>{c.active?"Configured":"Future expansion — unavailable"}</span></div>)}<p style={{fontSize:12,color:COLORS.muted}}>Additional court activation is not yet supported.</p></section><section style={{background:COLORS.card,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:20,marginBottom:24,maxWidth:760}}><h2 style={{fontSize:20,color:COLORS.onyx,margin:"0 0 8px"}}>Advance booking</h2><p style={{fontSize:13,color:COLORS.muted}}>Choose how far ahead customers can reserve. Existing reservations stay unchanged.</p><label style={{display:"block",marginTop:16,fontSize:13}}>Booking window<select disabled={savedMonths===null||bookingModeError||windowSaving} value={draftMonths} onChange={e=>setDraftMonths(Number(e.target.value))} style={{display:"block",marginTop:8,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8,width:"100%",maxWidth:260}}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} {n===1?"month":"months"}</option>)}</select></label><p style={{fontSize:13,color:COLORS.muted,margin:"12px 0"}}>Bookable through {formatJoinDate(addMonths(todayStr(),draftMonths)+"T00:00:00")}</p><button className="cf-btn" disabled={savedMonths===null||bookingModeError||windowSaving||draftMonths===savedMonths} onClick={saveBookingWindow} style={{background: COLORS.pine, color: "#fff",padding:"10px 14px",borderRadius:8}}>{windowSaving?"Saving…":"Save booking window"}</button>{windowMessage&&<p role="status">{windowMessage}</p>}</section><div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 16, maxWidth: 640 }}>
-              <p className="cf-label">Hourly court rate</p>
-              <label className="cf-label" htmlFor="court-hourly-rate">Rate per hour (PHP)</label>
-              <input id="court-hourly-rate" className="cf-input" type="number" min="0.01" max={MAX_RATE_CENTS/100} step="0.01" value={draftHourlyRate} onChange={e=>{setDraftHourlyRate(e.target.value);setRateMessage("");}} disabled={!courtReady||!rateSupported||rateSaving} />
-              <p style={{fontSize:12,color:COLORS.muted,marginTop:8}}>Current rate: {courtReady?"₱"+savedHourlyRate.toFixed(2)+" per hour":"Unavailable"}. New bookings only.</p>
+              <p className="cf-label">Hourly pricing periods</p>
+              {draftPeriods.map((p,i)=><div key={i} style={{display:"flex",gap:8,alignItems:"center",marginBottom:8,flexWrap:"wrap"}}>
+                {["start","end","rate"].map(field=><label key={field} style={{fontSize:12}}>{field==="start"?"Start hour":field==="end"?"End hour":"Rate (PHP)"}<input className="cf-input" type="number" min={field==="rate"?0.01:0} max={field==="rate"?MAX_RATE_CENTS/100:23} step={field==="rate"?0.01:1} value={p[field]} disabled={!courtReady||!rateSupported||rateSaving} onChange={e=>{const value=e.target.value;setDraftPeriods(rows=>rows.map((row,j)=>j===i?{...row,[field]:value}:row));}}/></label>)}
+                <button className="cf-btn" disabled={!rateSupported||rateSaving||draftPeriods.length<=1} onClick={()=>setDraftPeriods(rows=>rows.filter((_,j)=>j!==i))}>Remove</button>
+              </div>)}
+              <button className="cf-btn" disabled={!courtReady||!rateSupported||rateSaving||draftPeriods.length>=23} onClick={()=>setDraftPeriods(rows=>[...rows,{start:15,end:23,rate:savedHourlyRate}])}>Add period</button>
               {!rateSupported&&<p style={{fontSize:12,color:COLORS.muted}}>Rate editing is locked until the compatible pricing release is approved and enabled.</p>}
-              <button className="cf-btn" style={{height:36,padding:"0 14px",borderRadius:8,background:COLORS.pine,color:"#fff",marginBottom:16}} disabled={!courtReady||!rateSupported||rateSaving||Number(draftHourlyRate)===savedHourlyRate} onClick={saveHourlyRate}>{rateSaving?"Saving…":"Save hourly rate"}</button>
               {rateMessage&&<p role="status">{rateMessage}</p>}
               {courtLoadError&&<p role="alert">Court settings unavailable. <button className="cf-btn" onClick={loadCourtSettings}>Refresh settings</button></p>}
               <p className="cf-label">Operating hours</p>
@@ -4924,11 +4925,11 @@ function AdminView({ courtId, adminId }) {
               </div>
               <button
                 className="cf-btn"
-                onClick={saveCourtHours}
-                disabled={!courtReady||savingCourt||rateSaving||!validCourtHours(courtHoursStart,courtHoursEnd)||(savedHours?.[0]===courtHoursStart&&savedHours?.[1]===courtHoursEnd)}
+                onClick={saveDailySchedule}
+                disabled={!courtReady||!rateSupported||savingCourt||rateSaving||!validCourtHours(courtHoursStart,courtHoursEnd)}
                 style={{ height: 36, padding: "0 14px", borderRadius: 8, background: COLORS.pine, color: "#fff", fontSize: 13, opacity: savingCourt ? 0.6 : 1 }}
               >
-                {savingCourt ? "Saving..." : courtSaved ? "Saved" : "Save hours"}
+                {rateSaving ? "Saving..." : "Save hours and rates"}
               </button>
               {hoursNotice&&<p role="status">{hoursNotice}</p>}
               <p style={{ fontSize: 11, color: COLORS.muted, marginTop: 8 }}>New availability reflects saved hours on refresh. Existing reservations are retained.</p>
