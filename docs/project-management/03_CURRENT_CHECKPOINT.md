@@ -1010,3 +1010,7 @@ Operator confirmed registration and withdrawal activity appears in existing acco
 
 ### 2026-12-18 — E7 payment recovery
 Paid event published, operator closed checkout before payment and found no resume action. Added existing checkout reopening on held event cards (40e7a99) and account event history (bf50a69), using owner-scoped registration lookup and original deadline. Preview dpl_De5zixSvnvyVuQ7iXBor5S2Wc3Di requested for bf50a69, initially INITIALIZING. No production promotion. Next verify build READY, then test close/reopen from account and catalog, expiry and balance deduction; GCash follows. Private/unlisted recovery also requires acceptance testing.
+
+
+### 2026-12-18 — E7 paid balance acceptance
+Preview bf50a69 READY; operator confirmed successful account balance payment. Database confirms confirmed registration, balance method, amount 100, cleared expiry, exactly one linked ledger debit -100. Explicit close/resume route and pass display not separately confirmed. Next test manual GCash with separate test customer, receipt submission and admin verification; no live transfer required for controlled test. No production promotion.
