@@ -131,3 +131,29 @@ jobs:
           END;
           $test$;
           SQL
+      - name: Balance and walk-in mixed pricing integration
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "ALTER TABLE public.users ADD COLUMN balance numeric DEFAULT 1000; ALTER TABLE public.bookings ADD COLUMN guest_name text, ADD COLUMN guest_phone text; CREATE TABLE public.balance_transactions(user_id uuid,amount numeric,type text,description text);"
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-balance-walkin-prices.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT public.berry_set_court_booking_enabled('00000000-0000-0000-0000-000000000001',false,true);
+          DO $test$
+          DECLARE u uuid:=gen_random_uuid(); c uuid:='00000000-0000-0000-0000-000000000001'; d date:=(now() AT TIME ZONE 'Asia/Manila')::date+2; b jsonb; w uuid;
+          BEGIN
+            INSERT INTO public.users(id) VALUES(u);
+            BEGIN
+              PERFORM public.berry_pay_balance_quoted(u,c,d,ARRAY[14,15],false,400);
+              RAISE EXCEPTION 'Stale quote accepted';
+            EXCEPTION WHEN OTHERS THEN
+              IF SQLERRM <> 'Payment price changed' THEN RAISE; END IF;
+            END;
+            IF (SELECT balance FROM public.users WHERE id=u)<>1000 THEN RAISE EXCEPTION 'Stale quote debited balance'; END IF;
+            b:=public.berry_pay_balance_quoted(u,c,d,ARRAY[14,15],false,450);
+            IF (SELECT balance FROM public.users WHERE id=u)<>550 OR (SELECT count(*) FROM public.balance_transactions WHERE user_id=u AND amount=-450)<>1 THEN RAISE EXCEPTION 'Balance ledger mismatch'; END IF;
+            IF (SELECT sum(price) FROM public.booking_slots WHERE booking_id=(b->>'bookingId')::uuid)<>450 THEN RAISE EXCEPTION 'Balance slot allocation mismatch'; END IF;
+            w:=public.berry_admin_walkin_multi_quoted(c,d+1,14,2,'Fixture guest',NULL,450);
+            IF (SELECT count(*) FROM public.booking_slots WHERE booking_id=w AND ((start_time='14:00' AND price=200) OR (start_time='15:00' AND price=250)))<>2 THEN RAISE EXCEPTION 'Walk-in slot allocation mismatch'; END IF;
+            IF has_function_privilege('authenticated','public.berry_pay_balance_quoted(uuid,uuid,date,integer[],boolean,numeric)','EXECUTE') THEN RAISE EXCEPTION 'Balance permission leak'; END IF;
+          END;
+          $test$;
+          SQL
