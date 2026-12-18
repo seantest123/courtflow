@@ -1092,3 +1092,7 @@ Events deferred; two published test events cancelled and their exact closure IDs
 
 ### 2026-12-19 — Batched launch release
 User approved batching remaining launch changes to conserve Vercel usage. Latest READY preview verified at 608fa818 (dpl_DmC52KnCMXt5gKtjtVUtmsDw4B8H); comparison before this documentation commit: 24 commits ahead, 13 changed files (7 staged SQL, 2 frontend, 4 docs). Do not trigger individual preview builds. Finish pricing and court activation, ensure Events safely disabled, reconcile legacy callers and live migrations, validate SQL in dependency order and build frontend, then request one coordinated preview deployment. Staged SQL is not automatically applied by Vercel. Production promotion requires explicit approval. Next: implement pricing editor/customer quote integration, then integrated verification. Track any automatic Git-triggered builds separately; no guarantee of suppression until Vercel settings verified.
+
+
+### 2026-12-19 — Pricing safety follow-up (staged only)
+Verified live legacy walk-in functions require administrator authorization and deny anonymous execution. Staged commits 7ebdab5 (early court lock), b8affd3 (snapshot integrity), 1a91b48 (rate validation), 8198550 (balance booking lock), f215ba6 (legacy/gap/overlap regression assertions). Tests not executed; no SQL activation or requested deployment. Next: reconcile legacy multi-slot allocation and callers, verify pending-payment compatibility, then complete date-based pricing and frontend integration. User requests batching related steps per round.
