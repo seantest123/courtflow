@@ -83,3 +83,7 @@ jobs:
           wait "$booking_pid"
           psql -v ON_ERROR_STOP=1 -c "SELECT public.berry_set_court_booking_enabled('00000000-0000-0000-0000-000000000001',true,false);"
           test "$(psql -At -c "SELECT booking_enabled FROM public.courts WHERE name='Court 1'")" = f
+          if psql -v ON_ERROR_STOP=1 -c "SELECT public.berry_validate_booking('00000000-0000-0000-0000-000000000001', (now() AT TIME ZONE 'Asia/Manila')::date+1, ARRAY[14], 'balance');" >/tmp/disabled-booking.log 2>&1; then
+            echo 'Booking accepted after deactivation'; exit 1
+          fi
+          grep -q 'Court unavailable' /tmp/disabled-booking.log
