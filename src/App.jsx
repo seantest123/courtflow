@@ -2923,7 +2923,7 @@ function effectiveEventRegistrationState(row,now=Date.now()){
 }
 function eventRpcMessage(error,fallback){
   const m=String(error?.message||"");
-  for(const known of ["Event full","Already registered","Invitation required","Registration closed","Registration unavailable","Agreement required","Payment hold unavailable","Insufficient balance","Hold unavailable","Receipt already submitted","Event already started","Registration not active","Response closed","Refund preference unavailable","Court unavailable","Court events must align with hourly slots","Existing court reservation","Active payment hold","Existing court closure","Event must be in the future","Draft event required"]){
+  for(const known of ["Event full","Already registered","Invitation required","Registration closed","Registration unavailable","Agreement required","Payment hold unavailable","Insufficient balance","Hold unavailable","Receipt already submitted","Event already started","Registration not active","Response closed","Refund preference unavailable","Court unavailable","Court events must align with hourly slots","Existing court reservation","Active payment hold","Existing court closure","Event must be in the future","Draft event required","Previous reschedule responses pending","Invalid new schedule","New event start is too soon","Reserved event closure missing","Published event required"]){
     if(m.includes(known))return known+".";
   }
   return fallback;
