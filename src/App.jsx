@@ -5,7 +5,7 @@ import {
   LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare, Paperclip, Bell, WalletCards, Activity, CircleDollarSign,
 } from "lucide-react";
 import { supabase, supabaseAdmin } from "./supabaseClient";
-import { configuredBasePrice, configuredSlotsPrice, configuredSlotRate, validDailySchedule, computeTotal, quoteLabel, validConfiguredRate, validConfiguredFee, MAX_RATE_CENTS } from "./pricing.mjs";
+import { configuredBasePrice, configuredDateSlotsPrice, configuredDateSlotRate, validDailySchedule, computeTotal, quoteLabel, validConfiguredRate, validConfiguredFee, MAX_RATE_CENTS } from "./pricing.mjs";
 import { selectionLocked, toggleDraftSlot } from "./booking-selection.mjs";
 
 // Brand + status colors now live as CSS custom properties in index.css
@@ -1152,7 +1152,7 @@ function CustomerApp() {
     }
     load();return()=>{active=false;};
   },[currentUserId,panelOpen,pricingRefresh]);
-  const basePrice = courtSettings.status ? configuredSlotsPrice(courtSettings.hourly_rate,courtSettings.daily_rate_periods,selected.map(s=>s.hour)) : NaN;
+  const basePrice = courtSettings.status ? configuredDateSlotsPrice(courtSettings.hourly_rate,courtSettings.daily_rate_periods,courtSettings.advanced_rate_rules,selectedDate,selected.map(s=>s.hour)) : NaN;
   const selectedMethod = payment==="balance"?{id:"balance",feePct:0,isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
   const lastCheckoutPrice=useRef(null);
@@ -1208,11 +1208,11 @@ function CustomerApp() {
   async function refreshCustomerCourt(){
     const request=++customerCourtRequest.current;
     try{
-      const {data,error}=await supabase.from("courts").select("id,hours_start,hours_end,status,hourly_rate,daily_rate_periods").eq("name","Court 1").single();
+      const {data,error}=await supabase.from("courts").select("id,hours_start,hours_end,status,hourly_rate,daily_rate_periods,advanced_rate_rules").eq("name","Court 1").single();
       if(request!==customerCourtRequest.current)return false;
       if(error||!data?.id||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start?.slice(0,5),data.hours_end?.slice(0,5))||!validConfiguredRate(data.hourly_rate))throw Error("Court unavailable");
       setCourtId(data.id);
-      setCourtSettings(previous=>previous.status===data.status&&previous.hours_start===data.hours_start&&previous.hours_end===data.hours_end&&previous.hourly_rate===Number(data.hourly_rate)&&JSON.stringify(previous.daily_rate_periods)===JSON.stringify(data.daily_rate_periods)?previous:{hours_start:data.hours_start,hours_end:data.hours_end,status:data.status,hourly_rate:Number(data.hourly_rate),daily_rate_periods:data.daily_rate_periods});
+      setCourtSettings(previous=>previous.status===data.status&&previous.hours_start===data.hours_start&&previous.hours_end===data.hours_end&&previous.hourly_rate===Number(data.hourly_rate)&&JSON.stringify(previous.daily_rate_periods)===JSON.stringify(data.daily_rate_periods)&&JSON.stringify(previous.advanced_rate_rules)===JSON.stringify(data.advanced_rate_rules)?previous:{hours_start:data.hours_start,hours_end:data.hours_end,status:data.status,hourly_rate:Number(data.hourly_rate),daily_rate_periods:data.daily_rate_periods,advanced_rate_rules:data.advanced_rate_rules});
       setCustomerCourtError(false);return true;
     }catch{if(request===customerCourtRequest.current){setCourtSettings(previous=>({...previous,status:null}));setCustomerCourtError(true);}return false;}
   }
@@ -2552,7 +2552,7 @@ function CustomerApp() {
                   {selected.map((s) => (
                     <div key={s.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, padding: "4px 0" }}>
                       <span>{s.label}</span>
-                      <span>{quoteLabel(courtSettings.status ? configuredSlotRate(courtSettings.hourly_rate,courtSettings.daily_rate_periods,s.hour) : NaN)}</span>
+                      <span>{quoteLabel(courtSettings.status ? configuredDateSlotRate(courtSettings.hourly_rate,courtSettings.daily_rate_periods,courtSettings.advanced_rate_rules,selectedDate,s.hour) : NaN)}</span>
                     </div>
                   ))}
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.muted, padding: "4px 0" }}>
@@ -4542,7 +4542,7 @@ function AdminView({ courtId, adminId }) {
   const walkReady=walkLoad==="ready"&&walkSnapshot?.courtId===courtId&&walkSnapshot?.date===walkInDate;
   const walkHours=walkReady?walkInChoices(walkSnapshot,courtId,walkInDate,todayStr(),walkClock):[];
   const walkDurations=walkInDurations(walkHours,walkInHour);
-  const walkRate=walkReady?configuredSlotsPrice(walkSnapshot.court.hourly_rate,walkSnapshot.court.daily_rate_periods,Array.from({length:walkInDuration},(_,i)=>walkInHour+i)):NaN;
+  const walkRate=walkReady?configuredDateSlotsPrice(walkSnapshot.court.hourly_rate,walkSnapshot.court.daily_rate_periods,walkSnapshot.court.advanced_rate_rules,walkInDate,Array.from({length:walkInDuration},(_,i)=>walkInHour+i)):NaN;
   const walkMaxDate=walkReady?addMonths(todayStr(),walkSnapshot.months):undefined;
   const walkCanSave=walkReady&&!walkInSaving&&!walkUncertain&&walkCashReceived&&!!walkInName.trim()&&Number.isFinite(walkRate)&&walkRate>0&&walkDurations.includes(walkInDuration);
   function openWalkIn(date=todayStr()){
@@ -4558,7 +4558,7 @@ function AdminView({ courtId, adminId }) {
       if(running||walkInLock.current)return;running=true;
       try{
         const [ct,slots,closures,settings]=await Promise.all([
-          supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,daily_rate_periods").eq("id",courtId).single(),
+          supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,daily_rate_periods,advanced_rate_rules").eq("id",courtId).single(),
           supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:walkInDate}),
           supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${courtId},court_id.is.null`),
           supabaseAdmin.from("berry_booking_settings").select("advance_booking_months").eq("id",1).single()
