@@ -453,3 +453,7 @@ Use a dedicated \`berry-send-event-notifications\` worker for event lifecycle ma
 
 ### 2026-12-18 — E7 profile pass design approval
 Customer navigation correction preview READY; operator confirmed Events visible and free registration successful. Approved future UI: softly glowing pill beside profile name, exact text `Valid Pass - {Event Name}`, no icon/date/time/additional wording; confirmed registrations only, disappears at event end or withdrawal. Events account tab to retain event history only in final design. Defer UI implementation until design phase; current E7 next action verify existing Valid Pass under My Account > Events, then withdrawal and email verification. No application changes for this decision.
+
+
+### 2026-12-18 — E7 notification scope correction
+Operator reported no registration/withdrawal emails. Read-only inspection confirmed empty event notification queue, active cron, and registration/withdrawal RPCs do not enqueue notifications; existing kind constraint supports facility cancellation, reschedule and refund only. Operator explicitly directed no registration or withdrawal emails, instead use existing customer notification bell/account notifications. Preserve existing critical notification behavior. Next inspect bell integration and implement profile-only registration/withdrawal notifications, verify ownership and deduplication, then resume E7. Actual critical email delivery remains unverified. No application or database changes yet.
