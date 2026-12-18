@@ -49,6 +49,7 @@ begin
  v_amount:=public.berry_validate_booking(p_court,p_date,p_hours,'balance');
  select * into v_channel from public.berry_payment_channels where id=p_channel and enabled for share;
  if not found then raise exception 'Payment method unavailable'; end if;
+ IF v_channel.fee_type IS NULL OR v_channel.fee_type NOT IN ('none','fixed','percentage') OR v_channel.fee_value IS NULL OR v_channel.fee_value::text IN ('NaN','Infinity','-Infinity') OR v_channel.fee_value<0 OR v_channel.fee_value<>round(v_channel.fee_value,2) OR (v_channel.fee_type='none' AND v_channel.fee_value<>0) OR (v_channel.fee_type='fixed' AND v_channel.fee_value>900) OR (v_channel.fee_type='percentage' AND v_channel.fee_value>100) THEN RAISE EXCEPTION 'Invalid configured processing fee'; END IF;
  v_fee:=case v_channel.fee_type when 'fixed' then v_channel.fee_value when 'percentage' then round(v_amount*v_channel.fee_value/100,2) else 0 end;
  if p_expected is null or p_expected<>v_amount+v_fee then raise exception 'Payment price changed'; end if;
  update public.berry_reservation_holds set state='released' where court_id=p_court and slot_date=p_date and state='held' and intent_id is null and expires_at<=clock_timestamp();
@@ -71,6 +72,7 @@ begin
  perform 1 from public.users where id=p_user for update; if not found then raise exception 'Customer required'; end if; PERFORM public.berry_assert_customer_booking(p_user,false);
  perform pg_advisory_xact_lock(hashtextextended(p_court::text||':'||p_date::text,0)); v_amount:=public.berry_validate_booking(p_court,p_date,p_hours,'balance',p_admin_view);
  select * into v_channel from public.berry_payment_channels where id=p_channel and enabled for share; if not found then raise exception 'Payment method unavailable'; end if;
+ IF v_channel.fee_type IS NULL OR v_channel.fee_type NOT IN ('none','fixed','percentage') OR v_channel.fee_value IS NULL OR v_channel.fee_value::text IN ('NaN','Infinity','-Infinity') OR v_channel.fee_value<0 OR v_channel.fee_value<>round(v_channel.fee_value,2) OR (v_channel.fee_type='none' AND v_channel.fee_value<>0) OR (v_channel.fee_type='fixed' AND v_channel.fee_value>900) OR (v_channel.fee_type='percentage' AND v_channel.fee_value>100) THEN RAISE EXCEPTION 'Invalid configured processing fee'; END IF;
  v_fee:=case v_channel.fee_type when 'fixed' then v_channel.fee_value when 'percentage' then round(v_amount*v_channel.fee_value/100,2) else 0 end; if p_expected is null or p_expected<>v_amount+v_fee then raise exception 'Payment price changed'; end if;
  update public.berry_reservation_holds set state='released' where court_id=p_court and slot_date=p_date and state='held' and intent_id is null and expires_at<=clock_timestamp();
  if exists(select 1 from public.berry_reservation_holds where user_id=p_user and (state='payment_pending' or (state='held' and (intent_id is not null or expires_at>clock_timestamp())))) then raise exception 'Existing active reservation hold'; end if;
@@ -95,6 +97,7 @@ begin
  v_amount:=public.berry_validate_booking(p_court,p_date,p_hours,'balance');
  select * into v_channel from public.berry_payment_channels where id=p_channel and enabled for share;
  if not found then raise exception 'Payment method unavailable'; end if;
+ IF v_channel.fee_type IS NULL OR v_channel.fee_type NOT IN ('none','fixed','percentage') OR v_channel.fee_value IS NULL OR v_channel.fee_value::text IN ('NaN','Infinity','-Infinity') OR v_channel.fee_value<0 OR v_channel.fee_value<>round(v_channel.fee_value,2) OR (v_channel.fee_type='none' AND v_channel.fee_value<>0) OR (v_channel.fee_type='fixed' AND v_channel.fee_value>900) OR (v_channel.fee_type='percentage' AND v_channel.fee_value>100) THEN RAISE EXCEPTION 'Invalid configured processing fee'; END IF;
  v_fee:=case v_channel.fee_type when 'fixed' then v_channel.fee_value when 'percentage' then round(v_amount*v_channel.fee_value/100,2) else 0 end;
  update public.berry_reservation_holds set state='released' where court_id=p_court and slot_date=p_date and state='held' and intent_id is null and expires_at<=clock_timestamp();
  if exists(select 1 from public.berry_reservation_holds where user_id=p_user and (state='payment_pending' or (state='held' and (intent_id is not null or expires_at>clock_timestamp())))) then raise exception 'Existing active reservation hold'; end if;
