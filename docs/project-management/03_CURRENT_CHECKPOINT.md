@@ -1038,3 +1038,7 @@ User agreed standard fee editable only before any registration/hold, permanently
 
 ### 2026-12-18 — E7 court reservation publication fix
 Draft test only Dec 21 08–10 failed because Court 1 maintenance_booking was excluded by berry_publish_event. Approved migration e7_publish_event_booking_maintenance applied successfully; allows active and maintenance_booking only, preserves all other checks. Archived SQL commit 70f2b202; frontend known publication errors allowlisted commit 93184ab2. Browser retry on existing preview pending; frontend build/deployment pending. No production frontend promotion; shared database RPC changed. Next verify publication and closure then resume admin participant acceptance.
+
+
+### 2026-12-18 — Court reservation acceptance and event type simplification
+Operator calendar screenshot shows both 08–09 and 09–10 blocked. Database confirms test only published and linked closure Dec 21 08–10. User requested only Open Play, Tournament, Exclusive Event types and calendar label by type rather than title. Preserve event title in event details/admin; inspect existing type constraints and migration mapping before implementation. Pending implementation, frontend error deployment, remaining E7 tests.
