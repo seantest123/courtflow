@@ -3664,7 +3664,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
             </div>
 
             {!rescheduleReady&&<p role="status">{moveAvailability.key===moveKey&&moveAvailability.status==="error"?"Unable to confirm availability. Retrying…":"Checking available times…"}</p>}
-            {daySlots.map((slot) => {
+            {(rescheduleReady?generateSlots(openingHour(moveAvailability.court.hours_start),Number(moveAvailability.court.hours_end.slice(0,2))):[]).map((slot) => {
               const disabled = actionBusy||actionUncertain||bookingActionsDisabled||bookingHistoryState!=="ready"||!bookingCanChange(bookings.find(b=>b.id===rescheduleId),clock)||!targetAvailable(slot.hour,clock);
               return (
                 <button type="button"
@@ -4843,7 +4843,7 @@ function AdminView({ courtId, adminId }) {
       </nav>
 
       <main className="berry-admin-main">
-        {["dashboard","bookings"].includes(adminTab)&&operationalCourts.filter(c=>c.booking_enabled===true).length>1&&<label className="cf-label">Operational court <select className="cf-input" value={operationalCourtId} disabled={walkInOpen||walkInSaving||walkUncertain||newClosureOpen||closureBusy||cancelBookingBusy} onChange={e=>{const id=e.target.value;if(walkInLock.current||closureLock.current||cancelBookingLock.current||walkInOpen||newClosureOpen||walkUncertain||!operationalCourts.some(c=>c.id===id&&c.booking_enabled===true))return;++closureRequest.current;setClosureState("loading");setClosures([]);setOperationalCourtId(id);setWalkSnapshot(null);setWalkCashReceived(false);setBookingRefresh(v=>v+1);}}>{operationalCourts.filter(c=>c.booking_enabled===true||c.id===operationalCourtId).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+        {(["dashboard","bookings"].includes(adminTab)||(adminTab==="settings"&&settingsPage==="closures"))&&operationalCourts.filter(c=>c.booking_enabled===true).length>1&&<label className="cf-label">Operational court <select className="cf-input" value={operationalCourtId} disabled={walkInOpen||walkInSaving||walkUncertain||newClosureOpen||closureBusy||cancelBookingBusy} onChange={e=>{const id=e.target.value;if(walkInLock.current||closureLock.current||cancelBookingLock.current||walkInOpen||newClosureOpen||walkUncertain||!operationalCourts.some(c=>c.id===id&&c.booking_enabled===true))return;++closureRequest.current;setClosureState("loading");setClosures([]);setOperationalCourtId(id);setWalkSnapshot(null);setWalkCashReceived(false);setBookingRefresh(v=>v+1);}}>{operationalCourts.filter(c=>c.booking_enabled===true||c.id===operationalCourtId).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
 
         {!walkInOpen&&walkNotice&&<p role="status">{walkNotice}</p>}
 {walkInOpen ? (
