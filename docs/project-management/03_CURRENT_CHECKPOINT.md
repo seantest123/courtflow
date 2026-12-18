@@ -1062,3 +1062,7 @@ User requested event counts and earnings in Revenue & Reports, event summaries i
 
 ### 2026-12-18 — E7 reschedule maintenance fix
 Reschedule RPC excluded maintenance_booking, same issue as publication. Applied e7_reschedule_event_booking_maintenance successfully, archived SQL 9a0a42bc. Existing conflict and pending-response guards preserved. Added known reschedule errors to frontend allowlist; frontend build/deployment pending. Retry existing preview and verify moved closure and responses. Shared database changed; no production frontend promotion.
+
+
+### 2026-12-18 — E7 reschedule acceptance
+Operator confirmed reschedule. DB verifies test only moved Dec 21 08–10 to Dec 22 08–10, linked closure moved, two pending participant responses and two notifications. Manual guest response workflow and customer accept/decline plus email delivery still pending. Next use customer-registered event for response testing.
