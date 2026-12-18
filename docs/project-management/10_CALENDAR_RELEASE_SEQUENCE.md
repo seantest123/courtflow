@@ -21,3 +21,6 @@ Deploy compatible checkout Edge Functions and frontend preview together with com
 
 ## Evidence and limitations
 CI #34 passed existing suite. Manual checkout/review tests use a simplified isolated fixture; balance/walk-in SQL and real-schema integration still need verification. Live payment RPC permissions verified service-only. No live mutations performed.
+
+## Launch configuration gate
+After schema and checkout compatibility are verified, apply calendar-pricing-release-settings.sql to initialize the approved Court 1 daily rates and unlock rate editing on all five courts. This requires unchanged maintenance_booking status, 05:00–23:00 hours, no prior daily/advanced configuration and four disabled expansion courts. Abort on mismatch; never overwrite a changed schedule. CI #38 pending. The frontend activation switch remains intentionally disabled until final compatible release. No live execution authorized by this document.
