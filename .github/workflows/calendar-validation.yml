@@ -171,3 +171,30 @@ jobs:
           END;
           $test$;
           SQL
+
+      - name: Atomic release package on fresh isolated schema
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE release_fixture"
+          export PGDATABASE=release_fixture
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA auth;
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS 'SELECT NULL::uuid';
+          CREATE FUNCTION public.is_admin(uuid) RETURNS boolean LANGUAGE sql AS 'SELECT false';
+          CREATE FUNCTION public.berry_assert_customer_booking(uuid,boolean) RETURNS void LANGUAGE plpgsql AS 'BEGIN RETURN; END';
+          CREATE TABLE public.courts(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,name text,status text,hours_start time,hours_end time,hourly_rate numeric,rate_editing_enabled boolean DEFAULT true);
+          INSERT INTO public.courts(name,status,hours_start,hours_end,hourly_rate) VALUES('Court 1','maintenance_booking','05:00','23:00',300);
+          CREATE TABLE public.berry_booking_settings(id integer,advance_booking_months integer,mode text,manual_payment_minutes integer);
+          CREATE TABLE public.closures(court_id uuid,type text,day_of_week text,start_date date,end_date date,start_time time,end_time time);
+          CREATE TABLE public.users(id uuid PRIMARY KEY,balance numeric DEFAULT 0);
+          CREATE TABLE public.bookings(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,user_id uuid,total_amount numeric,payment_method text,payment_status text,guest_name text,guest_phone text);
+          CREATE TABLE public.booking_slots(court_id uuid,slot_date date,status text,start_time time,end_time time,booking_id uuid,price numeric);
+          CREATE TABLE public.balance_transactions(user_id uuid,amount numeric,type text,description text);
+          CREATE TABLE public.berry_payment_channels(id uuid PRIMARY KEY,enabled boolean,fee_type text,fee_value numeric,label text,kind text,account_name text,account_number text,instructions text,qr_path text);
+          CREATE TABLE public.berry_reservation_holds(user_id uuid,court_id uuid,slot_date date,start_time time,expires_at timestamptz,group_id uuid,state text DEFAULT 'held',intent_id uuid);
+          CREATE TABLE public.berry_manual_payments(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,user_id uuid,court_id uuid,slot_date date,hours integer[],hold_group_id uuid,channel_id uuid,payment_details jsonb,amount numeric,processing_fee numeric,rental_amount numeric GENERATED ALWAYS AS (amount-processing_fee) STORED,payment_deadline timestamptz,status text DEFAULT 'awaiting_payment',booking_id uuid,reviewed_by uuid,reviewed_at timestamptz,rejection_reason text,receipt_path text,transaction_reference text,submitted_at timestamptz);
+          SQL
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-coordinated-release.sql
+          test "$(psql -At -c "SELECT count(*) FROM public.courts WHERE NOT booking_enabled")" = 4
+          test "$(psql -At -c "SELECT count(*) FROM public.courts WHERE name='Court 1' AND booking_enabled AND status='maintenance_booking' AND hourly_rate=300")" = 1
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-pricing-release-settings.sql
+          test "$(psql -At -c "SELECT public.berry_daily_rate(daily_rate_periods,hourly_rate,14)+public.berry_daily_rate(daily_rate_periods,hourly_rate,15) FROM public.courts WHERE name='Court 1'")" = 450
