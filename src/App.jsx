@@ -4505,20 +4505,22 @@ function AdminView({ courtId, adminId }) {
   const [activationBusy,setActivationBusy]=useState(false),[activationNotice,setActivationNotice]=useState("");
   const activationLock=useRef(false);
   async function changeCourtActivation(row,enabled){
-    if(activationLock.current||!row||typeof row.booking_enabled!=="boolean"||row.booking_enabled===enabled||rateSaving||savingCourt)return;
+    if(activationLock.current||courtWriteLock.current||walkInLock.current||closureLock.current||walkInOpen||walkUncertain||newClosureOpen||!row||typeof row.booking_enabled!=="boolean"||row.booking_enabled===enabled||rateSaving||savingCourt)return;
     activationLock.current=true;setActivationBusy(true);setActivationNotice("");
+    let confirmed=false;
     try{
       const {data,error}=await supabaseAdmin.rpc("berry_set_court_booking_enabled",{p_court:row.id,p_expected:row.booking_enabled,p_enabled:enabled});
-      if(error||data!==enabled)throw Error("Unconfirmed activation");
-      setActivationNotice("Court availability updated.");
-    }catch{setActivationNotice("Change not confirmed. Review current availability before retrying.");}
+      confirmed=!error&&data===enabled;
+    }catch{}
     finally{
       try{
         const {data,error}=await supabaseAdmin.from("courts").select("id,name,booking_enabled").order("name");
         if(error||!Array.isArray(data))throw Error("Unavailable");
         setConfigCourts(data);setOperationalCourts(data);setConfigListError(false);
-        if(!data.some(c=>c.id===configCourtId&&c.booking_enabled))setConfigCourtId(null);
-      }catch{setConfigListError(true);setConfigCourts([]);}
+        setConfigCourtId(current=>data.some(c=>c.id===current&&c.booking_enabled)?current:null);
+        setActivationNotice(confirmed&&data.some(c=>c.id===row.id&&c.booking_enabled===enabled)?"Court availability updated.":"Change not confirmed. Review current availability before retrying.");
+      }catch{setConfigListError(true);setConfigCourts([]);setActivationNotice("Availability readback failed. Refresh settings before retrying.");}
+      setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);
       activationLock.current=false;setActivationBusy(false);
     }
   }
