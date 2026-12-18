@@ -111,3 +111,7 @@ end; $function$;
 
 REVOKE ALL ON FUNCTION public.berry_start_manual_payment(uuid,uuid,date,integer[],uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.berry_start_manual_payment(uuid,uuid,date,integer[],uuid) TO service_role;
+
+-- Explicit service-only boundary for caller-supplied user/admin identities.
+REVOKE ALL ON FUNCTION public.berry_review_manual_payment(uuid,uuid,boolean,numeric,text), public.berry_start_manual_payment_quoted(uuid,uuid,date,integer[],uuid,numeric), public.berry_start_manual_payment_quoted(uuid,uuid,date,integer[],uuid,numeric,boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.berry_review_manual_payment(uuid,uuid,boolean,numeric,text), public.berry_start_manual_payment_quoted(uuid,uuid,date,integer[],uuid,numeric), public.berry_start_manual_payment_quoted(uuid,uuid,date,integer[],uuid,numeric,boolean) TO service_role;
