@@ -1058,3 +1058,7 @@ Operator confirms complimentary settlement, notes reason not displayed. DB confi
 
 ### 2026-12-18 — Cross-module integration request
 User requested event counts and earnings in Revenue & Reports, event summaries in Overview, event payment verification in Payments, event visibility in admin Bookings, and independent paddle rental without court booking. Recommended event integration after core E7 acceptance and before turnover subject to roadmap approval; distinguish court-blocking events from customer bookings, use shared verification operations, separate cash receipts from credit consumption and avoid double-counting, preserve event privacy. Standalone paddle rental transactions/inventory remain deferred, with optional links to bookings/events. No implementation authorized by this record. Continue E7 reschedule acceptance next, then cancellation/refund and outstanding checks.
+
+
+### 2026-12-18 — E7 reschedule maintenance fix
+Reschedule RPC excluded maintenance_booking, same issue as publication. Applied e7_reschedule_event_booking_maintenance successfully, archived SQL 9a0a42bc. Existing conflict and pending-response guards preserved. Added known reschedule errors to frontend allowlist; frontend build/deployment pending. Retry existing preview and verify moved closure and responses. Shared database changed; no production frontend promotion.
