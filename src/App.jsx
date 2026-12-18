@@ -1252,7 +1252,7 @@ function CustomerApp() {
     try{
     const { data, error, count } = await supabase
       .from("booking_slots")
-      .select("id, slot_date, start_time, end_time, price, status, bookings!inner(user_id,payment_status)",{count:"exact"})
+      .select("id, court_id, courts(name), slot_date, start_time, end_time, price, status, bookings!inner(user_id,payment_status)",{count:"exact"})
       .eq("bookings.user_id", currentUserId)
       .neq("bookings.payment_status","test_void")
       .in("status", ["booked", "cancelled", "converted"])
@@ -1269,6 +1269,8 @@ function CustomerApp() {
       const hoursUntil = (start - now) / (1000 * 60 * 60);
       return {
         id: row.id,
+        courtId: row.court_id,
+        courtName: row.courts?.name||"Court unavailable",
         status: row.status,
         paymentStatus: row.bookings?.payment_status,
         startAt: start.getTime(),
@@ -3384,7 +3386,8 @@ function NotificationPreferences({userId,emailVerified=false,onVerify}) {
 function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, bookingHistoryState, maxBookingDate, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, balanceReady, balanceUncertain, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false, onResumeEvent }) {
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
   const [moveAvailability,setMoveAvailability]=useState({key:"",status:"loading",hours:[],closure:null});
-  const moveKey=JSON.stringify([rescheduleId,rescheduleDate,courtId,userId]);
+  const moveCourtId=bookings.find(b=>b.id===rescheduleId)?.courtId;
+  const moveKey=JSON.stringify([rescheduleId,rescheduleDate,moveCourtId,userId]);
   const rescheduleReady=moveAvailability.key===moveKey&&moveAvailability.status==="ready";
   const [clock,setClock]=useState(Date.now());
   const [actionBusy,setActionBusy]=useState(false);
@@ -3507,31 +3510,33 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
     setRescheduleId(booking.id);
   }
   useEffect(()=>{
-    if(!rescheduleId||!courtId||!userId)return;
+    if(!rescheduleId||!moveCourtId||!userId)return;
     let active=true,running=false;
     async function refresh(){
       if(running)return;running=true;
       try{
-        const [slots,closures]=await Promise.all([
-          supabase.rpc("berry_calendar_availability",{p_court:courtId,p_date:rescheduleDate}),
+        const [slots,closures,ct]=await Promise.all([
+          supabase.rpc("berry_calendar_availability",{p_court:moveCourtId,p_date:rescheduleDate}),
+
           supabase.from("closures").select("court_id,type,start_date,end_date,day_of_week,start_time,end_time,reason")
-            .or(`type.eq.recurring_weekly,and(start_date.lte.${rescheduleDate},end_date.gte.${rescheduleDate}),and(start_date.eq.${rescheduleDate},end_date.is.null)`)
+            .or(`type.eq.recurring_weekly,and(start_date.lte.${rescheduleDate},end_date.gte.${rescheduleDate}),and(start_date.eq.${rescheduleDate},end_date.is.null)`),
+          supabase.from("courts").select("hours_start,hours_end,booking_enabled").eq("id",moveCourtId).single()
         ]);
-        if(slots.error||closures.error||!Array.isArray(slots.data)||!Array.isArray(closures.data))throw Error("Availability unavailable");
+        if(ct.error||ct.data?.booking_enabled!==true||!validCourtHours(ct.data.hours_start?.slice(0,5),ct.data.hours_end?.slice(0,5))||slots.error||closures.error||!Array.isArray(slots.data)||!Array.isArray(closures.data))throw Error("Availability unavailable");
         if(slots.data.some(r=>!r||typeof r.start_time!=="string"||!/^(0[0-9]|1[0-9]|2[0-2]):00(?::00)?$/.test(r.start_time)||typeof r.is_mine!=="boolean"))throw Error("Invalid availability response");
         const hours=slots.data.map(r=>Number(r.start_time.slice(0,2)));
         if(new Set(hours).size!==hours.length)throw Error("Duplicate availability row");
-        if(active)setMoveAvailability({key:moveKey,status:"ready",hours,closure:calendarClosure(closures.data,courtId,rescheduleDate)});
+        if(active)setMoveAvailability({key:moveKey,status:"ready",hours,court:ct.data,closure:calendarClosure(closures.data,moveCourtId,rescheduleDate)});
       }catch{if(active)setMoveAvailability({key:moveKey,status:"error",hours:[],closure:null});}
       finally{running=false;}
     }
     refresh();const timer=setInterval(refresh,10000);
     return()=>{active=false;clearInterval(timer);};
-  },[rescheduleId,rescheduleDate,courtId,userId]);
+  },[rescheduleId,rescheduleDate,moveCourtId,userId]);
 
   function targetAvailable(hour,now=Date.now()){
     return rescheduleReady&&!!maxBookingDate&&rescheduleDate>=todayStr()&&rescheduleDate<=maxBookingDate&&
-      daySlots.some(s=>s.hour===hour)&&slotIsFuture(rescheduleDate,hour,now)&&
+      hour>=openingHour(moveAvailability.court.hours_start)&&hour<Number(moveAvailability.court.hours_end.slice(0,2))&&slotIsFuture(rescheduleDate,hour,now)&&
       !moveAvailability.hours.includes(hour)&&!moveAvailability.closure?.fullDay&&!moveAvailability.closure?.partialHours?.has(hour);
   }
   function actionAllowed(booking){
@@ -3630,8 +3635,8 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
         {actionNotice&&<p role="status">{actionNotice}</p>}
         {myTab!=="pending"&&bookingHistoryState!=="ready"&&<p role="status">{bookingHistoryState==="error"?"Unable to refresh bookings. Retrying automatically.":"Loading booking history…"}</p>}
         {myTab==="pending"&&<><ActiveReservations key={userId+":"+recoveryVersion} showEmpty autoOpen={autoOpenManual} onAvailabilityChanged={()=>{loadAvailability(selectedDate);loadMyBookings();}}/><ManualPaymentHistory/></>}
-        {myTab==="upcoming"&&bookingHistoryState==="ready"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:<div className="berry-bookings-scroll">{upcomingBookings.map(b=>{const locked=!bookingCanChange(b,clock);return <div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price} · {b.paymentStatus==="paid"?"Paid":"Payment not confirmed"}</small></div>{!locked&&!bookingActionsDisabled&&bookingHistoryState==="ready"&&<div><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>beginReschedule(b)}>Reschedule</button><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>})}</div>)}
-        {bookingHistoryState==="ready"&&(myTab==="past"||myTab==="cancelled")&&(()=>{const history=myTab==="past"?pastBookings:cancelledBookings;return history.length===0?<p className="berry-empty-small">No {myTab} bookings yet.</p>:<div className="berry-bookings-scroll">{history.map(b=><div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>Court 1 · ₱{b.price}</small></div><span className={"berry-booking-status "+(b.status==="converted"?"converted":b.status==="cancelled"?"cancelled":"completed")}>{b.status==="converted"?"Converted to balance":b.status==="cancelled"?"Cancelled":"Completed"}</span></div>)}</div>})()}
+        {myTab==="upcoming"&&bookingHistoryState==="ready"&&(upcomingBookings.length===0?<p className="berry-empty-small">No upcoming bookings.</p>:<div className="berry-bookings-scroll">{upcomingBookings.map(b=>{const locked=!bookingCanChange(b,clock);return <div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>{b.courtName} · ₱{b.price} · {b.paymentStatus==="paid"?"Paid":"Payment not confirmed"}</small></div>{!locked&&!bookingActionsDisabled&&bookingHistoryState==="ready"&&<div><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>beginReschedule(b)}>Reschedule</button><button className="cf-btn" disabled={actionBusy||actionUncertain} onClick={()=>convertToBalance(b)}>Convert to balance</button></div>}</div>})}</div>)}
+        {bookingHistoryState==="ready"&&(myTab==="past"||myTab==="cancelled")&&(()=>{const history=myTab==="past"?pastBookings:cancelledBookings;return history.length===0?<p className="berry-empty-small">No {myTab} bookings yet.</p>:<div className="berry-bookings-scroll">{history.map(b=><div key={b.id} className="berry-account-booking"><div className="berry-booking-date-icon"><Calendar size={18}/></div><div className="berry-booking-main"><strong>{b.dateLabel}</strong><span><Clock size={13}/>{b.timeLabel}</span><small>{b.courtName} · ₱{b.price}</small></div><span className={"berry-booking-status "+(b.status==="converted"?"converted":b.status==="cancelled"?"cancelled":"completed")}>{b.status==="converted"?"Converted to balance":b.status==="cancelled"?"Cancelled":"Completed"}</span></div>)}</div>})()}
         <p className="berry-account-policy">Rescheduling or converting to account balance is available up to 12 hours before your booking.</p>
       </section>}
 
