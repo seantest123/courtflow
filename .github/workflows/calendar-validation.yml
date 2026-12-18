@@ -101,7 +101,7 @@ jobs:
           CREATE TABLE public.bookings(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,user_id uuid,total_amount numeric,payment_method text,payment_status text);
           ALTER TABLE public.booking_slots ADD COLUMN booking_id uuid, ADD COLUMN price numeric;
           DROP TABLE public.berry_manual_payments;
-          CREATE TABLE public.berry_manual_payments(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,user_id uuid,court_id uuid,slot_date date,hours integer[],hold_group_id uuid,channel_id uuid,payment_details jsonb,amount numeric,processing_fee numeric,rental_amount numeric GENERATED ALWAYS AS (amount-processing_fee) STORED,payment_deadline timestamptz,status text DEFAULT 'pending',booking_id uuid,reviewed_by uuid,reviewed_at timestamptz,rejection_reason text);
+          CREATE TABLE public.berry_manual_payments(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,user_id uuid,court_id uuid,slot_date date,hours integer[],hold_group_id uuid,channel_id uuid,payment_details jsonb,amount numeric,processing_fee numeric,rental_amount numeric GENERATED ALWAYS AS (amount-processing_fee) STORED,payment_deadline timestamptz,status text DEFAULT 'awaiting_payment',booking_id uuid,reviewed_by uuid,reviewed_at timestamptz,rejection_reason text,receipt_path text,transaction_reference text,submitted_at timestamptz,CHECK (status NOT IN ('awaiting_verification','confirmed') OR (receipt_path IS NOT NULL AND transaction_reference IS NOT NULL AND submitted_at IS NOT NULL)),CHECK (status<>'confirmed' OR booking_id IS NOT NULL));
           SQL
           psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-pricing-snapshot.sql
           psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-manual-payment-snapshots.sql
@@ -121,7 +121,7 @@ jobs:
             END;
             p:=public.berry_start_manual_payment_quoted(u,c,d,ARRAY[14,15],ch,463.50);
             IF NOT EXISTS(SELECT 1 FROM public.berry_manual_payments WHERE id=p AND amount=463.50 AND processing_fee=13.50 AND slot_price_snapshot='{"14":200,"15":250}'::jsonb) THEN RAISE EXCEPTION 'Snapshot mismatch'; END IF;
-            UPDATE public.berry_manual_payments SET status='awaiting_verification' WHERE id=p;
+            UPDATE public.berry_manual_payments SET status='awaiting_verification',receipt_path='fixture-receipt.jpg',transaction_reference='1234',submitted_at=clock_timestamp() WHERE id=p;
             UPDATE public.berry_reservation_holds SET state='payment_pending' WHERE user_id=u;
             PERFORM public.berry_set_court_booking_enabled(c,true,false);
             b:=public.berry_review_manual_payment(u,p,true,463.50,NULL);
