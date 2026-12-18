@@ -941,3 +941,7 @@ Operator screenshot confirms private event 'test only' visible with lock, concea
 
 ### 2026-12-18 — E7 unlisted acceptance
 Operator confirmed absent catalog without invitation and successful invited registration; database confirms Unlisted Test published/unlisted and confirmed registration. User asked about published fee editing; current UI only edits draft fee, manual participant standard/adjusted/waived available. Prospective-only fee editing suggested, not authorized or implemented. Next admin participant operations; negative RPC acceptance remains pending.
+
+
+### 2026-12-18 — E7 court reservation publication fix
+Draft test only Dec 21 08–10 failed because Court 1 maintenance_booking was excluded by berry_publish_event. Approved migration e7_publish_event_booking_maintenance applied successfully; allows active and maintenance_booking only, preserves all other checks. Archived SQL commit 70f2b202; frontend known publication errors allowlisted commit 93184ab2. Browser retry on existing preview pending; frontend build/deployment pending. No production frontend promotion; shared database RPC changed. Next verify publication and closure then resume admin participant acceptance.
