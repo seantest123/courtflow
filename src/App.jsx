@@ -1052,6 +1052,7 @@ function CustomerApp() {
   const [headerNotificationsOpen, setHeaderNotificationsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const pendingSection=useRef(null);
+  const [eventResume,setEventResume]=useState(null);
   const mobileMenuToggle=useRef(null);
   const [showTerms, setShowTerms] = useState(false);
   const [courtId, setCourtId] = useState(null);
@@ -2455,7 +2456,7 @@ function CustomerApp() {
           <PaddleRentalsPage embedded onBook={()=>scrollToSection("booking")} userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} onAccount={()=>goToView("account")} adminViewAuthorized={adminViewAuthorized} />
 
           <div className="berry-stack-anchor" data-scroll-anchor="events" aria-hidden="true"/>
-          <CustomerEventsPage userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} profile={profile} balanceReady={balanceReady} reloadProfile={reloadProfile}/>
+          <CustomerEventsPage userId={loggedIn?currentUserId:null} onLogin={()=>setShowLogin(true)} profile={profile} balanceReady={balanceReady} reloadProfile={reloadProfile} resumeRequest={eventResume} onResumeHandled={()=>setEventResume(null)}/>
 
           <div className="berry-stack-anchor" data-scroll-anchor="blog" aria-hidden="true"/>
           <section id="blog" className="cf-scroll-section" style={{ paddingLeft: 32, paddingRight: 32, paddingTop: 56, paddingBottom: 56 }}>
@@ -2500,6 +2501,7 @@ function CustomerApp() {
           adminViewAuthorized={adminViewAuthorized}
           adminViewToken={adminViewToken}
           autoOpenManual={autoOpenManual}
+          onResumeEvent={reg=>{setEventResume({registrationId:reg.registration_id,userId:currentUserId});scrollToSection("events");}}
         />
         </div>
       )}
@@ -2927,7 +2929,7 @@ function eventRpcMessage(error,fallback){
   return fallback;
 }
 
-function CustomerEventsPage({userId,onLogin,profile,balanceReady,reloadProfile}){
+function CustomerEventsPage({userId,onLogin,profile,balanceReady,reloadProfile,resumeRequest,onResumeHandled}){
   const [catalog,setCatalog]=useState([]),[registrations,setRegistrations]=useState([]),[invited,setInvited]=useState(null),[methods,setMethods]=useState([]);
   const [state,setState]=useState("loading"),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const [selected,setSelected]=useState(null),[agree,setAgree]=useState(false),[receipt,setReceipt]=useState(null),[busy,setBusy]=useState(false),[clock,setClock]=useState(Date.now());
@@ -2970,6 +2972,18 @@ function CustomerEventsPage({userId,onLogin,profile,balanceReady,reloadProfile})
   }
   useEffect(()=>{load();return()=>{++request.current;};},[userId,inviteToken]);
   useEffect(()=>{const id=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(id);},[]);
+
+  useEffect(()=>{
+    if(!resumeRequest||state!=="ready")return;
+    if(resumeRequest.userId===userId){
+      const reg=registrations.find(r=>r.registration_id===resumeRequest.registrationId);
+      if(reg&&effectiveEventRegistrationState(reg)==="held"){
+        const event=catalog.find(e=>e.id===reg.event_id)||{id:reg.event_id,title:reg.event_title,event_date:reg.event_date,start_time:reg.start_time,end_time:reg.end_time,registration_mode:reg.registration_mode,fee:reg.amount};
+        openEvent(event);
+      }else setNotice("This payment hold is no longer active. Check your registration status before paying.");
+    }
+    onResumeHandled?.();
+  },[resumeRequest,state,userId,registrations,catalog]);
 
   function latestRegistration(eventId){
     return registrations.find(r=>r.event_id===eventId)||null;
@@ -3087,7 +3101,7 @@ function CustomerEventsPage({userId,onLogin,profile,balanceReady,reloadProfile})
   </section>;
 }
 
-function EventAccountPanel({userId,reloadProfile}){
+function EventAccountPanel({userId,reloadProfile,onResumeEvent}){
   const [registrations,setRegistrations]=useState([]),[passes,setPasses]=useState([]),[refunds,setRefunds]=useState([]),[reschedules,setReschedules]=useState([]);
   const [state,setState]=useState("loading"),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[refundForms,setRefundForms]=useState({});
   const lock=useRef(false),request=useRef(0);
@@ -3147,7 +3161,7 @@ function EventAccountPanel({userId,reloadProfile}){
       <div style={card}><h3 style={{marginTop:0}}>Valid Passes</h3>{passes.length===0?<p className="berry-empty-small">No active event passes.</p>:passes.map(p=><div key={p.registration_id} style={{padding:"10px 0",borderTop:"1px solid "+COLORS.border}}><strong>Valid Pass — {p.title}</strong><small style={{display:"block",color:COLORS.muted,marginTop:4}}>{p.event_date} · {String(p.start_time).slice(0,5)}–{String(p.end_time).slice(0,5)} · valid until event end</small></div>)}</div>
       {reschedules.filter(r=>r.response===null).length>0&&<div style={card}><h3 style={{marginTop:0}}>Schedule changes requiring your response</h3>{reschedules.filter(r=>r.response===null).map(r=><div key={r.response_id} style={{padding:"12px 0",borderTop:"1px solid "+COLORS.border}}><strong>{r.event_title}</strong><p style={{fontSize:13}}>New schedule: {r.new_date} · {String(r.new_start).slice(0,5)}–{String(r.new_end).slice(0,5)}</p><small style={{color:COLORS.muted}}>Respond by {new Date(r.response_deadline).toLocaleString("en-PH",{timeZone:"Asia/Manila"})}</small><div style={{display:"flex",gap:8,marginTop:10}}><button className="cf-btn" disabled={busy} onClick={()=>answer(r.response_id,true)}>Accept</button><button className="cf-btn" disabled={busy} onClick={()=>answer(r.response_id,false)}>Decline</button></div></div>)}</div>}
       {refunds.length>0&&<div style={card}><h3 style={{marginTop:0}}>Event refunds</h3>{refunds.map(r=><div key={r.id} style={{padding:"12px 0",borderTop:"1px solid "+COLORS.border}}><strong>{r.event_title} · {eventMoney(r.amount)}</strong><p style={{fontSize:13,margin:"5px 0"}}>{r.status==="awaiting_preference"?"Choose how to receive the facility-initiated refund.":r.status==="reconcile_payment"?"Staff is reconciling the submitted GCash payment.":r.status==="manual_refund_pending"?"Manual refund is awaiting staff processing.":r.status==="credited"?"Credited to account balance.":r.status==="refunded"?"Manual refund completed.":"No refund due."}</p>{r.status==="awaiting_preference"&&<div style={{display:"grid",gap:8,maxWidth:520}}><button className="cf-btn" disabled={busy} onClick={()=>chooseRefund(r,"balance")}>Credit to account balance</button><input className="cf-input" value={refundForms[r.id]?.details||""} placeholder="GCash number or bank receiving details" maxLength={500} onChange={e=>setRefundForms(v=>({...v,[r.id]:{...v[r.id],details:e.target.value}}))}/><div style={{display:"flex",gap:8}}><button className="cf-btn" disabled={busy} onClick={()=>chooseRefund(r,"gcash")}>Refund to GCash</button><button className="cf-btn" disabled={busy} onClick={()=>chooseRefund(r,"bank")}>Refund to bank</button></div><small style={{color:COLORS.muted}}>If no choice is made by the deadline, the amount is automatically credited to account balance.</small></div>}</div>)}</div>}
-      <div style={card}><h3 style={{marginTop:0}}>Registration history</h3>{registrations.length===0?<p className="berry-empty-small">No event registrations yet.</p>:registrations.map(r=>{const state=effectiveEventRegistrationState(r);return <div key={r.registration_id} style={{padding:"12px 0",borderTop:"1px solid "+COLORS.border}}><strong>{r.event_title}</strong><p style={{fontSize:13,margin:"5px 0"}}>{r.event_date} · {String(r.start_time).slice(0,5)}–{String(r.end_time).slice(0,5)} · {eventStateLabel(state)}</p><small style={{color:COLORS.muted}}>{r.registration_mode==="paid"?eventMoney(r.amount):"Free"}{r.payment_method?" · "+r.payment_method:""}</small>{["held","pending_verification","confirmed"].includes(state)&&eventStartAt(r)>Date.now()&&<div style={{marginTop:8}}><button className="cf-btn" disabled={busy} onClick={()=>withdraw(r)}>Withdraw</button></div>}</div>})}</div>
+      <div style={card}><h3 style={{marginTop:0}}>Registration history</h3>{registrations.length===0?<p className="berry-empty-small">No event registrations yet.</p>:registrations.map(r=>{const state=effectiveEventRegistrationState(r);return <div key={r.registration_id} style={{padding:"12px 0",borderTop:"1px solid "+COLORS.border}}><strong>{r.event_title}</strong><p style={{fontSize:13,margin:"5px 0"}}>{r.event_date} · {String(r.start_time).slice(0,5)}–{String(r.end_time).slice(0,5)} · {eventStateLabel(state)}</p><small style={{color:COLORS.muted}}>{r.registration_mode==="paid"?eventMoney(r.amount):"Free"}{r.payment_method?" · "+r.payment_method:""}</small>{["held","pending_verification","confirmed"].includes(state)&&eventStartAt(r)>Date.now()&&<div style={{marginTop:8}}>{state==="held"&&<button className="cf-btn" disabled={busy} onClick={()=>onResumeEvent?.(r)}>Resume payment</button>}<button className="cf-btn" disabled={busy} onClick={()=>withdraw(r)}>Withdraw</button></div>}</div>})}</div>
       <a href="/#events" style={{color:COLORS.pine,fontWeight:600}}>Browse events</a>
     </div>
   </section>;
@@ -3334,7 +3348,7 @@ function NotificationPreferences({userId,emailVerified=false,onVerify}) {
  return <section className="berry-notification-compact"><div><h3>Email notifications</h3><p>{emailVerified?"Booking reminder · about 1 hour before":"Verify email to unlock reminders"}</p></div><label className="berry-notification-toggle"><input type="checkbox" checked={emailVerified&&enabled===true} disabled={!emailVerified||busy||enabled===null} onChange={e=>{setEnabled(e.target.checked);setNotice("");}}/><span>{enabled?"On":"Off"}</span></label>{!emailVerified&&<button className="cf-btn berry-verify-small" onClick={onVerify}>Verify</button>}{emailVerified&&enabled!==saved&&<button className="cf-btn" disabled={busy||enabled===null} onClick={save}>{busy?"Saving…":"Save"}</button>}{notice&&<small role="status">{notice}</small>}</section>;
 }
 
-function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, bookingHistoryState, maxBookingDate, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, balanceReady, balanceUncertain, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false }) {
+function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, bookingHistoryState, maxBookingDate, rescheduleId, setRescheduleId, loadMyBookings, loadAvailability, selectedDate, courtId, daySlots, profile, balanceReady, balanceUncertain, reloadProfile, userId, onLoginClick, bookingActionsDisabled, recoveryVersion, adminViewAuthorized, adminViewToken, autoOpenManual=false, onResumeEvent }) {
   const [rescheduleDate, setRescheduleDate] = useState(selectedDate);
   const [moveAvailability,setMoveAvailability]=useState({key:"",status:"loading",hours:[],closure:null});
   const moveKey=JSON.stringify([rescheduleId,rescheduleDate,courtId,userId]);
@@ -3588,7 +3602,7 @@ function AccountView({ restriction, loggedIn, myTab, setMyTab, bookings, booking
         <p className="berry-account-policy">Rescheduling or converting to account balance is available up to 12 hours before your booking.</p>
       </section>}
 
-      {accountSection==="events"&&<EventAccountPanel userId={userId} reloadProfile={reloadProfile}/>}
+      {accountSection==="events"&&<EventAccountPanel userId={userId} reloadProfile={reloadProfile} onResumeEvent={onResumeEvent}/>}
       {accountSection==="rentals"&&<section className="berry-account-detail"><div className="berry-section-title"><div><CircleDollarSign size={18}/><h2>Paddle rentals</h2></div></div><div className="berry-coming-feature"><strong>Rental history is coming next.</strong><p>The current system does not yet store customer paddle-rental records separately, so this page will stay empty rather than showing invented history.</p></div></section>}
 
       {accountSection==="wallet"&&<section className="berry-account-detail"><div className="berry-section-title"><div><WalletCards size={18}/><h2>Wallet</h2></div><strong className="berry-detail-balance">{walletBalanceLabel(profile.balance,balanceReady)}</strong></div><p style={{fontSize:13,color:COLORS.muted}}>Balance can be used for eligible reservations. Online top-ups are not available.</p>{restriction?.balance_frozen&&<p role="alert">Your balance is frozen and cannot be used for payment.</p>}{balanceUncertain&&<p role="alert">Reload and check your bookings before attempting another balance payment.</p>}{!balanceReady&&<p role="status">Balance unavailable. Refresh to check your current balance.</p>}<button className="cf-btn berry-add-funds" onClick={()=>{reloadProfile();loadBalanceHistory();}}>Refresh wallet</button><p style={{fontSize:12,color:COLORS.muted}}>Latest 100 transactions</p><div className="berry-history-scroll">{balanceHistoryState!=="ready"?<p role="status">{balanceHistoryState==="error"?"Transaction history unavailable. Retry using Refresh wallet.":"Loading transactions…"}</p>:balanceHistory.length===0?<p className="berry-empty-small">No balance activity yet.</p>:balanceHistory.map(t=><div className="berry-wallet-row" key={t.id}><div><strong>{t.description}</strong><small>{new Date(t.created_at).toLocaleDateString("en-PH",{month:"short",day:"numeric",year:"numeric"})}</small></div><span className={Number(t.amount)>0?"credit":"debit"}>{Number(t.amount)>0?"+":""}₱{Number(t.amount).toFixed(2)}</span></div>)}</div></section>}
