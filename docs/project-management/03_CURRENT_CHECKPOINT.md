@@ -1128,3 +1128,6 @@ Runs #23, #24, #26, #27 passed isolated CI. Configurable fee authority decision 
 
 ### Concurrency verification
 Run #29 (50370405877) passed isolated PostgreSQL booking validator shared row lock versus concurrent activation RPC update. Post-deactivation rejection assertion added in 9582b4a. This tests validator locking, not full payment transaction concurrency. Next: full manual checkout/review integration fixture and caller authorization audit. No live deployment.
+
+### Checkout integration batch
+Runs #30–33 passed. #32–33 execute staged manual checkout and review against an isolated simplified PostgreSQL fixture, including mixed rates, configurable percentage fee, stale quote rejection, duplicate confirmation and confirmation after deactivation. Fixture simulates receipt submission and admin authorization; real Edge Function and live schema integration remain unverified. Legacy create-payment live v26 already retired (410); repository aligned 0ad2af3. Live create-payment-v2 v22 source has unconditional pause. No deployment or live writes. Next batch: quoted balance RPC permissions, release dependency order and real-schema compatibility, then court configuration and synchronization.
