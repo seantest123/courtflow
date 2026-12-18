@@ -110,6 +110,7 @@ jobs:
           DO $test$
           DECLARE u uuid:=gen_random_uuid(); ch uuid:=gen_random_uuid(); c uuid:='00000000-0000-0000-0000-000000000001'; d date:=(now() AT TIME ZONE 'Asia/Manila')::date+1; p uuid; b jsonb;
           BEGIN
+            UPDATE public.courts SET daily_rate_periods='[{"start":5,"end":15,"rate":200},{"start":15,"end":23,"rate":250}]'::jsonb WHERE id=c;
             INSERT INTO public.users VALUES(u);
             INSERT INTO public.berry_payment_channels(id,enabled,fee_type,fee_value) VALUES(ch,true,'percentage',3);
             BEGIN
@@ -118,14 +119,14 @@ jobs:
             EXCEPTION WHEN OTHERS THEN
               IF SQLERRM <> 'Payment price changed' THEN RAISE; END IF;
             END;
-            p:=public.berry_start_manual_payment_quoted(u,c,d,ARRAY[14,15],ch,412);
-            IF NOT EXISTS(SELECT 1 FROM public.berry_manual_payments WHERE id=p AND amount=412 AND processing_fee=12 AND slot_price_snapshot='{"14":200,"15":200}'::jsonb) THEN RAISE EXCEPTION 'Snapshot mismatch'; END IF;
+            p:=public.berry_start_manual_payment_quoted(u,c,d,ARRAY[14,15],ch,463.50);
+            IF NOT EXISTS(SELECT 1 FROM public.berry_manual_payments WHERE id=p AND amount=463.50 AND processing_fee=13.50 AND slot_price_snapshot='{"14":200,"15":250}'::jsonb) THEN RAISE EXCEPTION 'Snapshot mismatch'; END IF;
             UPDATE public.berry_manual_payments SET status='awaiting_verification' WHERE id=p;
             UPDATE public.berry_reservation_holds SET state='payment_pending' WHERE user_id=u;
             PERFORM public.berry_set_court_booking_enabled(c,true,false);
-            b:=public.berry_review_manual_payment(u,p,true,412,NULL);
-            IF b IS DISTINCT FROM public.berry_review_manual_payment(u,p,true,412,NULL) THEN RAISE EXCEPTION 'Duplicate confirmation mismatch'; END IF;
-            IF (SELECT count(*) FROM public.booking_slots WHERE booking_id=(b->>'bookingId')::uuid AND price=200)<>2 THEN RAISE EXCEPTION 'Slot price mismatch'; END IF;
+            b:=public.berry_review_manual_payment(u,p,true,463.50,NULL);
+            IF b IS DISTINCT FROM public.berry_review_manual_payment(u,p,true,463.50,NULL) THEN RAISE EXCEPTION 'Duplicate confirmation mismatch'; END IF;
+            IF (SELECT count(*) FROM public.booking_slots WHERE booking_id=(b->>'bookingId')::uuid AND ((start_time='14:00' AND price=200) OR (start_time='15:00' AND price=250)))<>2 THEN RAISE EXCEPTION 'Slot price mismatch'; END IF;
             IF has_function_privilege('authenticated','public.berry_review_manual_payment(uuid,uuid,boolean,numeric,text)','EXECUTE') THEN RAISE EXCEPTION 'Review permission leak'; END IF;
           END;
           $test$;
