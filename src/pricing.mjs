@@ -30,3 +30,27 @@ export function validDailySchedule(periods,open,close){
  for(let h=open;h<close;h++)if(!Number.isFinite(configuredSlotRate(null,periods,h)))return false;
  return true;
 }
+
+export function validPricingDate(date){
+ if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
+ const d=new Date(date+"T00:00:00Z");
+ return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===date&&date.slice(0,4)!=="0000";
+}
+export function validAdvancedRates(rules,open=0,close=23){
+ if(!Array.isArray(rules)||rules.length>100||!Number.isInteger(open)||!Number.isInteger(close)||open<0||close>23||open>=close)return false;
+ if(rules.some(r=>!r||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<open||r.end>close||r.start>=r.end||!validConfiguredRate(r.rate)||!(r.kind==="weekly"?Array.isArray(r.days)&&r.days.length>0&&r.days.every(d=>Number.isInteger(d)&&d>=1&&d<=7):["date","future"].includes(r.kind)&&validPricingDate(r.date))))return false;
+ return !rules.some((r,i)=>rules.slice(0,i).some(s=>r.kind===s.kind&&r.start<s.end&&s.start<r.end&&(r.kind==="future"||r.kind==="date"&&r.date===s.date||r.kind==="weekly"&&r.days.some(d=>s.days.includes(d)))));
+}
+export function configuredDateSlotRate(rate,periods,rules,date,hour){
+ const base=configuredSlotRate(rate,periods,hour);
+ if(!Number.isFinite(base)||!validPricingDate(date)||!validAdvancedRates(rules))return NaN;
+ const day=new Date(date+"T00:00:00Z").getUTCDay()||7;
+ const priority={date:3,weekly:2,future:1};
+ const matches=rules.filter(r=>hour>=r.start&&hour<r.end&&(r.kind==="date"?date===r.date:r.kind==="weekly"?r.days.includes(day):date>=r.date)).sort((a,b)=>priority[b.kind]-priority[a.kind]);
+ return matches.length?Number(matches[0].rate):base;
+}
+export function configuredDateSlotsPrice(rate,periods,rules,date,hours){
+ if(!Array.isArray(hours)||hours.length>3||new Set(hours).size!==hours.length)return NaN;
+ const cents=hours.map(h=>priceCents(configuredDateSlotRate(rate,periods,rules,date,h)));
+ return cents.every(Number.isSafeInteger)?cents.reduce((a,b)=>a+b,0)/100:NaN;
+}
