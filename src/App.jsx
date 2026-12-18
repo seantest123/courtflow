@@ -3299,13 +3299,13 @@ function HomeView({ maxBookingDate, availabilityReady, availabilityFailed, selec
       <div className="berry-matrix-scroll" style={bookingRestricted?{filter:"grayscale(1)",opacity:0.55}:undefined} tabIndex={0} aria-label="Court availability timetable">
         <table className="berry-matrix">
           <colgroup><col className="berry-time-col"/>{COURTS.map(c => <col key={c.id} className="berry-court-col"/>)}</colgroup>
-          <thead><tr><th scope="col">Time</th>{COURTS.map(c => <th scope="col" key={c.id}>{c.name}<small>{c.active ? c.tag : "Coming soon"}</small></th>)}</tr></thead>
+          <thead><tr><th scope="col">Time</th>{COURTS.map(c => <th scope="col" key={c.id} className={!c.active?"berry-court-teaser":undefined}>{c.name}<small>{c.active ? c.tag : "Coming soon"}</small></th>)}</tr></thead>
           {Object.entries(bySection).map(([section, slots]) => <tbody key={section}>
             <tr className="berry-matrix-section"><th colSpan={COURTS.length+1}>{section}</th></tr>
             {slots.map(slot => {
               const status = cellStatus(slot);
               return <tr key={slot.id}><th scope="row">{slot.label}</th>
-                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={slotEditingLocked||bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + (dayClosure?.hourReasons?.[slot.hour]||STATUS[status].label)} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{dayClosure?.partialHours?.has(slot.hour)?(dayClosure.hourReasons?.[slot.hour]||"Closed"):STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
+                {COURTS.map(c => <td key={c.id} className={!c.active ? "berry-inactive berry-court-teaser" : ""}>{c.active ? <button type="button" className="berry-matrix-slot" data-status={status} disabled={slotEditingLocked||bookingRestricted||(status !== "available" && status !== "selected")} aria-pressed={status === "selected"} aria-label={c.name + " " + slot.label + " " + (dayClosure?.hourReasons?.[slot.hour]||STATUS[status].label)} onClick={() => toggleSlot(slot)}>{status === "selected" ? <Check size={13}/> : status === "available" ? <Plus size={13}/> : null}{dayClosure?.partialHours?.has(slot.hour)?(dayClosure.hourReasons?.[slot.hour]||"Closed"):STATUS[status].label}</button> : <span aria-label="Coming soon">—</span>}</td>)}
               </tr>;
             })}
           </tbody>)}
