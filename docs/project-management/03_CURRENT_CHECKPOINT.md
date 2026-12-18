@@ -986,3 +986,7 @@ Operator confirmed draft save and publish to Upcoming events for Free Event Test
 
 ### 2026-12-18 — E7 profile pass design approval
 Customer navigation correction preview READY; operator confirmed Events visible and free registration successful. Approved future UI: softly glowing pill beside profile name, exact text `Valid Pass - {Event Name}`, no icon/date/time/additional wording; confirmed registrations only, disappears at event end or withdrawal. Events account tab to retain event history only in final design. Defer UI implementation until design phase; current E7 next action verify existing Valid Pass under My Account > Events, then withdrawal and email verification. No application changes for this decision.
+
+
+### 2026-12-18 — E7 free event browser acceptance
+Operator confirmed existing Valid Pass appears after free registration, withdrawal status changes to Withdrawn and pass disappears. Email delivery unverified because test account email is not a real inbox. E7 remains open; next verify email delivery using an accessible inbox and remaining approved E7 cases. No application or production changes.
