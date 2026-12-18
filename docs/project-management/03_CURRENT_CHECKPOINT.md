@@ -1137,3 +1137,6 @@ Run #35 (50374471700) passed isolated mixed-rate balance debit, ledger, stale qu
 
 ### Launch configuration validation #38
 Run 50378036951, commit 2a0585e: attempt 3 successful per user-provided GitHub Actions summary; validate and sql-pricing both green. Earlier attempts failed frontend repository checkout connectivity, not application assertions. Nonblocking Node action runtime deprecation warning remains. Next: verify live schema and payment compatibility, then coordinated preview release and browser acceptance. No production changes or public reopening.
+
+## December 19 — consolidated calendar release gate
+CI #41 run 50382504284 passed both jobs including exact atomic package on fresh simplified PostgreSQL fixture. Package commit 09c3398; CI commit 369e02a. Read-only preflight zero pending payments, active holds, booked slots; Court 1 maintenance_booking, 05–23, PHP300. Actual proof submission, live authorization and browser synchronization remain unverified. Older readable backup retained; full restore deferred. Next obtain explicit shared live Supabase rollout approval, refresh preflight and verify compatibility/recovery definitions before schema/Edge changes; coordinate preview, keep expansion disabled and maintenance unchanged. No production frontend promotion or public reopening authorized.
