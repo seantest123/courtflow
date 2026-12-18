@@ -11,7 +11,7 @@ BEGIN
   IF jsonb_typeof(r->'start') IS DISTINCT FROM 'number' OR jsonb_typeof(r->'end') IS DISTINCT FROM 'number' OR jsonb_typeof(r->'rate') IS DISTINCT FROM 'number' THEN RAISE EXCEPTION 'Invalid special rate'; END IF;
   IF (r->>'start')::numeric<>trunc((r->>'start')::numeric) OR (r->>'end')::numeric<>trunc((r->>'end')::numeric) THEN RAISE EXCEPTION 'Invalid fractional hour'; END IF;
   lo:=(r->>'start')::integer; hi:=(r->>'end')::integer; rate:=(r->>'rate')::numeric;
-  IF lo<0 OR hi>23 OR lo>=hi OR rate<=0 OR rate<>round(rate,2) THEN RAISE EXCEPTION 'Invalid special rate'; END IF;
+  IF lo<0 OR hi>23 OR lo>=hi OR rate::text IN ('NaN','Infinity','-Infinity') OR rate<=0 OR rate>1666666666.66 OR rate<>round(rate,2) THEN RAISE EXCEPTION 'Invalid special rate'; END IF;
   kind:=r->>'kind';
   CASE kind
    WHEN 'weekly' THEN
