@@ -1119,3 +1119,6 @@ GitHub Actions Calendar validation run 50359220165, head c0918284868535a4012c6d9
 
 ### Court activation integration
 Read-only live audit: courts SELECT public, UPDATE admin RLS, no INSERT/DELETE policies. Staged f21f5a7 fixes RPC dollar delimiters and restricts direct flag changes; 85f9b44 wires frontend RPC handler and registry readback with toggle still disabled. CI run 50360304317 succeeded on 85f9b44 (pricing tests, npm ci, build). Next: isolated SQL integration and authorization tests, final activation gate and config state isolation. No live SQL changes or deployment requested.
+
+### Isolated PostgreSQL validation
+CI run 50362369213 (#11) on 51874c1 succeeded: frontend pricing/build, PostgreSQL 17 daily pricing regression, advanced SQL installation, simulated auth activation guard and final activation/deactivation/readback/direct update denial. Final release gate 1f86181 remains staged. Tests use minimal synthetic courts and auth, not actual Supabase schema or concurrent booking/payment paths. Next: isolate configuration state, verify booking/payment compatibility and synchronization, then coordinated preview. No live SQL applied.
