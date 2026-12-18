@@ -4362,6 +4362,10 @@ function closureDraft(courtId,type,date,start,end,weekday,reason,today){
   return row;
 }
 function AdminView({ courtId, adminId }) {
+  // Facility maintenance and payment settings retain the primary court identity.
+  const [operationalCourtId,setOperationalCourtId]=useState(courtId);
+  const [operationalCourts,setOperationalCourts]=useState([]);
+  useEffect(()=>{let active=true;setOperationalCourtId(courtId);supabaseAdmin.from("courts").select("id,name,booking_enabled").order("name").then(({data,error})=>{if(active)setOperationalCourts(!error&&Array.isArray(data)?data:[]);},()=>{if(active)setOperationalCourts([]);});return()=>{active=false;};},[courtId]);
   const [adminDisplayName,setAdminDisplayName]=useState("");
   useEffect(()=>{
     let active=true;
@@ -4441,7 +4445,7 @@ function AdminView({ courtId, adminId }) {
   const [bookingLoad,setBookingLoad]=useState("loading");
   const [bookingRefresh,setBookingRefresh]=useState(0);
   const [bookingSnapshotDate,setBookingSnapshotDate]=useState(null);
-  const bookingKey=JSON.stringify([courtId,bookingDate,bookingRefresh]);
+  const bookingKey=JSON.stringify([operationalCourtId,bookingDate,bookingRefresh]);
   const bookingSnapshotReady=bookingLoad==="ready"&&bookingSnapshotDate===bookingKey;
   const cancelBookingLock=useRef(false);
   const [cancelBookingBusy,setCancelBookingBusy]=useState(false);
@@ -4449,17 +4453,17 @@ function AdminView({ courtId, adminId }) {
   const [bookingCourt,setBookingCourt]=useState(null);
   const [bookingClosures,setBookingClosures]=useState([]);
   useEffect(()=>{
-    if(adminTab!=="bookings"||!courtId)return;
+    if(adminTab!=="bookings"||!operationalCourtId)return;
     let active=true;
     setBookingLoad("loading");setBookingAvailability(null);setBookingSnapshotDate(null);
     Promise.all([
-      supabaseAdmin.from("booking_slots").select("id, slot_date, start_time, end_time, price, status, bookings(payment_status, payment_method, guest_name, guest_phone, users(name, email))",{count:"exact"}).eq("court_id",courtId).eq("slot_date",bookingDate).order("start_time").order("id"),
-      supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:bookingDate}),
-      supabaseAdmin.from("courts").select("hours_start,hours_end,status").eq("id",courtId).single(),
-      supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${courtId},court_id.is.null`)
+      supabaseAdmin.from("booking_slots").select("id, slot_date, start_time, end_time, price, status, bookings(payment_status, payment_method, guest_name, guest_phone, users(name, email))",{count:"exact"}).eq("court_id",operationalCourtId).eq("slot_date",bookingDate).order("start_time").order("id"),
+      supabaseAdmin.rpc("berry_calendar_availability",{p_court:operationalCourtId,p_date:bookingDate}),
+      supabaseAdmin.from("courts").select("hours_start,hours_end,status").eq("id",operationalCourtId).single(),
+      supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${operationalCourtId},court_id.is.null`)
     ]).then(([b,v,ct,cl])=>{if(!active)return;if(v.error||ct.error)throw Error("Calendar unavailable");const validated=validateAdminCalendar(ct.data,b,v.data,cl);setAllBookings(validated.bookings);setBookingAvailability(validated.availability);setBookingCourt(ct.data);setBookingClosures(validated.closures);setBookingSnapshotDate(bookingKey);setBookingLoad("ready");}).catch(()=>{if(active)setBookingLoad("error");});
     return()=>{active=false;};
-  },[adminTab,courtId,bookingDate,bookingRefresh]);
+  },[adminTab,operationalCourtId,bookingDate,bookingRefresh]);
   const [closures, setClosures] = useState([]);
   const [closureState,setClosureState]=useState("loading"),[closureBusy,setClosureBusy]=useState(false),[closureNotice,setClosureNotice]=useState("");
   const closureLock=useRef(false),closureRequest=useRef(0);
@@ -4579,8 +4583,8 @@ function AdminView({ courtId, adminId }) {
       setSavedRules(data.advanced_rate_rules);setDraftRules(data.advanced_rate_rules);setSavedPeriods(data.daily_rate_periods);setDraftPeriods(data.daily_rate_periods??[{start:Number(data.hours_start.slice(0,2)),end:Number(data.hours_end.slice(0,2)),rate:Number(data.hourly_rate)}]);setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);setCourtReady(true);return true;
     }catch{if(request===courtRequest.current){setCourtLoadError(true);setRateSupported(false);}return false;}
   }
-  const walkReady=walkLoad==="ready"&&walkSnapshot?.courtId===courtId&&walkSnapshot?.date===walkInDate;
-  const walkHours=walkReady?walkInChoices(walkSnapshot,courtId,walkInDate,todayStr(),walkClock):[];
+  const walkReady=walkLoad==="ready"&&walkSnapshot?.courtId===operationalCourtId&&walkSnapshot?.date===walkInDate;
+  const walkHours=walkReady?walkInChoices(walkSnapshot,operationalCourtId,walkInDate,todayStr(),walkClock):[];
   const walkDurations=walkInDurations(walkHours,walkInHour);
   const walkRate=walkReady?configuredDateSlotsPrice(walkSnapshot.court.hourly_rate,walkSnapshot.court.daily_rate_periods,walkSnapshot.court.advanced_rate_rules,walkInDate,Array.from({length:walkInDuration},(_,i)=>walkInHour+i)):NaN;
   const walkMaxDate=walkReady?addMonths(todayStr(),walkSnapshot.months):undefined;
@@ -4591,26 +4595,26 @@ function AdminView({ courtId, adminId }) {
     setWalkSnapshot(null);setWalkLoad("loading");setWalkCashReceived(false);setWalkNotice("");setWalkInOpen(true);
   }
   useEffect(()=>{
-    if(!walkInOpen||!courtId)return;
+    if(!walkInOpen||!operationalCourtId)return;
     let active=true,running=false;
     setWalkLoad("loading");setWalkSnapshot(null);setWalkCashReceived(false);
     async function refresh(){
       if(running||walkInLock.current)return;running=true;
       try{
         const [ct,slots,closures,settings]=await Promise.all([
-          supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,daily_rate_periods,advanced_rate_rules,booking_enabled").eq("id",courtId).single(),
-          supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:walkInDate}),
-          supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${courtId},court_id.is.null`),
+          supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,daily_rate_periods,advanced_rate_rules,booking_enabled").eq("id",operationalCourtId).single(),
+          supabaseAdmin.rpc("berry_calendar_availability",{p_court:operationalCourtId,p_date:walkInDate}),
+          supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${operationalCourtId},court_id.is.null`),
           supabaseAdmin.from("berry_booking_settings").select("advance_booking_months").eq("id",1).single()
         ]);
-        const snapshot=validateWalkInSnapshot(courtId,walkInDate,ct,slots,closures,settings);
+        const snapshot=validateWalkInSnapshot(operationalCourtId,walkInDate,ct,slots,closures,settings);
         if(active){setWalkSnapshot(snapshot);setWalkLoad("ready");setWalkClock(Date.now());}
       }catch{if(active){setWalkLoad("error");setWalkCashReceived(false);}}
       finally{running=false;}
     }
     refresh();const poll=setInterval(refresh,10000),tick=setInterval(()=>setWalkClock(Date.now()),1000);
     return()=>{active=false;clearInterval(poll);clearInterval(tick);};
-  },[walkInOpen,courtId,walkInDate,walkRefresh]);
+  },[walkInOpen,operationalCourtId,walkInDate,walkRefresh]);
   useEffect(()=>{
     if(!walkInOpen)return;
     if(!walkHours.includes(walkInHour)){setWalkInHour(walkHours[0]??-1);setWalkInDuration(1);setWalkCashReceived(false);}
@@ -4701,7 +4705,7 @@ function AdminView({ courtId, adminId }) {
     const request=++closureRequest.current;setClosureState("loading");
     if(!courtId)return false;
     try{
-      const result=await supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${courtId},court_id.is.null`).order("start_date",{ascending:true}).order("id");
+      const result=await supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${operationalCourtId},court_id.is.null`).order("start_date",{ascending:true}).order("id");
       if(request!==closureRequest.current)return false;
       setClosures(completeFinancialRows(result,false));setClosureState("ready");return true;
     }catch{if(request===closureRequest.current)setClosureState("error");return false;}
@@ -4709,7 +4713,7 @@ function AdminView({ courtId, adminId }) {
   async function addClosure(){
     if(closureLock.current||closureState!=="ready")return;
     let row;
-    try{row=closureDraft(courtId,newClosureType,newClosureDate,newClosureStartTime,newClosureEndTime,newClosureDayOfWeek,newClosureReason,todayStr());}
+    try{row=closureDraft(operationalCourtId,newClosureType,newClosureDate,newClosureStartTime,newClosureEndTime,newClosureDayOfWeek,newClosureReason,todayStr());}
     catch(e){setClosureNotice(e.message);return;}
     if(!confirm("Add this closure? Existing bookings and pending reservations are retained. Review affected reservations before closing the court."))return;
     closureLock.current=true;setClosureBusy(true);setClosureNotice("");
@@ -4769,20 +4773,20 @@ function AdminView({ courtId, adminId }) {
     if (!confirm("Cancel this hourly reservation? This does not process a refund or credit.")) return;
     cancelBookingLock.current=true;setCancelBookingBusy(true);
     try{
-      const {data,error}=await supabaseAdmin.from("booking_slots").update({status:"cancelled"}).eq("id",booking.id).eq("court_id",courtId).eq("slot_date",bookingDate).eq("start_time",booking.start_time).eq("end_time",booking.end_time).eq("status","booked").select("id").maybeSingle();
+      const {data,error}=await supabaseAdmin.from("booking_slots").update({status:"cancelled"}).eq("id",booking.id).eq("court_id",operationalCourtId).eq("slot_date",bookingDate).eq("start_time",booking.start_time).eq("end_time",booking.end_time).eq("status","booked").select("id").maybeSingle();
       if(error||data?.id!==booking.id)throw Error("Cancellation unconfirmed");
     }catch{alert("Cancellation could not be confirmed. Refresh and review the reservation before retrying.");}
     finally{setBookingRefresh(v=>v+1);setCancelBookingBusy(false);cancelBookingLock.current=false;}
   }
 
   async function addWalkIn(){
-    if(walkInLock.current||!walkCanSave||!courtId||!walkInDurations(walkInChoices(walkSnapshot,courtId,walkInDate,todayStr()),walkInHour).includes(walkInDuration))return;
+    if(walkInLock.current||!walkCanSave||!operationalCourtId||!walkInDurations(walkInChoices(walkSnapshot,operationalCourtId,walkInDate,todayStr()),walkInHour).includes(walkInDuration))return;
     const expected=walkRate;
     if(!Number.isFinite(expected)||expected<=0){setWalkNotice("Current rate unavailable. Refresh before recording cash.");return;}
     walkInLock.current=true;setWalkInSaving(true);setWalkNotice("");
     try{
       const {data,error}=await supabaseAdmin.rpc("berry_admin_walkin_multi_quoted",{
-        p_court:courtId,p_date:walkInDate,p_hour:walkInHour,p_duration:walkInDuration,
+        p_court:operationalCourtId,p_date:walkInDate,p_hour:walkInHour,p_duration:walkInDuration,
         p_name:walkInName.trim(),p_phone:walkInPhone.trim()||null,p_expected:expected
       });
       if(error?.message==="Payment price changed"){setWalkCashReceived(false);setWalkLoad("loading");setWalkRefresh(v=>v+1);setWalkNotice("The hourly rate changed. Review the new cash total before saving.");return;}
@@ -4884,7 +4888,7 @@ function AdminView({ courtId, adminId }) {
             <div className="berry-hub-heading"><div><h2 style={{fontSize:26,margin:"0 0 6px"}}>Bookings &amp; calendar</h2><p style={{color:COLORS.muted,margin:0}}>Manage hourly reservations by date · Philippine time</p></div><button className="cf-btn" style={{background:COLORS.pine,color:"#fff",padding:"12px 16px",borderRadius:8}} onClick={()=>openWalkIn(bookingDate)}>+ Walk-in booking</button></div>
             <section style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:18,margin:"20px 0"}}>
               <div className="berry-hub-heading"><h3 style={{margin:0}}>Daily calendar</h3><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,-1))}>Previous</button><input aria-label="Booking date" type="date" className="cf-input" style={{width:155}} value={bookingDate} onChange={e=>{if(e.target.value)setBookingDate(e.target.value);}}/><button className="cf-btn" onClick={()=>setBookingDate(addDays(bookingDate,1))}>Next</button><button className="cf-btn" onClick={()=>setBookingRefresh(v=>v+1)}>Refresh</button></div></div>
-              {bookingSnapshotReady&&bookingAvailability&&bookingCourt?<><div className="berry-hub-slots">{adminScheduleMetrics(bookingCourt,allBookings.filter(b=>b.slot_date===bookingDate&&b.status==="booked"),bookingAvailability,[],bookingClosures,courtId,bookingDate).slots.map(({h,status})=>{const booked=status==="Booked";return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:({Booked:"#477a63",Reserved:"#e8c68d",Closed:"#a0a8af",Elapsed:"#e5e7eb",Available:"#cce8d5"})[status],color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{status}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Availability is a snapshot. Refresh before booking; final validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
+              {bookingSnapshotReady&&bookingAvailability&&bookingCourt?<><div className="berry-hub-slots">{adminScheduleMetrics(bookingCourt,allBookings.filter(b=>b.slot_date===bookingDate&&b.status==="booked"),bookingAvailability,[],bookingClosures,operationalCourtId,bookingDate).slots.map(({h,status})=>{const booked=status==="Booked";return <div key={h} style={{textAlign:"center",padding:12,borderRadius:6,background:({Booked:"#477a63",Reserved:"#e8c68d",Closed:"#a0a8af",Elapsed:"#e5e7eb",Available:"#cce8d5"})[status],color:booked?"#fff":COLORS.onyx}}>{formatHourLabel(h)}<br/><small>{status}</small></div>;})}</div><p style={{fontSize:12,color:COLORS.muted}}>Availability is a snapshot. Refresh before booking; final validation remains server-side.</p></>:<p role="status">{bookingLoad==="error"?"Calendar could not be loaded. Refresh to retry.":"Loading calendar…"}</p>}
             </section>
             <div className="berry-hub-heading" style={{marginBottom:16}}><h3 style={{margin:0}}>Hourly reservations</h3><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><input className="cf-input" style={{width:240,maxWidth:"100%"}} placeholder="Search name or email" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Reservation status" className="cf-input" style={{width:155}} value={bookingFilter} onChange={e=>setBookingFilter(e.target.value)}><option value="all">All statuses</option><option value="booked">Booked</option><option value="cancelled">Cancelled</option><option value="converted">Converted</option></select></div></div>
             {bookingSnapshotReady&&<div style={{background:"#fff",border:"1px solid "+COLORS.border,borderRadius:12,padding:16,overflowX:"auto"}}>{filteredBookings.length===0?<p>No matching reservations for this date.</p>:
