@@ -7,7 +7,7 @@ export function configuredBasePrice(rate,hours){if(!validConfiguredRate(rate)||!
 export function validConfiguredFee(type,value){const c=priceCents(value);return Number.isSafeInteger(c)&&((type==="none"&&c===0)||(type==="fixed"&&c<=90000)||(type==="percentage"&&c<=10000));}
 export function computeManualTotal(basePrice,method){const base=priceCents(basePrice);if(!Number.isSafeInteger(base)||!method||!validConfiguredFee(method.fee_type,method.fee_value))return NaN;const v=priceCents(method.fee_value);const fee=method.fee_type==="fixed"?v:method.fee_type==="percentage"?Number((BigInt(base)*BigInt(v)+5000n)/10000n):0;const total=base+fee;return Number.isSafeInteger(total)&&total<=MAX_MANUAL_CENTS?total/100:NaN;}
 export function quoteLabel(value){return Number.isFinite(value)?"₱"+value.toFixed(2):"Unavailable";}
-export function computeTotal(basePrice,method){if(!Number.isFinite(basePrice))return NaN;if(!method||method.isBalance)return basePrice;if(method.fee_type!==undefined)return computeManualTotal(basePrice,method);return Math.round(basePrice*(1+method.feePct)+(method.flatFee||0));}
+export function computeTotal(basePrice,method){if(!Number.isFinite(basePrice))return NaN;if(!method||method.isBalance)return basePrice;if(method.fee_type!==undefined)return computeManualTotal(basePrice,method);return NaN;}
 
 // Shared daily-period quote calculation; null periods preserve legacy flat pricing.
 export function configuredSlotRate(rate,periods,hour){
