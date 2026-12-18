@@ -1002,3 +1002,7 @@ Operator directed retaining only the upper-right header bell beside profile pict
 
 ### 2026-12-18 — E7 profile event activity installed
 Extended existing berry_my_activity_history RPC with owner-filtered event registration creation and withdrawal records, using existing timestamps and event title. No email enqueue, no booking/payment mutation. SQL archived staged/e7-event-activity-history.sql commit 741e63d539a6e1e4f4964edc27474e6a68508703; migration e7_event_activity_history applied to shared Supabase. Rollback-only assertions passed for both existing registration owners (2 registrations, 2 withdrawals) and unrelated UUID returned no activity. Browser acceptance pending: refresh My Account Activity and check both entries. Header bell remains shortcut pending approved consolidation; no frontend deployment or production promotion. Critical email acceptance remains pending.
+
+
+### 2026-12-18 — E7 event activity browser acceptance
+Operator confirmed registration and withdrawal activity appears in existing account bell. Header consolidation and duplicate removal remain pending as approved. Next controlled paid public non-court-reserving event: balance payment followed by manual GCash receipt and admin verification. Critical email delivery remains pending. No application changes in this step.
