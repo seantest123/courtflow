@@ -593,3 +593,16 @@ button:disabled { cursor: not-allowed; }
 /* Disabled court teaser: preserve palette and geometry; obscure all cell content. */
 .berry-matrix .berry-court-teaser{position:relative;pointer-events:none;user-select:none;}
 .berry-matrix .berry-court-teaser::after{content:"";position:absolute;inset:0;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);background:rgba(255,255,255,.16);pointer-events:none;}
+
+/* Calendar configuration: independent cards and responsive pricing columns. */
+.berry-court-layout{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);gap:20px;align-items:start;margin-bottom:24px}
+.berry-court-availability,.berry-court-config{background:#fff;border:1px solid var(--border,#e4e5e1);border-radius:12px;padding:20px;min-width:0}
+.berry-court-availability-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:14px 0;border-bottom:1px solid var(--border,#e4e5e1)}
+.berry-court-pricing-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start;margin:16px 0}
+.berry-court-pricing-columns label{display:flex;flex-direction:column;gap:6px;font-size:13px;min-width:0}
+.berry-court-pricing-columns .cf-input{width:100%;min-width:0;box-sizing:border-box}
+.berry-court-fields{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0}
+.berry-court-fields>label{flex:1 1 100px}
+.berry-court-period{border:1px solid var(--border,#e4e5e1);border-radius:8px;padding:12px;margin:12px 0;display:grid;gap:8px}
+@media(max-width:1050px){.berry-court-pricing-columns{grid-template-columns:1fr}}
+@media(max-width:700px){.berry-court-layout{grid-template-columns:1fr}}
