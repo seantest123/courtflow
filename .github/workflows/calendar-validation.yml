@@ -157,3 +157,17 @@ jobs:
           END;
           $test$;
           SQL
+      - name: Approved launch configuration and expansion court preservation
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "ALTER TABLE public.courts ALTER COLUMN id SET DEFAULT gen_random_uuid(), ADD COLUMN rate_editing_enabled boolean NOT NULL DEFAULT false; UPDATE public.courts SET status='maintenance_booking',daily_rate_periods=NULL,advanced_rate_rules='[]' WHERE name='Court 1';"
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-court-activation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-rate-edit-guard.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-pricing-release-settings.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $test$
+          BEGIN
+            IF (SELECT count(*) FROM public.courts WHERE name IN ('Court 2','Court 3','Court 4','Court 5') AND NOT booking_enabled AND rate_editing_enabled)<>4 THEN RAISE EXCEPTION 'Expansion configuration mismatch'; END IF;
+            IF NOT EXISTS(SELECT 1 FROM public.courts WHERE name='Court 1' AND status='maintenance_booking' AND booking_enabled AND rate_editing_enabled AND daily_rate_periods='[{"start":5,"end":15,"rate":200},{"start":15,"end":23,"rate":250}]'::jsonb) THEN RAISE EXCEPTION 'Launch configuration mismatch'; END IF;
+          END;
+          $test$;
+          SQL
