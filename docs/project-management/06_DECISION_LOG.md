@@ -469,3 +469,7 @@ User agreed standard fee editable only before any registration/hold, permanently
 
 ### 2026-12-18 — Court reservation acceptance and event type simplification
 Operator calendar screenshot shows both 08–09 and 09–10 blocked. Database confirms test only published and linked closure Dec 21 08–10. User requested only Open Play, Tournament, Exclusive Event types and calendar label by type rather than title. Preserve event title in event details/admin; inspect existing type constraints and migration mapping before implementation. Pending implementation, frontend error deployment, remaining E7 tests.
+
+
+### 2026-12-18 — Owner-approved configurable time-based court pricing
+Client confirmed operating hours 05:00–23:00, initial hourly rates PHP200 for slots starting 05:00–14:00 and PHP250 for slots starting 15:00–22:00. Operator approved admin-configurable operating hours and multiple pricing periods, weekday/weekend/specific-date rates, future effective changes, overlap/gap validation, mixed-rate booking totals, immutable historical booking prices and refund amounts. Audit existing pricing implementation first; extend only missing capabilities. Queue after E7 and before turnover; do not interrupt active E7 refund implementation or activate production pricing without verification and release approval. No pricing application or database changes in this entry.
