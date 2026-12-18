@@ -965,3 +965,7 @@ Reschedule RPC excluded maintenance_booking, same issue as publication. Applied 
 
 ### 2026-12-18 — E7 reschedule acceptance
 Operator confirmed reschedule. DB verifies test only moved Dec 21 08–10 to Dec 22 08–10, linked closure moved, two pending participant responses and two notifications. Manual guest response workflow and customer accept/decline plus email delivery still pending. Next use customer-registered event for response testing.
+
+
+### 2026-12-18 — E7 customer reschedule acceptance
+Customer initially saw stale date/no response controls; hard refresh revealed controls. Operator accepted resched; DB confirms Dec 24, accepted response timestamp and confirmed registration. Pass date and email delivery not explicitly confirmed. Next paid reschedule decline and refund preference test.
