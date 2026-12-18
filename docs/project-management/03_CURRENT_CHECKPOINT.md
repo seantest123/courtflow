@@ -1104,3 +1104,9 @@ Staged administrator daily schedule save and editor commits 21fef00 and 9fb280f;
 
 ### Court configuration and pricing compatibility
 User approved two-card configuration layout with advanced pricing on the right. Staged court registration 0d7f973, validator activation guard a54154f, legacy balance compatibility e88c7b3 and legacy manual checkout snapshot compatibility in calendar-manual-payment-snapshots.sql. No SQL executed or integration tests passed. Next: audit remaining deferred payment paths, implement date-aware rate resolution and independent court configuration; verify activation seed and migration ordering before release. Keep Courts 2–5 disabled and Court 1 maintenance unchanged. Batch preview deployment; no production promotion.
+
+
+### Court activation integration checkpoint — 2026-12-19
+Staged commits: 0594b08 activation lock; 200e3c8 registry; 45c0fe5 selection invalidation; 555dd55 calendar integration; 7ec07d7 original-court history/reschedule checks; 369ea85 payment review names and disabled walk-in guard. Earlier pricing editor, advanced rules and seed changes remain staged. No build, SQL installation or integrated test verified in this batch. No production promotion authorized.
+Decision: retain one court per transaction, maximum three hourly slots; combined checkout deferred. Customer calendar currently loads one selected court at a time.
+Release blockers: administrator operational court selection must be isolated from primary maintenance and configuration state; reschedule displayed slots must use original court hours; verify backend reschedule and all payment paths, migration order, pricing parity and historical compatibility. Keep activation locked. Next: isolate admin operational court context before exposing selectors; then run coordinated verification. Do not request individual deployments.
