@@ -1061,6 +1061,8 @@ function CustomerApp() {
   const customerCourtRequest=useRef(0);
   const [customerCourtError,setCustomerCourtError]=useState(false);
   const [customerCourts,setCustomerCourts]=useState([]);
+  const [selectedCourtName,setSelectedCourtName]=useState("Court 1");
+  const selectedCourtRef=useRef("Court 1");
   const [bookingError, setBookingError] = useState("");
   const [qrInfo, setQrInfo] = useState(null);
   const [showLogin, setShowLogin] = useState(()=>new URLSearchParams(window.location.search).get("login")==="1");
@@ -1211,12 +1213,14 @@ function CustomerApp() {
     const request=++customerCourtRequest.current;
     try{
       const {data:rows,error}=await supabase.from("courts").select("id,name,booking_enabled,hours_start,hours_end,status,hourly_rate,daily_rate_periods,advanced_rate_rules").order("name");
-      const data=Array.isArray(rows)&&rows.filter(c=>c.name==="Court 1").length===1?rows.find(c=>c.name==="Court 1"):null;
+      const primary=Array.isArray(rows)&&rows.filter(c=>c.name==="Court 1").length===1?rows.find(c=>c.name==="Court 1"):null;
+      const matches=Array.isArray(rows)?rows.filter(c=>c.name===selectedCourtRef.current):[];
+      const data=primary&&matches.length===1?{...matches[0],status:primary.status}:null;
       if(request!==customerCourtRequest.current)return false;
       if(error||!data?.id||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start?.slice(0,5),data.hours_end?.slice(0,5))||!validConfiguredRate(data.hourly_rate))throw Error("Court unavailable");
       setCustomerCourts(rows);
       setCourtId(data.id);
-      setCourtSettings(previous=>previous.status===data.status&&previous.hours_start===data.hours_start&&previous.hours_end===data.hours_end&&previous.hourly_rate===Number(data.hourly_rate)&&JSON.stringify(previous.daily_rate_periods)===JSON.stringify(data.daily_rate_periods)&&JSON.stringify(previous.advanced_rate_rules)===JSON.stringify(data.advanced_rate_rules)?previous:{hours_start:data.hours_start,hours_end:data.hours_end,status:data.status,hourly_rate:Number(data.hourly_rate),daily_rate_periods:data.daily_rate_periods,advanced_rate_rules:data.advanced_rate_rules});
+      setCourtSettings(previous=>previous.booking_enabled===data.booking_enabled&&previous.status===data.status&&previous.hours_start===data.hours_start&&previous.hours_end===data.hours_end&&previous.hourly_rate===Number(data.hourly_rate)&&JSON.stringify(previous.daily_rate_periods)===JSON.stringify(data.daily_rate_periods)&&JSON.stringify(previous.advanced_rate_rules)===JSON.stringify(data.advanced_rate_rules)?previous:{booking_enabled:data.booking_enabled,hours_start:data.hours_start,hours_end:data.hours_end,status:data.status,hourly_rate:Number(data.hourly_rate),daily_rate_periods:data.daily_rate_periods,advanced_rate_rules:data.advanced_rate_rules});
       setCustomerCourtError(false);return true;
     }catch{if(request===customerCourtRequest.current){setCourtSettings(previous=>({...previous,status:null}));setCustomerCourts([]);setCustomerCourtError(true);}return false;}
   }
@@ -1320,6 +1324,17 @@ function CustomerApp() {
     }
   }
 
+  function chooseCustomerCourt(name){
+    if(name===selectedCourtRef.current||slotEditingLocked||manualLock.current||bookingRestricted)return;
+    const target=customerCourts.find(c=>c.name===name);
+    if(!target||target.booking_enabled!==true)return;
+    selectedCourtRef.current=name;
+    ++customerCourtRequest.current;++availabilityRequest.current;
+    setCourtId(null);setCourtSettings(previous=>({...previous,booking_enabled:false}));
+    setAvailabilityState({key:"",status:"loading"});setBookedHours([]);setMyHours([]);setDayClosure(null);
+    resetSelection();setSelectedCourtName(name);refreshCustomerCourt();
+  }
+
   function chooseBookingDate(dateStr){
     if(dateStr===selectedDateRef.current||manualLock.current||panelOpen)return;
     if(!maxBookingDate||dateStr<todayStr()||dateStr>maxBookingDate)return;
@@ -1332,7 +1347,7 @@ function CustomerApp() {
   }
 
   function slotCanBeSelected(slot){
-    return availabilityReady&&!!maxBookingDate&&selectedDate>=todayStr()&&selectedDate<=maxBookingDate&&
+    return courtSettings.booking_enabled===true&&availabilityReady&&!!maxBookingDate&&selectedDate>=todayStr()&&selectedDate<=maxBookingDate&&
       (courtSettings.status==="active"||(courtSettings.status==="maintenance_booking"&&adminViewAuthorized))&&
       slotIsFuture(selectedDate,slot.hour)&&slot.hour>=openingHour(courtSettings.hours_start)&&
       slot.hour<Number(courtSettings.hours_end.slice(0,2))&&
@@ -1344,7 +1359,7 @@ function CustomerApp() {
   useEffect(()=>{
     if(!availabilityReady||step!=="details"||panelOpen||manualLock.current)return;
     setSelected(prev=>{const next=prev.filter(slotCanBeSelected);return next.length===prev.length?prev:next;});
-  },[availabilityState,selectedDate,courtSettings.hours_start,courtSettings.hours_end,courtSettings.status,adminViewAuthorized,maxBookingDate,step,panelOpen]);
+  },[availabilityState,selectedDate,courtSettings.hours_start,courtSettings.hours_end,courtSettings.status,courtSettings.booking_enabled,adminViewAuthorized,maxBookingDate,step,panelOpen]);
 
   useEffect(() => {
     if (!holdActive) return;
