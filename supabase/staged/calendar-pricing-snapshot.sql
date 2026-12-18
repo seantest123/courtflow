@@ -20,7 +20,7 @@ BEGIN
   IF v::text IN ('NaN','Infinity','-Infinity') OR v<=0 OR v<>round(v,2) THEN RAISE EXCEPTION 'Invalid quoted slot price'; END IF;
   total:=total+v;
  END LOOP;
- IF total IS DISTINCT FROM NEW.amount-NEW.processing_fee OR total IS DISTINCT FROM NEW.rental_amount THEN RAISE EXCEPTION 'Quoted slot total mismatch'; END IF;
+ IF total IS DISTINCT FROM NEW.amount-NEW.processing_fee THEN RAISE EXCEPTION 'Quoted slot total mismatch'; END IF;
  RETURN NEW;
 END $$;
 CREATE TRIGGER berry_manual_slot_snapshot_guard BEFORE INSERT OR UPDATE ON public.berry_manual_payments FOR EACH ROW EXECUTE FUNCTION public.berry_check_manual_slot_snapshot();
