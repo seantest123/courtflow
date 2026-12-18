@@ -4657,42 +4657,55 @@ function AdminView({ courtId, adminId }) {
     finally {courtWriteLock.current=false;setRateSaving(false);}
   }
 
+  const [configCourtReady,setConfigCourtReady]=useState(false);
+  const [configCourtLoadError,setConfigCourtLoadError]=useState(false);
+  const [configRateSupported,setConfigRateSupported]=useState(false);
+  const [configCourtHoursStart,setConfigCourtHoursStart]=useState("05:00");
+  const [configCourtHoursEnd,setConfigCourtHoursEnd]=useState("23:00");
+  const [configSavedHours,setConfigSavedHours]=useState(null);
+  const [configSavedHourlyRate,setConfigSavedHourlyRate]=useState(null);
+  const [configDraftHourlyRate,setConfigDraftHourlyRate]=useState("");
+  const [configSavedPeriods,setConfigSavedPeriods]=useState(null);
+  const [configDraftPeriods,setConfigDraftPeriods]=useState([]);
+  const [configSavedRules,setConfigSavedRules]=useState([]);
+  const [configDraftRules,setConfigDraftRules]=useState([]);
+  const [configRateMessage,setConfigRateMessage]=useState("");
   const configRequest=useRef(0);
   async function loadConfigCourtSettings(){
     const request=++configRequest.current;
-    setCourtReady(false);setCourtLoadError(false);setRateSupported(false);
+    setConfigCourtReady(false);setConfigCourtLoadError(false);setConfigRateSupported(false);
     if(!configCourtId)return false;
     try{
       const {data,error}=await supabaseAdmin.from("courts").select("hours_start,hours_end,hourly_rate,rate_editing_enabled,daily_rate_periods,advanced_rate_rules").eq("id",configCourtId).single();
       if(request!==configRequest.current)return false;
       if(error||!data||!validCourtHours(data.hours_start.slice(0,5),data.hours_end.slice(0,5))||!validHourlyRate(data.hourly_rate)||!Array.isArray(data.advanced_rate_rules))throw Error("Configuration unavailable");
-      setCourtHoursStart(data.hours_start.slice(0,5));setCourtHoursEnd(data.hours_end.slice(0,5));
-      setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);
-      setSavedHourlyRate(Number(data.hourly_rate));setDraftHourlyRate(String(data.hourly_rate));
-      setSavedPeriods(data.daily_rate_periods);setDraftPeriods(data.daily_rate_periods??[{start:Number(data.hours_start.slice(0,2)),end:Number(data.hours_end.slice(0,2)),rate:Number(data.hourly_rate)}]);
-      setSavedRules(data.advanced_rate_rules);setDraftRules(data.advanced_rate_rules);setRateSupported(data.rate_editing_enabled===true);setCourtReady(true);return true;
-    }catch{if(request===configRequest.current)setCourtLoadError(true);return false;}
+      setConfigCourtHoursStart(data.hours_start.slice(0,5));setConfigCourtHoursEnd(data.hours_end.slice(0,5));
+      setConfigSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);
+      setConfigSavedHourlyRate(Number(data.hourly_rate));setConfigDraftHourlyRate(String(data.hourly_rate));
+      setConfigSavedPeriods(data.daily_rate_periods);setConfigDraftPeriods(data.daily_rate_periods??[{start:Number(data.hours_start.slice(0,2)),end:Number(data.hours_end.slice(0,2)),rate:Number(data.hourly_rate)}]);
+      setConfigSavedRules(data.advanced_rate_rules);setConfigDraftRules(data.advanced_rate_rules);setConfigRateSupported(data.rate_editing_enabled===true);setConfigCourtReady(true);return true;
+    }catch{if(request===configRequest.current)setConfigCourtLoadError(true);return false;}
   }
   useEffect(()=>{
     if(settingsPage==="hours"&&configCourtId)loadConfigCourtSettings();
     return()=>{configRequest.current++;};
   },[settingsPage,configCourtId]);
   async function saveDailySchedule(){
-    if(!configCourtId||!courtReady||!rateSupported||courtWriteLock.current||!savedHours)return;
-    const periods=draftPeriods.map(p=>({start:Number(p.start),end:Number(p.end),rate:Number(p.rate)}));
-    if(!validCourtHours(courtHoursStart,courtHoursEnd)||!validDailySchedule(periods,Number(courtHoursStart.slice(0,2)),Number(courtHoursEnd.slice(0,2)))){setRateMessage("Pricing periods must cover operating hours exactly, without gaps or overlaps.");return;}
-    if(!validAdvancedRates(draftRules,Number(courtHoursStart.slice(0,2)),Number(courtHoursEnd.slice(0,2)))){setRateMessage("Special rates must be valid and non-overlapping.");return;}
+    if(!configCourtId||!configCourtReady||!configRateSupported||courtWriteLock.current||!configSavedHours)return;
+    const periods=configDraftPeriods.map(p=>({start:Number(p.start),end:Number(p.end),rate:Number(p.rate)}));
+    if(!validCourtHours(configCourtHoursStart,configCourtHoursEnd)||!validDailySchedule(periods,Number(configCourtHoursStart.slice(0,2)),Number(configCourtHoursEnd.slice(0,2)))){setConfigRateMessage("Pricing periods must cover operating hours exactly, without gaps or overlaps.");return;}
+    if(!validAdvancedRates(configDraftRules,Number(configCourtHoursStart.slice(0,2)),Number(configCourtHoursEnd.slice(0,2)))){setConfigRateMessage("Special rates must be valid and non-overlapping.");return;}
     if(!confirm("Save operating hours and pricing for new bookings? Existing reservations retain their recorded amounts."))return;
-    courtWriteLock.current=true;setRateSaving(true);setRateMessage("");
+    courtWriteLock.current=true;setRateSaving(true);setConfigRateMessage("");
     try{
-      let query=supabaseAdmin.from("courts").update({hours_start:courtHoursStart,hours_end:courtHoursEnd,daily_rate_periods:periods,advanced_rate_rules:draftRules}).eq("id",configCourtId).eq("rate_editing_enabled",true).eq("hours_start",savedHours[0]+":00").eq("hours_end",savedHours[1]+":00");
-      query=query.eq("advanced_rate_rules",JSON.stringify(savedRules));
-      query=savedPeriods===null?query.is("daily_rate_periods",null):query.eq("daily_rate_periods",JSON.stringify(savedPeriods));
+      let query=supabaseAdmin.from("courts").update({hours_start:configCourtHoursStart,hours_end:configCourtHoursEnd,daily_rate_periods:periods,advanced_rate_rules:configDraftRules}).eq("id",configCourtId).eq("rate_editing_enabled",true).eq("hours_start",configSavedHours[0]+":00").eq("hours_end",configSavedHours[1]+":00");
+      query=query.eq("advanced_rate_rules",JSON.stringify(configSavedRules));
+      query=configSavedPeriods===null?query.is("daily_rate_periods",null):query.eq("daily_rate_periods",JSON.stringify(configSavedPeriods));
       const {data,error}=await query.select("id").single();
       if(error||!data?.id)throw Error("Save uncertain");
       if(!await loadConfigCourtSettings())throw Error("Readback failed");
-      setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);setRateMessage("Pricing schedule saved.");
-    }catch{await loadConfigCourtSettings();setRateMessage("Save could not be confirmed. Review refreshed settings.");}
+      setBookingRefresh(v=>v+1);setWalkRefresh(v=>v+1);setConfigRateMessage("Pricing schedule saved.");
+    }catch{await loadConfigCourtSettings();setConfigRateMessage("Save could not be confirmed. Review refreshed settings.");}
     finally{courtWriteLock.current=false;setRateSaving(false);}
   }
   async function saveCourtHours(){
@@ -4996,7 +5009,7 @@ function AdminView({ courtId, adminId }) {
             </>}
 {settingsPage==="payments"&&<><h3 style={{marginBottom:16}}>Payment methods</h3><PaymentSettings courtId={courtId}/></>}
 {settingsPage==="email"&&<section className="berry-rental-workspace berry-rental-email-settings"><h3>Email announcements</h3><div className="berry-rental-email-grid"><PaddleLaunchSubscribersAdmin/><PaddleLaunchCampaignAdmin/></div></section>}
-{settingsPage==="hours"&&<><h3>Calendar Configuration</h3><div className="berry-court-layout"><section className="berry-court-availability"><h3>Court availability</h3>{configListError&&<p role="alert">Court availability unavailable.</p>}{COURTS.map(c=>{const row=configCourts.find(r=>r.name===c.name);return <div className="berry-court-availability-row" key={c.id}><span>{c.name}</span><input type="checkbox" role="switch" aria-label={c.name+" availability"} checked={row?.booking_enabled===true} disabled onChange={e=>changeCourtActivation(row,e.target.checked)}/><button className="cf-btn" disabled={!row?.booking_enabled||rateSaving} onClick={()=>{setCourtReady(false);setConfigCourtId(row.id);}}>Configure ›</button></div>})}<p>Activation controls remain locked until the compatible release is verified.</p>{activationNotice&&<p role="status">{activationNotice}</p>}</section>{configCourtId&&<section className="berry-court-config"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h3>{configCourts.find(c=>c.id===configCourtId)?.name} Configuration</h3><button className="cf-btn" aria-label="Close configuration" disabled={rateSaving} onClick={()=>setConfigCourtId(null)}>×</button></div><CourtPricingEditor open={courtHoursStart} close={courtHoursEnd} setOpen={setCourtHoursStart} setClose={setCourtHoursEnd} periods={draftPeriods} setPeriods={setDraftPeriods} rules={draftRules} setRules={setDraftRules} disabled={!courtReady||!rateSupported||rateSaving||savingCourt} saving={rateSaving} onSave={saveDailySchedule}/>{!rateSupported&&<p>Rate editing is locked until the compatible pricing release is enabled.</p>}{rateMessage&&<p role="status">{rateMessage}</p>}{courtLoadError&&<p role="alert">Court settings unavailable. <button className="cf-btn" onClick={loadConfigCourtSettings}>Refresh settings</button></p>}<p>Existing reservations retain their recorded amounts.</p></section>}</div><section style={{background:COLORS.card,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:20,marginBottom:24,maxWidth:760}}><h2 style={{fontSize:20,color:COLORS.onyx,margin:"0 0 8px"}}>Advance booking</h2><p style={{fontSize:13,color:COLORS.muted}}>Choose how far ahead customers can reserve. Existing reservations stay unchanged.</p><label style={{display:"block",marginTop:16,fontSize:13}}>Booking window<select disabled={savedMonths===null||bookingModeError||windowSaving} value={draftMonths} onChange={e=>setDraftMonths(Number(e.target.value))} style={{display:"block",marginTop:8,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8,width:"100%",maxWidth:260}}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} {n===1?"month":"months"}</option>)}</select></label><p style={{fontSize:13,color:COLORS.muted,margin:"12px 0"}}>Bookable through {formatJoinDate(addMonths(todayStr(),draftMonths)+"T00:00:00")}</p><button className="cf-btn" disabled={savedMonths===null||bookingModeError||windowSaving||draftMonths===savedMonths} onClick={saveBookingWindow} style={{background: COLORS.pine, color: "#fff",padding:"10px 14px",borderRadius:8}}>{windowSaving?"Saving…":"Save booking window"}</button>{windowMessage&&<p role="status">{windowMessage}</p>}</section>
+{settingsPage==="hours"&&<><h3>Calendar Configuration</h3><div className="berry-court-layout"><section className="berry-court-availability"><h3>Court availability</h3>{configListError&&<p role="alert">Court availability unavailable.</p>}{COURTS.map(c=>{const row=configCourts.find(r=>r.name===c.name);return <div className="berry-court-availability-row" key={c.id}><span>{c.name}</span><input type="checkbox" role="switch" aria-label={c.name+" availability"} checked={row?.booking_enabled===true} disabled onChange={e=>changeCourtActivation(row,e.target.checked)}/><button className="cf-btn" disabled={!row?.booking_enabled||rateSaving} onClick={()=>{setConfigCourtReady(false);setConfigCourtId(row.id);}}>Configure ›</button></div>})}<p>Activation controls remain locked until the compatible release is verified.</p>{activationNotice&&<p role="status">{activationNotice}</p>}</section>{configCourtId&&<section className="berry-court-config"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><h3>{configCourts.find(c=>c.id===configCourtId)?.name} Configuration</h3><button className="cf-btn" aria-label="Close configuration" disabled={rateSaving} onClick={()=>setConfigCourtId(null)}>×</button></div><CourtPricingEditor open={configCourtHoursStart} close={configCourtHoursEnd} setOpen={setConfigCourtHoursStart} setClose={setConfigCourtHoursEnd} periods={configDraftPeriods} setPeriods={setConfigDraftPeriods} rules={configDraftRules} setRules={setConfigDraftRules} disabled={!configCourtReady||!configRateSupported||rateSaving||savingCourt} saving={rateSaving} onSave={saveDailySchedule}/>{!configRateSupported&&<p>Rate editing is locked until the compatible pricing release is enabled.</p>}{configRateMessage&&<p role="status">{configRateMessage}</p>}{configCourtLoadError&&<p role="alert">Court settings unavailable. <button className="cf-btn" onClick={loadConfigCourtSettings}>Refresh settings</button></p>}<p>Existing reservations retain their recorded amounts.</p></section>}</div><section style={{background:COLORS.card,border:`1px solid ${COLORS.border}`,borderRadius:10,padding:20,marginBottom:24,maxWidth:760}}><h2 style={{fontSize:20,color:COLORS.onyx,margin:"0 0 8px"}}>Advance booking</h2><p style={{fontSize:13,color:COLORS.muted}}>Choose how far ahead customers can reserve. Existing reservations stay unchanged.</p><label style={{display:"block",marginTop:16,fontSize:13}}>Booking window<select disabled={savedMonths===null||bookingModeError||windowSaving} value={draftMonths} onChange={e=>setDraftMonths(Number(e.target.value))} style={{display:"block",marginTop:8,padding:10,border:`1px solid ${COLORS.border}`,borderRadius:8,width:"100%",maxWidth:260}}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} {n===1?"month":"months"}</option>)}</select></label><p style={{fontSize:13,color:COLORS.muted,margin:"12px 0"}}>Bookable through {formatJoinDate(addMonths(todayStr(),draftMonths)+"T00:00:00")}</p><button className="cf-btn" disabled={savedMonths===null||bookingModeError||windowSaving||draftMonths===savedMonths} onClick={saveBookingWindow} style={{background: COLORS.pine, color: "#fff",padding:"10px 14px",borderRadius:8}}>{windowSaving?"Saving…":"Save booking window"}</button>{windowMessage&&<p role="status">{windowMessage}</p>}</section>
 
             </>}
 {settingsPage==="maintenance"&&<><div style={{ background: "#fff", border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 16, marginBottom: 20, maxWidth: 640 }}>
