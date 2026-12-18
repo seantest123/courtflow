@@ -465,3 +465,7 @@ Operator directed retaining only the upper-right header bell beside profile pict
 
 ### 2026-12-18 — Event fee and withdrawal rules
 User agreed standard fee editable only before any registration/hold, permanently locked thereafter; manual Add Participant adjustments with reason; withdrawn discounts do not carry forward. Approved clear non-refundable withdrawal warning. Existing withdrawal RPC does not restore paid credit. Implement and verify before E7 closure; continue admin participant acceptance first.
+
+
+### 2026-12-18 — Court reservation acceptance and event type simplification
+Operator calendar screenshot shows both 08–09 and 09–10 blocked. Database confirms test only published and linked closure Dec 21 08–10. User requested only Open Play, Tournament, Exclusive Event types and calendar label by type rather than title. Preserve event title in event details/admin; inspect existing type constraints and migration mapping before implementation. Pending implementation, frontend error deployment, remaining E7 tests.
