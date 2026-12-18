@@ -1,0 +1,226 @@
+[
+  {
+    "relname": "balance_transactions",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_admin_view_test_accounts",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=ard/postgres}"
+  },
+  {
+    "relname": "berry_booking_paddle_rentals",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=rDxtm/postgres,authenticated=rDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_booking_settings",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,anon=r/postgres,authenticated=r/postgres}"
+  },
+  {
+    "relname": "berry_customer_admin_audit",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_customer_restrictions",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_email_verifications",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_events",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,anon=r/postgres,authenticated=r/postgres}"
+  },
+  {
+    "relname": "berry_feedback",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}"
+  },
+  {
+    "relname": "berry_feedback_replies",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}"
+  },
+  {
+    "relname": "berry_feedback_upload_limits",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_manual_confirmation_queue",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_manual_payments",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}"
+  },
+  {
+    "relname": "berry_notification_preferences",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=arw/postgres}"
+  },
+  {
+    "relname": "berry_paddle_launch_campaign",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}"
+  },
+  {
+    "relname": "berry_paddle_launch_delivery",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}"
+  },
+  {
+    "relname": "berry_paddle_launch_subscriptions",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=rd/postgres}"
+  },
+  {
+    "relname": "berry_paddle_rental_settings",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_paddles",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_payment_channels",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}"
+  },
+  {
+    "relname": "berry_reservation_holds",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "berry_reservation_requests",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}"
+  },
+  {
+    "relname": "booking_slots",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=arwdxm/postgres,authenticated=arwdxm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "bookings",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=arwdxm/postgres,authenticated=arwdxm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "closures",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "courts",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "pending_payments",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+  },
+  {
+    "relname": "users",
+    "relkind": "r",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "acl": "{postgres=arwdDxtm/postgres,anon=arwdxm/postgres,authenticated=arwdxm/postgres,service_role=arwdDxtm/postgres}"
+  }
+]

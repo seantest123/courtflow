@@ -1,0 +1,15 @@
+{
+  "slug": "check-payment",
+  "version": 21,
+  "verify_jwt": false,
+  "files": [
+    {
+      "name": "check-payment/index.ts",
+      "content": "import { serve } from \"https://deno.land/std@0.168.0/http/server.ts\";\n\nconst corsHeaders = {\n  \"Access-Control-Allow-Origin\": \"*\",\n  \"Access-Control-Allow-Headers\": \"authorization, x-client-info, apikey, content-type\",\n};\n\nconst PAYMONGO_KEY = Deno.env.get(\"PAYMONGO_SECRET_KEY\");\nconst AUTH = \"Basic \" + btoa(`${PAYMONGO_KEY}:`);\n\nserve(async (req) => {\n  if (req.method === \"OPTIONS\") return new Response(\"ok\", { headers: corsHeaders });\n\n  const { intentId } = await req.json();\n\n  const res = await fetch(`https://api.paymongo.com/v1/payment_intents/${intentId}`, {\n    headers: { Authorization: AUTH },\n  });\n  const data = await res.json();\n  const status = data.data?.attributes?.status;\n\n  return new Response(JSON.stringify({ status }), {\n    headers: { ...corsHeaders, \"Content-Type\": \"application/json\" },\n  });\n});"
+    },
+    {
+      "name": "check-payment/deno.json",
+      "content": "{\n  \"imports\": {\n    \"@supabase/functions-js\": \"jsr:@supabase/functions-js@^2\",\n    \"@supabase/server\": \"npm:@supabase/server@^1\"\n  }\n}\n"
+    }
+  ]
+}

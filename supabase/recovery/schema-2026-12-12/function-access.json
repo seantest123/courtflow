@@ -1,0 +1,308 @@
+[
+  {
+    "signature": "berry_admin_customer_action(uuid,text,text,timestamp with time zone,numeric)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_admin_customer_history(uuid)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_admin_walkin_multi(uuid,date,integer,integer,text,text)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_admin_walkin(uuid,date,integer,text,text)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_assert_customer_booking(uuid,boolean)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_calendar_availability(uuid,date)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,anon=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_cancel_event_draft(uuid)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_cancel_unpaid_manual(uuid,uuid)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_confirm_paddle_launch()",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_confirm_test_payment(text,bigint)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_convert_balance(uuid,uuid)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_create_hold(uuid,uuid,date,integer[],text,boolean)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_create_hold(uuid,uuid,date,integer[],text)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_edit_event_draft(uuid,jsonb)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_expire_unpaid_holds()",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_feedback_upload_quota(uuid)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_guard_booked_hold()",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_guard_held_slot()",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_guard_profile_financial_fields()",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_guard_reschedule()",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_my_active_reservations()",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_my_activity_history()",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_my_email_verified()",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_my_restriction_status()",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_pay_balance(uuid,uuid,date,integer[],boolean)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_pay_balance(uuid,uuid,date,integer[])",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_publish_event(uuid)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_queue_manual_confirmation()",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_register_test_intent(uuid,uuid,text,text,bigint,text)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_release_cancelled_test_payment(text,bigint)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_review_manual_payment(uuid,uuid,boolean,numeric,text)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_review_request(uuid,uuid,boolean)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres}"
+  },
+  {
+    "signature": "berry_save_channel_fee(uuid,uuid,text,numeric)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_save_event_draft(jsonb)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}"
+  },
+  {
+    "signature": "berry_save_payment_channel(uuid,uuid,text,text,text,text,boolean)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_save_payment_deadline(uuid,integer)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_set_advance_booking_months(integer)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_set_booking_mode(uuid,text)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_set_payment_qr(uuid,uuid,text)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_start_manual_payment_quoted(uuid,uuid,date,integer[],uuid,numeric,boolean)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_start_manual_payment_quoted(uuid,uuid,date,integer[],uuid,numeric)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_start_manual_payment(uuid,uuid,date,integer[],uuid)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_submit_manual_proof(uuid,uuid,text,text)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_submit_request(uuid,uuid,date,integer[],boolean)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_submit_request(uuid,uuid,date,integer[])",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres}"
+  },
+  {
+    "signature": "berry_validate_booking(uuid,date,integer[],text,boolean)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_validate_booking(uuid,date,integer[],text)",
+    "owner": "postgres",
+    "prosecdef": false,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "berry_verify_confirmation_worker(text)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "get_upcoming_reminders()",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres}"
+  },
+  {
+    "signature": "handle_new_user()",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,service_role=X/postgres,supabase_auth_admin=X/postgres}"
+  },
+  {
+    "signature": "is_admin(uuid)",
+    "owner": "postgres",
+    "prosecdef": true,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+  }
+]

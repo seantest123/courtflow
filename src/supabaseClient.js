@@ -12,6 +12,8 @@ export const supabase = createClient(supabaseUrl, supabaseKey)
 export const supabaseAdmin = createClient(supabaseUrl, supabaseKey, {
   auth: {
     storageKey: 'sb-admin-auth',
+    detectSessionInUrl: false, // Customer recovery links must never initialize the admin session.
+
     persistSession: true,
     autoRefreshToken: true,
   },
