@@ -969,3 +969,7 @@ Operator confirmed reschedule. DB verifies test only moved Dec 21 08–10 to Dec
 
 ### 2026-12-18 — E7 customer reschedule acceptance
 Customer initially saw stale date/no response controls; hard refresh revealed controls. Operator accepted resched; DB confirms Dec 24, accepted response timestamp and confirmed registration. Pass date and email delivery not explicitly confirmed. Next paid reschedule decline and refund preference test.
+
+
+### 2026-12-18 — E7 customer Pay now for admin-added unpaid participants
+Implemented backend support for customer payment of admin_unpaid event registrations without converting them to expiring holds. Added authenticated prepare RPC requiring ownership, explicit agreement, published/future event and positive amount; balance and receipt RPCs now support admin_unpaid while preserving ownership, restriction checks, duplicate receipt protection and exact assigned amount. Frontend commit 73c6a679 adds Pay now in Events/account recovery, non-refundable agreement, account balance and GCash options. SQL archived commit 608fa818. Preview dpl_DmC52KnCMXt5gKtjtVUtmsDw4B8H READY at courtflow-jb0vcgogf-iseany.vercel.app. Rollback-only balance test simulated ₱100 deduction from ₱900 to ₱800 and confirmed transaction rollback restored admin_unpaid, null payment/terms and ₱900 balance. Security advisor run: no anon exposure for new RPC; existing project advisor warnings remain outside this task. Browser acceptance still required on existing test only ₱100 outstanding registration.
