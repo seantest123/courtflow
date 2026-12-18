@@ -5,7 +5,7 @@ import {
   LayoutDashboard, ListChecks, Settings, Plus, Eye, EyeOff, Trash2, Users, Camera, MessageSquare, Paperclip, Bell, WalletCards, Activity, CircleDollarSign,
 } from "lucide-react";
 import { supabase, supabaseAdmin } from "./supabaseClient";
-import { configuredBasePrice, configuredDateSlotsPrice, configuredDateSlotRate, validDailySchedule, computeTotal, quoteLabel, validConfiguredRate, validConfiguredFee, MAX_RATE_CENTS } from "./pricing.mjs";
+import { configuredBasePrice, configuredDateSlotsPrice, configuredDateSlotRate, validDailySchedule, validAdvancedRates, computeTotal, quoteLabel, validConfiguredRate, validConfiguredFee, MAX_RATE_CENTS } from "./pricing.mjs";
 import { selectionLocked, toggleDraftSlot } from "./booking-selection.mjs";
 
 // Brand + status colors now live as CSS custom properties in index.css
@@ -4467,6 +4467,7 @@ function AdminView({ courtId, adminId }) {
   const [draftHourlyRate,setDraftHourlyRate]=useState("");
   const [draftPeriods,setDraftPeriods]=useState([]);
   const [savedPeriods,setSavedPeriods]=useState(null);
+  const [draftRules,setDraftRules]=useState([]),[savedRules,setSavedRules]=useState([]);
   const [rateSaving,setRateSaving]=useState(false);
   const [rateMessage,setRateMessage]=useState("");
   const [rateSupported,setRateSupported]=useState(false);
@@ -4531,12 +4532,12 @@ function AdminView({ courtId, adminId }) {
     setCourtReady(false);setCourtLoadError(false);
     if(!courtId)return false;
     try{
-      const {data,error}=await supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,rate_editing_enabled,daily_rate_periods").eq("id",courtId).single();
+      const {data,error}=await supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,rate_editing_enabled,daily_rate_periods,advanced_rate_rules").eq("id",courtId).single();
       if(request!==courtRequest.current)return false;
       if(error||!data||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start.slice(0,5),data.hours_end.slice(0,5))||!validHourlyRate(data.hourly_rate)||typeof data.rate_editing_enabled!=="boolean")throw Error("Court settings unavailable");
       setCourtHoursStart(data.hours_start.slice(0,5));setCourtHoursEnd(data.hours_end.slice(0,5));setCourtStatus(data.status);setDraftMaintenance(data.status);
       setSavedHourlyRate(Number(data.hourly_rate));setDraftHourlyRate(String(data.hourly_rate));setRateSupported(data.rate_editing_enabled===true);
-      setSavedPeriods(data.daily_rate_periods);setDraftPeriods(data.daily_rate_periods??[{start:Number(data.hours_start.slice(0,2)),end:Number(data.hours_end.slice(0,2)),rate:Number(data.hourly_rate)}]);setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);setCourtReady(true);return true;
+      setSavedRules(data.advanced_rate_rules);setDraftRules(data.advanced_rate_rules);setSavedPeriods(data.daily_rate_periods);setDraftPeriods(data.daily_rate_periods??[{start:Number(data.hours_start.slice(0,2)),end:Number(data.hours_end.slice(0,2)),rate:Number(data.hourly_rate)}]);setSavedHours([data.hours_start.slice(0,5),data.hours_end.slice(0,5)]);setCourtReady(true);return true;
     }catch{if(request===courtRequest.current){setCourtLoadError(true);setRateSupported(false);}return false;}
   }
   const walkReady=walkLoad==="ready"&&walkSnapshot?.courtId===courtId&&walkSnapshot?.date===walkInDate;
@@ -4597,10 +4598,12 @@ function AdminView({ courtId, adminId }) {
     if(!courtId||!courtReady||!rateSupported||courtWriteLock.current||!savedHours)return;
     const periods=draftPeriods.map(p=>({start:Number(p.start),end:Number(p.end),rate:Number(p.rate)}));
     if(!validCourtHours(courtHoursStart,courtHoursEnd)||!validDailySchedule(periods,Number(courtHoursStart.slice(0,2)),Number(courtHoursEnd.slice(0,2)))){setRateMessage("Pricing periods must cover operating hours exactly, without gaps or overlaps.");return;}
+    if(!validAdvancedRates(draftRules,Number(courtHoursStart.slice(0,2)),Number(courtHoursEnd.slice(0,2)))){setRateMessage("Special rates must be valid and non-overlapping.");return;}
     if(!confirm("Save operating hours and pricing for new bookings? Existing reservations retain their recorded amounts."))return;
     courtWriteLock.current=true;setRateSaving(true);setRateMessage("");
     try{
-      let query=supabaseAdmin.from("courts").update({hours_start:courtHoursStart,hours_end:courtHoursEnd,daily_rate_periods:periods}).eq("id",courtId).eq("rate_editing_enabled",true).eq("hours_start",savedHours[0]+":00").eq("hours_end",savedHours[1]+":00");
+      let query=supabaseAdmin.from("courts").update({hours_start:courtHoursStart,hours_end:courtHoursEnd,daily_rate_periods:periods,advanced_rate_rules:draftRules}).eq("id",courtId).eq("rate_editing_enabled",true).eq("hours_start",savedHours[0]+":00").eq("hours_end",savedHours[1]+":00");
+      query=query.eq("advanced_rate_rules",JSON.stringify(savedRules));
       query=savedPeriods===null?query.is("daily_rate_periods",null):query.eq("daily_rate_periods",JSON.stringify(savedPeriods));
       const {data,error}=await query.select("id").single();
       if(error||!data?.id)throw Error("Save uncertain");
