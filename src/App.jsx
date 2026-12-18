@@ -3718,7 +3718,7 @@ function validateAdminAvailability(rows){
 }
 function validateWalkInSnapshot(courtId,date,ct,slots,closures,settings){
   const court=ct.data,months=settings.data?.advance_booking_months;
-  if(ct.error||slots.error||settings.error||!court||!validMaintenanceMode(court.status)||!validCourtHours(court.hours_start?.slice(0,5),court.hours_end?.slice(0,5))||!validConfiguredRate(court.hourly_rate)||!Number.isInteger(months)||months<1||months>12)throw Error("Availability unavailable");
+  if(ct.error||slots.error||settings.error||!court||court.booking_enabled!==true||!validMaintenanceMode(court.status)||!validCourtHours(court.hours_start?.slice(0,5),court.hours_end?.slice(0,5))||!validConfiguredRate(court.hourly_rate)||!Number.isInteger(months)||months<1||months>12)throw Error("Availability unavailable");
   return {courtId,date,court,availability:validateAdminAvailability(slots.data),closures:completeFinancialRows(closures,false),months};
 }
 function validateAdminCalendar(court,bookingRows,availabilityRows,closureRows){
@@ -4598,7 +4598,7 @@ function AdminView({ courtId, adminId }) {
       if(running||walkInLock.current)return;running=true;
       try{
         const [ct,slots,closures,settings]=await Promise.all([
-          supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,daily_rate_periods,advanced_rate_rules").eq("id",courtId).single(),
+          supabaseAdmin.from("courts").select("hours_start,hours_end,status,hourly_rate,daily_rate_periods,advanced_rate_rules,booking_enabled").eq("id",courtId).single(),
           supabaseAdmin.rpc("berry_calendar_availability",{p_court:courtId,p_date:walkInDate}),
           supabaseAdmin.from("closures").select("*",{count:"exact"}).or(`court_id.eq.${courtId},court_id.is.null`),
           supabaseAdmin.from("berry_booking_settings").select("advance_booking_months").eq("id",1).single()
@@ -5783,6 +5783,7 @@ function PaymentQrControl({path,disabled,onChange}) {
 
 function PaymentVerification({customers,courtId}) {
   const [rows,setRows]=useState([]);
+  const [courtNames,setCourtNames]=useState({});
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -5806,7 +5807,7 @@ function PaymentVerification({customers,courtId}) {
   async function load(){
     const request=++queueRequest.current;queueReady.current=false;
     setLoading(true);setError("");setSelected(null);setReceipt("");setVerified(false);setAmount("");setReason("");
-    try{const data=await api({action:"list"});const payments=validateAdminQueue({data});if(request!==queueRequest.current)return false;setRows(payments);setReviewUncertain(false);queueReady.current=true;return true;}
+    try{const [data,registry]=await Promise.all([api({action:"list"}),supabaseAdmin.from("courts").select("id,name")]);const payments=validateAdminQueue({data});if(registry.error||!Array.isArray(registry.data))throw Error("Court registry unavailable");const names=Object.fromEntries(registry.data.map(c=>[c.id,c.name]));if(payments.some(p=>!names[p.court_id]))throw Error("Payment court unavailable");if(request!==queueRequest.current)return false;setCourtNames(names);setRows(payments);setReviewUncertain(false);queueReady.current=true;return true;}
     catch{if(request===queueRequest.current){setRows([]);setError("Unable to load payments. Please refresh.");}return false;}
     finally{if(request===queueRequest.current)setLoading(false);}
   }
@@ -5849,7 +5850,7 @@ function PaymentVerification({customers,courtId}) {
         <div className="berry-hub-heading"><div><h3 style={{margin:"0 0 6px"}}>{customer(row)?.name||"Customer"}</h3><small>{customer(row)?.email||""} {customer(row)?.phone||""}</small></div><strong style={{fontSize:22}}>{money(row.amount)}</strong></div>
         <div className="berry-payment-detail">
           <div><h4>Submitted receipt</h4>{receipt&&clock<receiptUntil?<a href={receipt} target="_blank" rel="noopener noreferrer" style={{display:"block",textAlign:"center"}}><img src={receipt} alt="Submitted payment receipt" style={{width:"100%",maxHeight:420,objectFit:"contain",background:COLORS.ivory,borderRadius:8}}/><span>Open full receipt</span></a>:<p>{busy?"Loading receipt…":"Receipt unavailable"}</p>}<button className="cf-btn" disabled={busy||reviewUncertain} style={{...primary,marginTop:12}} onClick={()=>open(row)}>Reload receipt</button></div>
-          <div><h4>Reservation details</h4><p>{row.court_id===courtId?"Court 1":"Court reference: "+row.court_id} · {dateLabel(row.slot_date)}</p><p>{(row.hours||[]).map(h=>hour(h)+" – "+hour(h+1)).join(", ")}</p><p>Method: {row.payment_details?.label||"Manual payment"}</p><p>Reference: {row.transaction_reference}</p><p style={{fontSize:12}}>Submitted: {new Date(row.submitted_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} (PHT)</p><details style={{fontSize:12,marginBottom:16}}><summary>Technical references</summary><p>Reservation: {row.id}</p><p>Customer: {row.user_id}</p></details>
+          <div><h4>Reservation details</h4><p>{courtNames[row.court_id]||"Court unavailable"} · {dateLabel(row.slot_date)}</p><p>{(row.hours||[]).map(h=>hour(h)+" – "+hour(h+1)).join(", ")}</p><p>Method: {row.payment_details?.label||"Manual payment"}</p><p>Reference: {row.transaction_reference}</p><p style={{fontSize:12}}>Submitted: {new Date(row.submitted_at).toLocaleString("en-PH",{timeZone:"Asia/Manila"})} (PHT)</p><details style={{fontSize:12,marginBottom:16}}><summary>Technical references</summary><p>Reservation: {row.id}</p><p>Customer: {row.user_id}</p></details>
           <div style={{background:COLORS.ivory,padding:12,borderRadius:8,marginBottom:12}}>Expected total <strong style={{float:"right"}}>{money(row.amount)}</strong></div>
           <label className="cf-label">Actual amount received (PHP)<input className="cf-input" type="number" min="0" step="0.01" value={amount} disabled={busy} onChange={e=>{setAmount(e.target.value);setVerified(false);}}/></label>
           {amount&&Number(amount)!==Number(row.amount)&&<p role="status" style={{color:COLORS.danger,fontSize:12}}>Amount must match the expected total.</p>}
