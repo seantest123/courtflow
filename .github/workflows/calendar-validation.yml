@@ -51,3 +51,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-activation-tests.sql
           psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-court-activation-release.sql
           psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-activation-release-tests.sql
+          psql -v ON_ERROR_STOP=1 -c "ALTER TABLE public.courts ADD COLUMN name text, ADD COLUMN status text DEFAULT 'active'; CREATE TABLE public.berry_booking_settings(id integer, advance_booking_months integer); CREATE TABLE public.closures(court_id uuid,type text,day_of_week text,start_date date,end_date date,start_time time,end_time time); CREATE TABLE public.booking_slots(court_id uuid,slot_date date,status text,start_time time,end_time time);"
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-booking-validator.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-booking-compatibility-tests.sql
