@@ -929,3 +929,7 @@ Preview bf50a69 READY; operator confirmed successful account balance payment. Da
 
 ### 2026-12-18 — E7 manual GCash acceptance
 Operator reported Under review after dummy receipt submission and Confirmed after admin approval. Read-only database checks verified pending_verification with receipt present and no paid/verified timestamp before approval; afterward confirmed, GCash 100, receipt present, paid_at and verified_at populated, verified_by present. Earlier balance registration now withdrawn. Receipt viewing and paid Valid Pass display not explicitly confirmed; resume route still pending explicit acceptance. Next test private invitation access with separate customer; retain outstanding acceptance checks before closing E7. No production changes.
+
+
+### 2026-12-18 — E7 invitation registration
+Initial publication failed with reserve_court=true; exact error unverified. After disabling reservation, event published with public visibility and invitation access. Operator confirmed no registration without invitation, register button with link, and confirmed registration. Database confirms free customer registration. RPC source requires matching event token for invitation access or private/unlisted visibility. Actual private/unlisted visibility and direct negative RPC test remain pending. Next create private visibility test with reserve_court=false. No production changes.
