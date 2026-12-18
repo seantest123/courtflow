@@ -1078,3 +1078,7 @@ Implemented backend support for customer payment of admin_unpaid event registrat
 
 ### 2026-12-18 — E7 Pay now browser acceptance
 Operator completed Pay now on admin-added ₱100 event registration via account balance. DB confirms test only registration confirmed, amount 100, payment_method balance, paid_at and terms accepted populated, customer balance 800 from 900, exactly one event_payment ledger row. Feature acceptance passed for balance path. GCash path for admin_unpaid remains untested in browser. Next resume paid reschedule decline/refund flow using this confirmed registration where applicable.
+
+
+### 2026-12-18 — Owner-approved configurable time-based court pricing
+Client confirmed operating hours 05:00–23:00, initial hourly rates PHP200 for slots starting 05:00–14:00 and PHP250 for slots starting 15:00–22:00. Operator approved admin-configurable operating hours and multiple pricing periods, weekday/weekend/specific-date rates, future effective changes, overlap/gap validation, mixed-rate booking totals, immutable historical booking prices and refund amounts. Audit existing pricing implementation first; extend only missing capabilities. Queue after E7 and before turnover; do not interrupt active E7 refund implementation or activate production pricing without verification and release approval. No pricing application or database changes in this entry.
