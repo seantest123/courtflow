@@ -1,0 +1,23 @@
+# Coordinated calendar release
+
+Status: staged, not authorized for production promotion. Preserve maintenance and disabled expansion courts.
+
+## Database dependency order
+1. calendar-daily-rate-periods.sql
+2. calendar-pricing-validation.sql
+3. calendar-advanced-pricing.sql
+4. calendar-court-activation.sql
+5. calendar-court-activation-guard.sql (temporary enable gate)
+6. calendar-rate-edit-guard.sql
+7. calendar-pricing-snapshot.sql
+8. calendar-booking-validator.sql
+9. calendar-balance-walkin-prices.sql
+10. calendar-manual-payment-snapshots.sql
+
+Before execution verify real schema, existing triggers, privileges, backup and rollback, and all caller compatibility. Do not run test fixture SQL on live. Files containing transactions must not be assumed to compose into one atomic transaction.
+
+## Coordinated application release
+Deploy compatible checkout Edge Functions and frontend preview together with compatible database schema. Preserve retired legacy checkout and paused PayMongo. Verify court configuration, pricing, availability, existing pending payments, and customer/admin synchronization. Enable rate editing intentionally only after compatibility verification. Apply calendar-court-activation-release.sql only after all booking paths enforce activation. Court 2–5 remain disabled. No public reopening or production promotion without approval.
+
+## Evidence and limitations
+CI #34 passed existing suite. Manual checkout/review tests use a simplified isolated fixture; balance/walk-in SQL and real-schema integration still need verification. Live payment RPC permissions verified service-only. No live mutations performed.
