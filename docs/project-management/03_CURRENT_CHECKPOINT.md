@@ -1125,3 +1125,6 @@ CI run 50362369213 (#11) on 51874c1 succeeded: frontend pricing/build, PostgreSQ
 
 ### Financial release gate update
 Runs #23, #24, #26, #27 passed isolated CI. Configurable fee authority decision dbe1c74; removed legacy fee fallbacks and validator fixed percentages; snapshot tests passed. Manual checkout fee validation c07ae96 staged, balance Edge Function 7584e82 now requires expected amount and quoted RPC. Deploy together only after integration verification. Next: full checkout fixture, concurrent booking/deactivation, legacy automatic caller audit. Events deferred. No live changes.
+
+### Concurrency verification
+Run #29 (50370405877) passed isolated PostgreSQL booking validator shared row lock versus concurrent activation RPC update. Post-deactivation rejection assertion added in 9582b4a. This tests validator locking, not full payment transaction concurrency. Next: full manual checkout/review integration fixture and caller authorization audit. No live deployment.
