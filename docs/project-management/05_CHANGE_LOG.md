@@ -957,3 +957,7 @@ Operator confirmed Mark paid. DB confirms confirmed state, amount 50, admin_reco
 
 ### 2026-12-18 — E7 complimentary settlement acceptance
 Operator confirms complimentary settlement, notes reason not displayed. DB confirms confirmed, original 100, amount 0, waived, complimentary, adjustment_reason and settlement_note both populated. Display issue pending: show original/final fee and reason for adjusted/waived participants, verify RPC exposes fields to admin only. No application changes yet.
+
+
+### 2026-12-18 — E7 reschedule maintenance fix
+Reschedule RPC excluded maintenance_booking, same issue as publication. Applied e7_reschedule_event_booking_maintenance successfully, archived SQL 9a0a42bc. Existing conflict and pending-response guards preserved. Added known reschedule errors to frontend allowlist; frontend build/deployment pending. Retry existing preview and verify moved closure and responses. Shared database changed; no production frontend promotion.
