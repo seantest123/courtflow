@@ -589,3 +589,7 @@ button:disabled { cursor: not-allowed; }
 
 /* A completed court is always rendered with solid, undashed lines. */
 .berry-lines-complete .berry-intro-lines path{animation:none!important;stroke-dasharray:none!important;stroke-dashoffset:0!important}
+
+/* Disabled court teaser: preserve palette and geometry; obscure all cell content. */
+.berry-matrix .berry-court-teaser{position:relative;pointer-events:none;user-select:none;}
+.berry-matrix .berry-court-teaser::after{content:"";position:absolute;inset:0;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);background:rgba(255,255,255,.16);pointer-events:none;}
