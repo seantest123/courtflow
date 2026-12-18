@@ -9,6 +9,9 @@ BEGIN
   RETURN NEW;
  END IF;
  IF NEW.booking_enabled IS DISTINCT FROM OLD.booking_enabled THEN
+  IF current_user <> pg_get_userbyid((SELECT proowner FROM pg_proc WHERE oid='public.berry_set_court_booking_enabled(uuid,boolean,boolean)'::regprocedure)) THEN
+   RAISE EXCEPTION 'Use the authorized court activation function';
+  END IF;
   IF NEW.booking_enabled THEN
    RAISE EXCEPTION 'Court activation is locked pending compatible booking release';
   END IF;
