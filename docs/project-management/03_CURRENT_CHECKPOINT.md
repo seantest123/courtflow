@@ -1014,3 +1014,7 @@ Paid event published, operator closed checkout before payment and found no resum
 
 ### 2026-12-18 — E7 paid balance acceptance
 Preview bf50a69 READY; operator confirmed successful account balance payment. Database confirms confirmed registration, balance method, amount 100, cleared expiry, exactly one linked ledger debit -100. Explicit close/resume route and pass display not separately confirmed. Next test manual GCash with separate test customer, receipt submission and admin verification; no live transfer required for controlled test. No production promotion.
+
+
+### 2026-12-18 — E7 manual GCash acceptance
+Operator reported Under review after dummy receipt submission and Confirmed after admin approval. Read-only database checks verified pending_verification with receipt present and no paid/verified timestamp before approval; afterward confirmed, GCash 100, receipt present, paid_at and verified_at populated, verified_by present. Earlier balance registration now withdrawn. Receipt viewing and paid Valid Pass display not explicitly confirmed; resume route still pending explicit acceptance. Next test private invitation access with separate customer; retain outstanding acceptance checks before closing E7. No production changes.
