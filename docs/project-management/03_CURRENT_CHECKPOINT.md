@@ -990,3 +990,7 @@ Customer navigation correction preview READY; operator confirmed Events visible 
 
 ### 2026-12-18 — E7 free event browser acceptance
 Operator confirmed existing Valid Pass appears after free registration, withdrawal status changes to Withdrawn and pass disappears. Email delivery unverified because test account email is not a real inbox. E7 remains open; next verify email delivery using an accessible inbox and remaining approved E7 cases. No application or production changes.
+
+
+### 2026-12-18 — E7 notification scope correction
+Operator reported no registration/withdrawal emails. Read-only inspection confirmed empty event notification queue, active cron, and registration/withdrawal RPCs do not enqueue notifications; existing kind constraint supports facility cancellation, reschedule and refund only. Operator explicitly directed no registration or withdrawal emails, instead use existing customer notification bell/account notifications. Preserve existing critical notification behavior. Next inspect bell integration and implement profile-only registration/withdrawal notifications, verify ownership and deduplication, then resume E7. Actual critical email delivery remains unverified. No application or database changes yet.
