@@ -1030,3 +1030,7 @@ Operator screenshot confirms private event 'test only' visible with lock, concea
 
 ### 2026-12-18 — E7 unlisted acceptance
 Operator confirmed absent catalog without invitation and successful invited registration; database confirms Unlisted Test published/unlisted and confirmed registration. User asked about published fee editing; current UI only edits draft fee, manual participant standard/adjusted/waived available. Prospective-only fee editing suggested, not authorized or implemented. Next admin participant operations; negative RPC acceptance remains pending.
+
+
+### 2026-12-18 — Event fee and withdrawal rules
+User agreed standard fee editable only before any registration/hold, permanently locked thereafter; manual Add Participant adjustments with reason; withdrawn discounts do not carry forward. Approved clear non-refundable withdrawal warning. Existing withdrawal RPC does not restore paid credit. Implement and verify before E7 closure; continue admin participant acceptance first.
