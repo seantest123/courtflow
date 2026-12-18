@@ -1006,3 +1006,7 @@ Extended existing berry_my_activity_history RPC with owner-filtered event regist
 
 ### 2026-12-18 — E7 event activity browser acceptance
 Operator confirmed registration and withdrawal activity appears in existing account bell. Header consolidation and duplicate removal remain pending as approved. Next controlled paid public non-court-reserving event: balance payment followed by manual GCash receipt and admin verification. Critical email delivery remains pending. No application changes in this step.
+
+
+### 2026-12-18 — E7 payment recovery
+Paid event published, operator closed checkout before payment and found no resume action. Added existing checkout reopening on held event cards (40e7a99) and account event history (bf50a69), using owner-scoped registration lookup and original deadline. Preview dpl_De5zixSvnvyVuQ7iXBor5S2Wc3Di requested for bf50a69, initially INITIALIZING. No production promotion. Next verify build READY, then test close/reopen from account and catalog, expiry and balance deduction; GCash follows. Private/unlisted recovery also requires acceptance testing.
