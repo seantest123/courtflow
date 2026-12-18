@@ -78,3 +78,33 @@ begin
  insert into public.berry_reservation_holds(user_id,court_id,slot_date,start_time,expires_at,group_id) select p_user,p_court,p_date,make_time(h,0,0),v_deadline,v_group from unnest(p_hours) h order by h;
  insert into public.berry_manual_payments(user_id,court_id,slot_date,hours,hold_group_id,channel_id,payment_details,amount,processing_fee,payment_deadline,slot_price_snapshot) values(p_user,p_court,p_date,p_hours,v_group,p_channel,jsonb_build_object('label',v_channel.label,'kind',v_channel.kind,'accountName',v_channel.account_name,'accountNumber',v_channel.account_number,'instructions',v_channel.instructions,'qrPath',v_channel.qr_path),v_amount+v_fee,v_fee,v_deadline,(SELECT jsonb_object_agg(h::text,public.berry_daily_rate(c.daily_rate_periods,c.hourly_rate,h)) FROM public.courts c CROSS JOIN unnest(p_hours) h WHERE c.id=p_court)) returning id into v_id; return v_id;
 end;$function$;
+-- Legacy service-only checkout must also preserve exact slot snapshots.
+CREATE OR REPLACE FUNCTION public.berry_start_manual_payment(p_user uuid, p_court uuid, p_date date, p_hours integer[], p_channel uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare v_mode text; v_minutes integer; v_channel public.berry_payment_channels%rowtype; v_amount numeric; v_fee numeric; v_group uuid:=gen_random_uuid(); v_id uuid; v_deadline timestamptz;
+begin
+ select mode,manual_payment_minutes into v_mode,v_minutes from public.berry_booking_settings where id=1 for share;
+ if v_mode is distinct from 'manual_approval' then raise exception 'Manual payment unavailable'; end if;
+ perform 1 from public.users where id=p_user for update;
+ if not found then raise exception 'Customer required'; end if;
+ PERFORM public.berry_assert_customer_booking(p_user,false);
+ perform pg_advisory_xact_lock(hashtextextended(p_court::text||':'||p_date::text,0));
+ v_amount:=public.berry_validate_booking(p_court,p_date,p_hours,'balance');
+ select * into v_channel from public.berry_payment_channels where id=p_channel and enabled for share;
+ if not found then raise exception 'Payment method unavailable'; end if;
+ v_fee:=case v_channel.fee_type when 'fixed' then v_channel.fee_value when 'percentage' then round(v_amount*v_channel.fee_value/100,2) else 0 end;
+ update public.berry_reservation_holds set state='released' where court_id=p_court and slot_date=p_date and state='held' and intent_id is null and expires_at<=clock_timestamp();
+ if exists(select 1 from public.berry_reservation_holds where user_id=p_user and (state='payment_pending' or (state='held' and (intent_id is not null or expires_at>clock_timestamp())))) then raise exception 'Existing active reservation hold'; end if;
+ select least(clock_timestamp()+make_interval(mins=>v_minutes),min((p_date+make_time(h,0,0)) at time zone 'Asia/Manila')) into v_deadline from unnest(p_hours) h;
+ if v_deadline<=clock_timestamp() then raise exception 'Slot is in the past'; end if;
+ insert into public.berry_reservation_holds(user_id,court_id,slot_date,start_time,expires_at,group_id) select p_user,p_court,p_date,make_time(h,0,0),v_deadline,v_group from unnest(p_hours) h order by h;
+ insert into public.berry_manual_payments(user_id,court_id,slot_date,hours,hold_group_id,channel_id,payment_details,amount,processing_fee,payment_deadline,slot_price_snapshot) values(p_user,p_court,p_date,p_hours,v_group,p_channel,jsonb_build_object('label',v_channel.label,'kind',v_channel.kind,'accountName',v_channel.account_name,'accountNumber',v_channel.account_number,'instructions',v_channel.instructions,'qrPath',v_channel.qr_path),v_amount+v_fee,v_fee,v_deadline,(SELECT jsonb_object_agg(h::text,public.berry_daily_rate(c.daily_rate_periods,c.hourly_rate,h)) FROM public.courts c CROSS JOIN unnest(p_hours) h WHERE c.id=p_court)) returning id into v_id;
+ return v_id;
+end; $function$;
+
+
+REVOKE ALL ON FUNCTION public.berry_start_manual_payment(uuid,uuid,date,integer[],uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.berry_start_manual_payment(uuid,uuid,date,integer[],uuid) TO service_role;
