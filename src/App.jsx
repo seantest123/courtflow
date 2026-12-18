@@ -1060,6 +1060,7 @@ function CustomerApp() {
   const [courtSettings, setCourtSettings] = useState({ hours_start: "06:00:00", hours_end: "23:00:00", status: null, hourly_rate: null });
   const customerCourtRequest=useRef(0);
   const [customerCourtError,setCustomerCourtError]=useState(false);
+  const [customerCourts,setCustomerCourts]=useState([]);
   const [bookingError, setBookingError] = useState("");
   const [qrInfo, setQrInfo] = useState(null);
   const [showLogin, setShowLogin] = useState(()=>new URLSearchParams(window.location.search).get("login")==="1");
@@ -1209,13 +1210,15 @@ function CustomerApp() {
   async function refreshCustomerCourt(){
     const request=++customerCourtRequest.current;
     try{
-      const {data,error}=await supabase.from("courts").select("id,hours_start,hours_end,status,hourly_rate,daily_rate_periods,advanced_rate_rules").eq("name","Court 1").single();
+      const {data:rows,error}=await supabase.from("courts").select("id,name,booking_enabled,hours_start,hours_end,status,hourly_rate,daily_rate_periods,advanced_rate_rules").order("name");
+      const data=Array.isArray(rows)&&rows.filter(c=>c.name==="Court 1").length===1?rows.find(c=>c.name==="Court 1"):null;
       if(request!==customerCourtRequest.current)return false;
       if(error||!data?.id||!validMaintenanceMode(data.status)||!validCourtHours(data.hours_start?.slice(0,5),data.hours_end?.slice(0,5))||!validConfiguredRate(data.hourly_rate))throw Error("Court unavailable");
+      setCustomerCourts(rows);
       setCourtId(data.id);
       setCourtSettings(previous=>previous.status===data.status&&previous.hours_start===data.hours_start&&previous.hours_end===data.hours_end&&previous.hourly_rate===Number(data.hourly_rate)&&JSON.stringify(previous.daily_rate_periods)===JSON.stringify(data.daily_rate_periods)&&JSON.stringify(previous.advanced_rate_rules)===JSON.stringify(data.advanced_rate_rules)?previous:{hours_start:data.hours_start,hours_end:data.hours_end,status:data.status,hourly_rate:Number(data.hourly_rate),daily_rate_periods:data.daily_rate_periods,advanced_rate_rules:data.advanced_rate_rules});
       setCustomerCourtError(false);return true;
-    }catch{if(request===customerCourtRequest.current){setCourtSettings(previous=>({...previous,status:null}));setCustomerCourtError(true);}return false;}
+    }catch{if(request===customerCourtRequest.current){setCourtSettings(previous=>({...previous,status:null}));setCustomerCourts([]);setCustomerCourtError(true);}return false;}
   }
   useEffect(()=>{
     refreshCustomerCourt();
