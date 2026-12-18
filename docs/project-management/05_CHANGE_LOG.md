@@ -945,3 +945,7 @@ Operator confirmed absent catalog without invitation and successful invited regi
 
 ### 2026-12-18 — E7 court reservation publication fix
 Draft test only Dec 21 08–10 failed because Court 1 maintenance_booking was excluded by berry_publish_event. Approved migration e7_publish_event_booking_maintenance applied successfully; allows active and maintenance_booking only, preserves all other checks. Archived SQL commit 70f2b202; frontend known publication errors allowlisted commit 93184ab2. Browser retry on existing preview pending; frontend build/deployment pending. No production frontend promotion; shared database RPC changed. Next verify publication and closure then resume admin participant acceptance.
+
+
+### 2026-12-18 — E7 manual adjusted participant acceptance
+Operator confirms participant visible. DB confirms test only admin source, admin_unpaid, original 100, adjusted 50, fee_mode adjusted, reason test adjust. Next mark paid controlled test and verify settlement, then complimentary test. No application changes.
