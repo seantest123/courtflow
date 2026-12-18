@@ -4,6 +4,7 @@ on:
     branches: [feature/admin-studio]
     paths:
       - 'src/**'
+      - 'supabase/staged/**'
       - 'package*.json'
       - '.github/workflows/calendar-validation.yml'
   workflow_dispatch:
@@ -21,3 +22,27 @@ jobs:
       - run: node --test src/pricing.test.mjs
       - run: npm ci
       - run: npm run build
+  sql-pricing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci_only
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolated pricing SQL regression
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE anon; CREATE ROLE authenticated; CREATE TABLE public.courts(id uuid PRIMARY KEY);"
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-daily-rate-periods.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-pricing-validation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-advanced-pricing.sql
