@@ -10,7 +10,7 @@ BEGIN
  IF p_method IS NULL OR p_method NOT IN ('qrph','gcash','balance') THEN RAISE EXCEPTION 'Unsupported payment method'; END IF;
  IF p_date > ((now() AT TIME ZONE 'Asia/Manila')::date + make_interval(months => coalesce((SELECT advance_booking_months FROM public.berry_booking_settings WHERE id=1),3)))::date THEN RAISE EXCEPTION 'Date exceeds advance booking limit'; END IF;
  -- Hold the court row stable until the enclosing booking transaction ends.
- PERFORM 1 FROM public.courts WHERE id=p_court FOR SHARE;
+ PERFORM 1 FROM public.courts WHERE id=p_court AND booking_enabled IS TRUE FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Court unavailable'; END IF;
  FOREACH h IN ARRAY p_hours LOOP
  IF h NOT BETWEEN 0 AND 22 THEN RAISE EXCEPTION 'Invalid hour'; END IF;
@@ -35,7 +35,7 @@ BEGIN
  IF p_method IS NULL OR p_method NOT IN ('qrph','gcash','balance') THEN RAISE EXCEPTION 'Unsupported payment method'; END IF;
  IF p_date > ((now() AT TIME ZONE 'Asia/Manila')::date + make_interval(months => coalesce((SELECT advance_booking_months FROM public.berry_booking_settings WHERE id=1),3)))::date THEN RAISE EXCEPTION 'Date exceeds advance booking limit'; END IF;
  -- Hold the court row stable until the enclosing booking transaction ends.
- PERFORM 1 FROM public.courts WHERE id=p_court FOR SHARE;
+ PERFORM 1 FROM public.courts WHERE id=p_court AND booking_enabled IS TRUE FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Court unavailable'; END IF;
  FOREACH h IN ARRAY p_hours LOOP
   IF h NOT BETWEEN 0 AND 22 THEN RAISE EXCEPTION 'Invalid hour'; END IF; st:=make_time(h,0,0); en:=make_time(h+1,0,0);
