@@ -31,5 +31,5 @@ BEGIN
   PERFORM public.berry_validate_daily_rate_schedule('[{"start":5,"end":16,"rate":200},{"start":15,"end":23,"rate":250}]',5,23);
   RAISE EXCEPTION 'Overlap accepted' USING ERRCODE='XX000';
  EXCEPTION WHEN raise_exception THEN NULL; END;
-END $;
+END $$;
 ROLLBACK;
