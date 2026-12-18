@@ -58,3 +58,28 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "CREATE TABLE public.berry_manual_payments(id integer PRIMARY KEY,hours integer[],amount numeric,processing_fee numeric,status text DEFAULT 'pending');"
           psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-pricing-snapshot.sql
           psql -v ON_ERROR_STOP=1 -f supabase/staged/calendar-payment-snapshot-tests.sql
+      - name: Concurrent booking and deactivation lock regression
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -c "INSERT INTO public.courts(id,name,booking_enabled) VALUES ('00000000-0000-0000-0000-000000000001','Court 1',false); CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS 'SELECT ''00000000-0000-0000-0000-000000000099''::uuid'; CREATE OR REPLACE FUNCTION public.is_admin(uuid) RETURNS boolean LANGUAGE sql AS 'SELECT true'; SELECT public.berry_set_court_booking_enabled('00000000-0000-0000-0000-000000000001',false,true);"
+          psql -v ON_ERROR_STOP=1 > /tmp/booking-lock.log 2>&1 <<'SQL' &
+          BEGIN;
+          SELECT public.berry_validate_booking('00000000-0000-0000-0000-000000000001', (now() AT TIME ZONE 'Asia/Manila')::date+1, ARRAY[14], 'balance');
+          SELECT pg_advisory_xact_lock(987654321);
+          SELECT pg_sleep(8);
+          COMMIT;
+          SQL
+          booking_pid=$!
+          trap 'kill "$booking_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do
+            if [ "$(psql -At -c 'SELECT NOT pg_try_advisory_lock(987654321)')" = t ]; then break; fi
+            sleep 0.1
+          done
+          test "$(psql -At -c 'SELECT NOT pg_try_advisory_lock(987654321)')" = t
+          if psql -v ON_ERROR_STOP=1 -c "SET lock_timeout='500ms'; SELECT public.berry_set_court_booking_enabled('00000000-0000-0000-0000-000000000001',true,false);" >/tmp/activation-lock.log 2>&1; then
+            echo 'Deactivation bypassed booking lock'; exit 1
+          fi
+          grep -q 'lock timeout' /tmp/activation-lock.log
+          wait "$booking_pid"
+          psql -v ON_ERROR_STOP=1 -c "SELECT public.berry_set_court_booking_enabled('00000000-0000-0000-0000-000000000001',true,false);"
+          test "$(psql -At -c "SELECT booking_enabled FROM public.courts WHERE name='Court 1'")" = f
