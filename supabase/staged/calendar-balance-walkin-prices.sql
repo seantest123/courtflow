@@ -34,3 +34,17 @@ BEGIN
  UPDATE public.users SET balance=v_balance-v_amount WHERE id=p_user; INSERT INTO public.balance_transactions(user_id,amount,type,description) VALUES(p_user,-v_amount,'booking_payment','Booking on '||p_date::text);
  RETURN jsonb_build_object('success',true,'bookingId',v_booking,'newBalance',v_balance-v_amount);
 END;$function$;
+-- Legacy unquoted multi-slot callers must not allocate mixed prices by averaging.
+CREATE OR REPLACE FUNCTION public.berry_admin_walkin_multi(p_court uuid,p_date date,p_hour integer,p_duration integer,p_name text,p_phone text)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE b uuid; amount numeric; hours integer[];
+BEGIN
+ IF auth.uid() IS NULL OR NOT public.is_admin(auth.uid()) THEN RAISE EXCEPTION 'Administrator required' USING ERRCODE='42501'; END IF;
+ IF p_name IS NULL OR btrim(p_name)='' THEN RAISE EXCEPTION 'Guest name required'; END IF;
+ IF p_duration IS NULL OR p_duration NOT BETWEEN 1 AND 3 OR p_hour IS NULL OR p_hour NOT BETWEEN 0 AND 22 OR p_hour+p_duration>23 THEN RAISE EXCEPTION 'Invalid duration or start hour'; END IF;
+ SELECT array_agg(h ORDER BY h) INTO hours FROM generate_series(p_hour,p_hour+p_duration-1) h;
+ PERFORM pg_advisory_xact_lock(hashtextextended(p_court::text||':'||p_date::text,0));
+ amount:=public.berry_validate_booking(p_court,p_date,hours,'balance');
+ IF EXISTS(SELECT 1 FROM public.courts WHERE id=p_court AND daily_rate_periods IS NOT NULL) THEN RAISE EXCEPTION 'Refresh booking interface for current pricing'; END IF;
+ RETURN public.berry_admin_walkin_multi_quoted(p_court,p_date,p_hour,p_duration,p_name,p_phone,amount);
+END $$;
