@@ -1042,3 +1042,7 @@ Draft test only Dec 21 08–10 failed because Court 1 maintenance_booking was ex
 
 ### 2026-12-18 — Court reservation acceptance and event type simplification
 Operator calendar screenshot shows both 08–09 and 09–10 blocked. Database confirms test only published and linked closure Dec 21 08–10. User requested only Open Play, Tournament, Exclusive Event types and calendar label by type rather than title. Preserve event title in event details/admin; inspect existing type constraints and migration mapping before implementation. Pending implementation, frontend error deployment, remaining E7 tests.
+
+
+### 2026-12-18 — E7 manual adjusted participant acceptance
+Operator confirms participant visible. DB confirms test only admin source, admin_unpaid, original 100, adjusted 50, fee_mode adjusted, reason test adjust. Next mark paid controlled test and verify settlement, then complimentary test. No application changes.
