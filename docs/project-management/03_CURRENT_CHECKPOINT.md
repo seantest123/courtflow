@@ -1131,3 +1131,6 @@ Run #29 (50370405877) passed isolated PostgreSQL booking validator shared row lo
 
 ### Checkout integration batch
 Runs #30–33 passed. #32–33 execute staged manual checkout and review against an isolated simplified PostgreSQL fixture, including mixed rates, configurable percentage fee, stale quote rejection, duplicate confirmation and confirmation after deactivation. Fixture simulates receipt submission and admin authorization; real Edge Function and live schema integration remain unverified. Legacy create-payment live v26 already retired (410); repository aligned 0ad2af3. Live create-payment-v2 v22 source has unconditional pause. No deployment or live writes. Next batch: quoted balance RPC permissions, release dependency order and real-schema compatibility, then court configuration and synchronization.
+
+### Payment integration milestone
+Run #35 (50374471700) passed isolated mixed-rate balance debit, ledger, stale quote and walk-in allocation tests alongside manual checkout suite. Live ACL audit all seven payment RPCs service-only. Coordinated sequence documented in 10_CALENDAR_RELEASE_SEQUENCE.md. Payment fixture milestone passed; actual schema and browser integration remain release gates. Next active task: court configuration/activation release compatibility, including rate-edit gate and registry selection. No production change.
