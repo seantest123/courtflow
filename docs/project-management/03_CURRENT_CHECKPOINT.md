@@ -1116,3 +1116,6 @@ Commits b58d72f, 3c108703, e66f4c3 and 5e39076 stage operational court isolation
 
 ### Automated validation — 2026-12-19
 GitHub Actions Calendar validation run 50359220165, head c0918284868535a4012c6d9f5cc613012531c757, completed successfully (pricing regression, npm ci, Vite build). Staged maintenance and reschedule guards 4453fe5/55ea7c0, activation insert gate 4ac72d5 and authorized RPC a7c59c8 remain unapplied. Next: verify SQL in isolated environment, connect activation UI, verify authorization, configuration isolation and synchronization; keep activation locked until compatible release. Realtime requirement recorded in decision log 85e534a. No production promotion or SQL application.
+
+### Court activation integration
+Read-only live audit: courts SELECT public, UPDATE admin RLS, no INSERT/DELETE policies. Staged f21f5a7 fixes RPC dollar delimiters and restricts direct flag changes; 85f9b44 wires frontend RPC handler and registry readback with toggle still disabled. CI run 50360304317 succeeded on 85f9b44 (pricing tests, npm ci, build). Next: isolated SQL integration and authorization tests, final activation gate and config state isolation. No live SQL changes or deployment requested.
