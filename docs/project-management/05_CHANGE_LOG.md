@@ -953,3 +953,7 @@ Operator confirms participant visible. DB confirms test only admin source, admin
 
 ### 2026-12-18 — E7 manual payment acceptance
 Operator confirmed Mark paid. DB confirms confirmed state, amount 50, admin_recorded payment method, paid_at populated. verified_at/by null (manual settlement attribution audit still to verify). Next test complimentary settlement. No application changes.
+
+
+### 2026-12-18 — E7 complimentary settlement acceptance
+Operator confirms complimentary settlement, notes reason not displayed. DB confirms confirmed, original 100, amount 0, waived, complimentary, adjustment_reason and settlement_note both populated. Display issue pending: show original/final fee and reason for adjusted/waived participants, verify RPC exposes fields to admin only. No application changes yet.
