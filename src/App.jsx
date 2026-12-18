@@ -108,10 +108,10 @@ function formatHourLabel(h) {
 }
 
 const PAYMENT_METHODS = [
-  { id: "qrph", label: "QR Ph (InstaPay)", feePct: 0.02, available: false },
-  { id: "gcash", label: "GCash", feePct: 0.03, available: false },
-  { id: "maya", label: "Maya", feePct: 0.03, available: false },
-  { id: "card", label: "Credit / Debit card", feePct: 0.03125, flatFee: 13.39, available: false },
+  { id: "qrph", label: "QR Ph (InstaPay)", available: false },
+  { id: "gcash", label: "GCash", available: false },
+  { id: "maya", label: "Maya", available: false },
+  { id: "card", label: "Credit / Debit card", available: false },
 ];
 
 function validWalletAmount(value) {
@@ -1157,7 +1157,7 @@ function CustomerApp() {
     load();return()=>{active=false;};
   },[currentUserId,panelOpen,pricingRefresh]);
   const basePrice = courtSettings.status ? configuredDateSlotsPrice(courtSettings.hourly_rate,courtSettings.daily_rate_periods,courtSettings.advanced_rate_rules,selectedDate,selected.map(s=>s.hour)) : NaN;
-  const selectedMethod = payment==="balance"?{id:"balance",feePct:0,isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m,feePct:0})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
+  const selectedMethod = payment==="balance"?{id:"balance",isBalance:true}:(customerMode==="manual_approval"?manualMethods.map(m=>({...m})):PAYMENT_METHODS).find((m) => m.id === payment) || null;
   const totalPrice = computeTotal(basePrice, selectedMethod);
   const lastCheckoutPrice=useRef(null);
   useEffect(()=>{
@@ -2603,8 +2603,8 @@ function CustomerApp() {
                 <p className="cf-label">Payment method</p>
                 <p style={{ fontSize: 11, color: COLORS.muted, marginTop: -2, marginBottom: 10 }}>{modeError?"Unable to load booking settings. Reopen the booking panel.":customerMode==="manual_approval"?"Transfer payment directly and submit your receipt for verification.":customerMode==="admin_only"?"Contact the court to book.":customerMode==="automatic"?"Online payments are temporarily unavailable. Account balance may still be used.":"Loading payment methods..."}</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-                  {(customerMode==="manual_approval"?[{id:"balance",label:"Account balance",feePct:0,available:balanceReady&&!balanceUncertain&&restrictionReady&&!restriction.balance_frozen&&profile.balance>=basePrice,isBalance:true},...manualMethods.map(m=>({...m,feePct:0,available:true}))]:customerMode==="automatic"?[
-                    { id: "balance", label: "Account balance", feePct: 0, available: balanceReady&&!balanceUncertain&&restrictionReady&&!restriction.balance_frozen&&profile.balance >= basePrice, isBalance: true },
+                  {(customerMode==="manual_approval"?[{id:"balance",label:"Account balance",available:balanceReady&&!balanceUncertain&&restrictionReady&&!restriction.balance_frozen&&profile.balance>=basePrice,isBalance:true},...manualMethods.map(m=>({...m,available:true}))]:customerMode==="automatic"?[
+                    { id: "balance", label: "Account balance", available: balanceReady&&!balanceUncertain&&restrictionReady&&!restriction.balance_frozen&&profile.balance >= basePrice, isBalance: true },
                     ...PAYMENT_METHODS,
                   ]:[]).map((m) => {
                     const isSelected = m.available && payment === m.id;
