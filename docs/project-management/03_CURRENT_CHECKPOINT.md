@@ -1054,3 +1054,7 @@ Operator confirmed Mark paid. DB confirms confirmed state, amount 50, admin_reco
 
 ### 2026-12-18 — E7 complimentary settlement acceptance
 Operator confirms complimentary settlement, notes reason not displayed. DB confirms confirmed, original 100, amount 0, waived, complimentary, adjustment_reason and settlement_note both populated. Display issue pending: show original/final fee and reason for adjusted/waived participants, verify RPC exposes fields to admin only. No application changes yet.
+
+
+### 2026-12-18 — Cross-module integration request
+User requested event counts and earnings in Revenue & Reports, event summaries in Overview, event payment verification in Payments, event visibility in admin Bookings, and independent paddle rental without court booking. Recommended event integration after core E7 acceptance and before turnover subject to roadmap approval; distinguish court-blocking events from customer bookings, use shared verification operations, separate cash receipts from credit consumption and avoid double-counting, preserve event privacy. Standalone paddle rental transactions/inventory remain deferred, with optional links to bookings/events. No implementation authorized by this record. Continue E7 reschedule acceptance next, then cancellation/refund and outstanding checks.
