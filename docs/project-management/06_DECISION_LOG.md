@@ -481,3 +481,7 @@ Approved: customer/admin pages must reflect relevant booking, hold, cancellation
 
 ### Processing fee authority — owner clarification
 All transaction processing fees must derive from configurable payment fee settings, never hardcoded percentages or fixed amounts in active payment calculations. Preserve historical charged fee snapshots. Audit customer quotes, server validators, manual checkout, multi-slot/multi-court paths, walk-ins, balance and deferred paid events before their respective release. No new fee policy inferred for cash or balance. Calendar release blocked until applicable fee parity is verified.
+
+
+### 2026-12-19 — Transaction reference required
+Owner explicitly confirmed manual GCash transaction reference remains mandatory; full reference or last four digits accepted. Receipt remains required and staff verifies funds. Supersedes any optional-reference proposal. No business-rule expansion.
