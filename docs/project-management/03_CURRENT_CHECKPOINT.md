@@ -1140,3 +1140,9 @@ Run 50378036951, commit 2a0585e: attempt 3 successful per user-provided GitHub A
 
 ## December 19 — consolidated calendar release gate
 CI #41 run 50382504284 passed both jobs including exact atomic package on fresh simplified PostgreSQL fixture. Package commit 09c3398; CI commit 369e02a. Read-only preflight zero pending payments, active holds, booked slots; Court 1 maintenance_booking, 05–23, PHP300. Actual proof submission, live authorization and browser synchronization remain unverified. Older readable backup retained; full restore deferred. Next obtain explicit shared live Supabase rollout approval, refresh preflight and verify compatibility/recovery definitions before schema/Edge changes; coordinate preview, keep expansion disabled and maintenance unchanged. No production frontend promotion or public reopening authorized.
+
+
+### 2026-12-19 — Shared backend reconciliation
+- Owner approved coordinated backend rollout and confirmed transaction reference is required (full reference or last four digits). Existing frontend, proof Edge Function and database enforce a nonempty reference (minimum three characters); no optional-reference change authorized.
+- Live database already contains five courts, all 20 release function bodies match the staged package, relevant triggers exist, seven payment RPC signatures are service-only. Do not rerun fresh-schema package. Court 1 maintenance preserved; Courts 2–5 disabled; zero booked slots, active holds and pending manual payments at preflight.
+- Live balance and manual checkout call quoted RPCs; review and proof caller compatibility inspected. Next verify remaining release gates and exact Edge source differences, then coordinated pricing settings and preview. No new deployment or database write in this reconciliation.
